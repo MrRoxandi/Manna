@@ -1,0 +1,6 @@
+config-version: 1
+type: bossbar
+text: "{drop.name} <gray>— {area}, in {phase.left}"
+color: yellow
+style: notched_10
+audience: world

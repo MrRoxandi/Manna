@@ -1,0 +1,14 @@
+config-version: 1
+provider: random_area
+worlds: [world]
+center: { x: 0, z: 0 }
+radius: ${wilds_radius}
+attempts: 30
+min_from_spawn: 400
+separation: 250
+players_min: 24
+biomes_exclude: ["#minecraft:is_ocean", "#minecraft:is_river"]
+flat: 2
+avoid: [water, lava, powder_snow, "#minecraft:leaves"]
+require_sky: true
+avoid_claims: true

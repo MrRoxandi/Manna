@@ -1,0 +1,9 @@
+config-version: 1
+mode: stepwise
+interval: 1s..2s
+order: random
+slots: random
+placeholders: none
+clock: always
+sounds:
+  each: { s: block.barrel.open, volume: 0.6, pitch: 1.4 }

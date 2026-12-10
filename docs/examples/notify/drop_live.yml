@@ -1,0 +1,25 @@
+config-version: 1
+type: discord_embed
+webhook: events
+username: Manna
+mention:
+  roles: ["123456789012345678"]
+  when: "drop.tier == 'legendary' && phase == 'announced'"
+embed:
+  title: "{drop.name}"
+  color: "{drop.color}"
+  description: "{phase.text}"
+  url: "{discord.map_url}"
+  thumbnail: "{drop.icon_url}"
+  fields:
+    - { name: "Place", value: "{area}", inline: true }
+    - { name: "Status", value: "{phase.label} · {phase.left}", inline: true }
+    - name: "Opened by"
+      value: "{opener}"
+      inline: true
+      when: "opener != ''"
+    - name: "Loot"
+      value: "{takers.top3}"
+      when: "phase == 'ended'"
+  footer: "Manna · {drop.id}"
+  timestamp: now
