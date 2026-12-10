@@ -1,0 +1,9 @@
+name: Manna
+version: '${version}'
+main: dev.roxandi.manna.plugin.MannaPlugin
+loader: dev.roxandi.manna.plugin.MannaPluginLoader
+api-version: '1.21.4'
+description: Air drops that fall, land and reveal their loot gradually.
+authors:
+  - Roxandi
+website: https://github.com/MrRoxandi/Manna
