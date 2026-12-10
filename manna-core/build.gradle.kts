@@ -10,13 +10,22 @@ dependencies {
     implementation(libs.cloud.paper)
 
     compileOnly(libs.paper.api)
+    // Storage: Exposed DSL over HikariCP; SQLite by default, MariaDB and PostgreSQL by config.
     // Loaded at runtime by the Paper library loader, not shaded.
-    compileOnly(libs.sqlite.jdbc)
+    compileOnly(libs.exposed.core)
+    compileOnly(libs.exposed.jdbc)
     compileOnly(libs.hikaricp)
+    compileOnly(libs.sqlite.jdbc)
+    compileOnly(libs.mariadb)
+    compileOnly(libs.postgresql)
 
     testImplementation(project(":manna-testkit"))
     testImplementation(libs.mockbukkit)
     testImplementation(libs.mockk)
-    testImplementation(libs.sqlite.jdbc)
+    testImplementation(libs.exposed.core)
+    testImplementation(libs.exposed.jdbc)
     testImplementation(libs.hikaricp)
+    testImplementation(libs.sqlite.jdbc)
+    testImplementation(libs.mariadb)
+    testImplementation(libs.postgresql)
 }

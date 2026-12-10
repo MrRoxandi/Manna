@@ -11,8 +11,9 @@ All notable changes to Manna are documented here. The format follows
 - Repository scaffolding: the Gradle modules `manna-api`, `manna-engine`, `manna-discord`, `manna-core`,
   `manna-plugin`, `manna-testkit`, `manna-architecture-tests` and `manna-benchmarks`, and build-logic with
   the `manna.kotlin`, `manna.test` and `manna.coverage` convention plugins, detekt and ktlint.
-- Dependencies: Quill 0.1.1 from Maven Central, Paper API 1.21.11, cloud for commands, sqlite-jdbc and
-  HikariCP through the Paper library loader.
+- Dependencies: Quill 0.1.1 from Maven Central, Paper API 1.21.11 and cloud for commands.
+- Storage dependencies, loaded through the Paper library loader: the Exposed DSL over HikariCP, with
+  SQLite by default and MariaDB or PostgreSQL by configuration.
 - `manna-plugin` builds a shaded jar with Quill, snakeyaml-engine, JEXL and cloud relocated under
   `dev.roxandi.manna.libs`, and starts a local Paper 1.21.11 server with `runServer`.
 - Coverage thresholds per module in `gradle/coverage-thresholds.toml`; `checkCoverageConfig` fails when a

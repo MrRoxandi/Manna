@@ -61,6 +61,7 @@ WorldEdit.
 
 - Paper 1.21.11
 - Java 21
+- Storage: SQLite out of the box, or MariaDB / PostgreSQL
 
 ## Building
 
