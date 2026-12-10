@@ -25,6 +25,11 @@ All notable changes to Manna are documented here. The format follows
 - Dependabot leaves the Paper API versions alone: they define the supported game versions.
 - Coverage thresholds per module in `gradle/coverage-thresholds.toml`; `checkCoverageConfig` fails when a
   module with code has no tests.
+- Konsist architecture tests enforce the module boundaries: no Paper API in the engine and discord modules,
+  no direct YAML or expression engine use, plugin APIs only in bridge modules, no CraftBukkit or NMS,
+  clock and randomness only through their abstractions, scheduling only through `PaperDropScheduler`,
+  HTTP only in the discord module, KDoc on the public API, no mutable global state and no `runtime`
+  imports from `domain` code.
 - GitHub Actions: lint, tests, architecture tests, coverage with a pull-request comment, build and the
   plugin jar as an artifact; Dependabot for Gradle and GitHub Actions.
 - `LICENSE` (GPL-3.0-or-later), README, changelog, `CODEOWNERS` and editor configuration.
