@@ -1,0 +1,274 @@
+package dev.roxandi.manna.architecture
+
+import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
+import com.lemonappdev.konsist.api.declaration.KoObjectDeclaration
+import com.lemonappdev.konsist.api.declaration.KoPropertyDeclaration
+import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldBeEmpty
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+
+/**
+ * Architecture rules 1-8 and 11-13 of the test plan: boundaries between modules, Paper, time, randomness,
+ * scheduling and the public API. The DSL parity rules arrive with the content pipeline.
+ */
+class ArchitectureTest {
+    @Test
+    @Tag("R-ARCH-01")
+    fun `engine and discord import no server classes`() {
+        val violations =
+            mainFiles("manna-engine", "manna-discord").flatMap { file ->
+                file.imports
+                    .filter { import -> SERVER_PACKAGES.any { import.name.startsWith(it) } }
+                    .map { "${file.path}: ${it.name}" }
+            }
+        withClue(rule(1, "no org.bukkit, io.papermc, net.kyori or com.destroystokyo in engine and discord")) {
+            violations.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-02")
+    fun `no module imports the YAML parser or the expression engine directly`() {
+        val violations =
+            mainFiles().flatMap { file ->
+                file.imports
+                    .filter { import -> QUILL_ONLY_PACKAGES.any { import.name.startsWith(it) } }
+                    .map { "${file.path}: ${it.name}" }
+            }
+        withClue(rule(2, "org.snakeyaml.engine and org.apache.commons.jexl3 come only through Quill")) {
+            violations.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-03")
+    fun `third-party plugin APIs stay in bridges and bridges stay independent`() {
+        val foreignApis =
+            mainFiles().filterNot { it.isBridge() }.flatMap { file ->
+                file.imports
+                    .filter { import -> PLUGIN_API_PACKAGES.any { import.name.startsWith(it) } }
+                    .map { "${file.path}: ${it.name}" }
+            }
+        val bridgeCoupling =
+            mainFiles().filter { it.isBridge() }.flatMap { file ->
+                file.imports
+                    .map { it.name }
+                    .filter { import -> import.forbiddenInBridge(file) }
+                    .map { "${file.path}: $it" }
+            }
+        withClue(rule(3, "plugin APIs live only in bridges; a bridge imports neither core nor another bridge")) {
+            (foreignApis + bridgeCoupling).shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-04")
+    fun `no CraftBukkit or NMS imports`() {
+        val violations =
+            mainFiles().flatMap { file ->
+                file.imports
+                    .filter { import -> NMS_PACKAGES.any { import.name.startsWith(it) } }
+                    .map { "${file.path}: ${it.name}" }
+            }
+        withClue(rule(4, "no module imports org.bukkit.craftbukkit or net.minecraft")) {
+            violations.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-05")
+    fun `wall-clock reads happen only in Clock implementations`() {
+        val violations =
+            mainFiles().flatMap { file ->
+                val calls = WALL_CLOCK_CALLS.filter { file.hasCode(it) }
+                val clockCalls = if (file.declaresClock()) emptyList() else calls
+                val nanoCalls =
+                    if (file.allowsNanoTime()) {
+                        emptyList()
+                    } else {
+                        listOfNotNull(NANO_TIME.takeIf { file.hasCode(it) })
+                    }
+                (clockCalls + nanoCalls).map { "${file.path}: $it" }
+            }
+        withClue(rule(5, "wall clock only in Clock; System.nanoTime only in TickBudget and benchmarks")) {
+            violations.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-06")
+    fun `randomness comes only from RandomSource implementations`() {
+        val violations =
+            mainFiles().flatMap { file ->
+                if (file.declaresRandomSource()) {
+                    emptyList()
+                } else {
+                    RANDOM_CALLS.filter { file.hasCode(it) }.map { "${file.path}: $it" }
+                }
+            }
+        withClue(rule(6, "randomness only in RandomSource implementations")) {
+            violations.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-07")
+    fun `scheduling goes through PaperDropScheduler`() {
+        val violations =
+            mainFiles().flatMap { file ->
+                if (file.name.contains("PaperDropScheduler")) {
+                    emptyList()
+                } else {
+                    SCHEDULER_CALLS.filter { file.hasCode(it) }.map { "${file.path}: $it" }
+                }
+            }
+        withClue(rule(7, "Bukkit.getScheduler and BukkitRunnable belong to PaperDropScheduler")) {
+            violations.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-08")
+    fun `HTTP client lives only in manna-discord`() {
+        val violations =
+            mainFiles().filterNot { it.moduleName == "manna-discord" }.flatMap { file ->
+                file.imports
+                    .filter { it.name.startsWith(HTTP_PACKAGE) }
+                    .map { "${file.path}: ${it.name}" }
+            }
+        withClue(rule(8, "java.net.http is imported only by manna-discord")) {
+            violations.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-11")
+    fun `public manna-api declarations have KDoc`() {
+        val violations =
+            mainFiles("manna-api")
+                .flatMap { file -> file.classesAndInterfacesAndObjects(includeNested = true) }
+                .filter { it.hasPublicOrDefaultModifier }
+                .filterNot { it.hasKDoc || it.name.endsWith("BuildConfig") }
+                .map { "${it.path}: ${it.name}" }
+        withClue(rule(11, "every public manna-api class, interface and object has KDoc")) {
+            violations.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-12")
+    fun `no mutable global state outside the plugin entry point`() {
+        val violations =
+            mainFiles().flatMap { file ->
+                file
+                    .properties(includeNested = true)
+                    .filter { it.isVar }
+                    .filter { it.isTopLevel || it.containingDeclaration is KoObjectDeclaration }
+                    .filterNot { it.livesInPluginEntryPoint() }
+                    .map { "${it.path}: var ${it.name}" }
+            }
+        withClue(rule(12, "no top-level var and no var in an object, except the plugin entry point")) {
+            violations.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-13")
+    fun `domain classes import no runtime`() {
+        val violations =
+            mainFiles().flatMap { file ->
+                if (DOMAIN_PACKAGE.containsMatchIn(file.packagee?.name.orEmpty())) {
+                    file.imports.filter { RUNTIME_PACKAGE.containsMatchIn(it.name) }.map { "${file.path}: ${it.name}" }
+                } else {
+                    emptyList()
+                }
+            }
+        withClue(rule(13, "a class in a domain package imports nothing from a runtime package")) {
+            violations.shouldBeEmpty()
+        }
+    }
+
+    private fun rule(
+        number: Int,
+        text: String,
+    ) = "R-ARCH-${number.toString().padStart(2, '0')}: $text"
+
+    /** Production sources of every Manna module; the architecture tests themselves are meta code. */
+    private fun mainFiles(vararg modules: String): List<KoFileDeclaration> {
+        val selected = modules.toSet()
+        return scope
+            .files
+            .filter { it.moduleName.startsWith("manna-") && it.moduleName != "manna-architecture-tests" }
+            .filter { selected.isEmpty() || it.moduleName in selected }
+            .filter { it.path.replace('\\', '/').contains("/src/main/") }
+    }
+
+    private fun KoFileDeclaration.isBridge() = moduleName.startsWith("manna-bridge-")
+
+    private fun String.forbiddenInBridge(file: KoFileDeclaration): Boolean {
+        val ownBridge = "dev.roxandi.manna.bridge." + file.moduleName.removePrefix("manna-bridge-").replace('-', '.')
+        val importsCore = startsWith("dev.roxandi.manna.core.")
+        val importsOtherBridge = startsWith("dev.roxandi.manna.bridge.") && !startsWith(ownBridge)
+        return importsCore || importsOtherBridge
+    }
+
+    private fun KoFileDeclaration.declaresClock() = declaresType("Clock")
+
+    private fun KoFileDeclaration.declaresRandomSource() = declaresType("RandomSource")
+
+    private fun KoFileDeclaration.declaresType(name: String): Boolean =
+        classes().any { it.name.endsWith(name) || it.hasParentWithName(name) }
+
+    private fun KoFileDeclaration.allowsNanoTime() = moduleName == "manna-benchmarks" || name.contains("TickBudget")
+
+    private fun KoPropertyDeclaration.livesInPluginEntryPoint(): Boolean =
+        containingFile.classes().any { it.hasParentWithName("JavaPlugin") }
+
+    /** Text without comments, so a mention in KDoc does not count as a call. */
+    private fun KoFileDeclaration.hasCode(text: String) = code().contains(text)
+
+    private fun KoFileDeclaration.code() = text.replace(COMMENTS, "")
+
+    private companion object {
+        val scope = Konsist.scopeFromProject()
+
+        val SERVER_PACKAGES = listOf("org.bukkit", "io.papermc", "net.kyori", "com.destroystokyo")
+        val QUILL_ONLY_PACKAGES = listOf("org.snakeyaml.engine", "org.apache.commons.jexl3")
+        val NMS_PACKAGES = listOf("org.bukkit.craftbukkit", "net.minecraft")
+        const val HTTP_PACKAGE = "java.net.http"
+
+        // Packages of the third-party plugin APIs integrated through bridges.
+        val PLUGIN_API_PACKAGES =
+            listOf(
+                "com.sk89q", // WorldGuard and WorldEdit
+                "me.clip.placeholderapi",
+                "io.github.miniplaceholders",
+                "net.momirealms", // CraftEngine
+                "kr.toxicity.model", // BetterModel
+                "dev.rosewood.roseloot",
+                "io.lumine", // MythicMobs
+                "de.bluecolored.bluemap",
+                "xyz.jpenilla.squaremap",
+                "org.dynmap",
+                "net.pl3x.map",
+                "me.ryanhamshire.GriefPrevention",
+                "com.palmergames.bukkit", // Towny
+                "me.angeschossen.lands",
+                "com.nexomc.nexo",
+                "dev.lone.itemsadder",
+                "net.milkbowl.vault",
+            )
+
+        val WALL_CLOCK_CALLS = listOf("System.currentTimeMillis", "Instant.now", "LocalDateTime.now")
+        const val NANO_TIME = "System.nanoTime"
+        val RANDOM_CALLS =
+            listOf("java.util.Random", "kotlin.random.Random.Default", "Math.random", "ThreadLocalRandom")
+        val SCHEDULER_CALLS = listOf("Bukkit.getScheduler", "BukkitRunnable")
+
+        val DOMAIN_PACKAGE = Regex("""(^|\.)domain(\.|$)""")
+        val RUNTIME_PACKAGE = Regex("""(^|\.)runtime(\.|$)""")
+        val COMMENTS = Regex("""(?s)/\*.*?\*/|//[^\n]*""")
+    }
+}
