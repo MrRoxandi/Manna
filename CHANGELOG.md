@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to Manna are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[semantic versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Repository scaffolding: the Gradle modules `manna-api`, `manna-engine`, `manna-discord`, `manna-core`,
+  `manna-plugin`, `manna-testkit`, `manna-architecture-tests` and `manna-benchmarks`, and build-logic with
+  the `manna.kotlin`, `manna.test` and `manna.coverage` convention plugins, detekt and ktlint.
+- Dependencies: Quill 0.1.1 from Maven Central, Paper API 1.21.11, cloud for commands, sqlite-jdbc and
+  HikariCP through the Paper library loader.
+- `manna-plugin` builds a shaded jar with Quill, snakeyaml-engine, JEXL and cloud relocated under
+  `dev.roxandi.manna.libs`, and starts a local Paper 1.21.11 server with `runServer`.
+- Coverage thresholds per module in `gradle/coverage-thresholds.toml`; `checkCoverageConfig` fails when a
+  module with code has no tests.
+- GitHub Actions: lint, tests, architecture tests, coverage with a pull-request comment, build and the
+  plugin jar as an artifact; Dependabot for Gradle and GitHub Actions.
+- `LICENSE` (GPL-3.0-or-later), README, changelog, `CODEOWNERS` and editor configuration.
+
+[Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

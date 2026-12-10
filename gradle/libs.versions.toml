@@ -1,0 +1,50 @@
+[versions]
+kotlin = "2.4.21"
+paper = "1.21.11-R0.1-SNAPSHOT"
+quill = "0.1.1"
+cloud = "2.1.0"
+cloudMinecraft = "2.0.1"
+sqlite-jdbc = "3.55.0.0"
+hikaricp = "7.1.0"
+
+junit = "6.1.3"
+kotest = "6.2.7"
+mockk = "1.14.13"
+mockbukkit = "4.116.3"
+konsist = "0.18.1"
+jmh = "0.7.4"
+kover = "0.9.11"
+ktlintplugin = "15.0.0"
+ktlintEngine = "1.8.0"
+# Alpha on purpose: stable detekt 1.23 cannot run on Java 25.
+detekt = "2.0.0-alpha.7"
+shadow = "9.6.1"
+runPaper = "3.1.0"
+
+[libraries]
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+quill-core = { module = "io.github.mrroxandi.quill:quill-core", version.ref = "quill" }
+quill-expr = { module = "io.github.mrroxandi.quill:quill-expr", version.ref = "quill" }
+quill-actions = { module = "io.github.mrroxandi.quill:quill-actions", version.ref = "quill" }
+quill-testkit = { module = "io.github.mrroxandi.quill:quill-testkit", version.ref = "quill" }
+cloud-core = { module = "org.incendo:cloud-core", version.ref = "cloud" }
+cloud-paper = { module = "org.incendo:cloud-paper", version.ref = "cloudMinecraft" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikaricp" }
+
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
+kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+mockbukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v1.21", version.ref = "mockbukkit" }
+konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintplugin" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
+jmh = { id = "me.champeau.jmh", version.ref = "jmh" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
+runPaper = { id = "xyz.jpenilla.run-paper", version.ref = "runPaper" }

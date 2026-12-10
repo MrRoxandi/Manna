@@ -1,0 +1,22 @@
+# Coverage thresholds per module, line and branch in percent.
+# Raising a threshold is free; lowering one needs approval from the owner.
+# Bridge modules (manna-bridge-*) get line = 75, branch = 65 when they are added.
+
+[default]
+line = 85
+branch = 75
+
+[modules."manna-engine"]
+line = 95
+branch = 90
+
+[modules."manna-discord"]
+line = 90
+branch = 85
+
+[modules."manna-plugin"]
+line = 60
+branch = 50
+
+[excluded]
+modules = ["manna-testkit", "manna-architecture-tests", "manna-benchmarks"]

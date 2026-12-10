@@ -1,0 +1,7 @@
+# Changes here need a review by the owner.
+/manna-api/** @MrRoxandi
+/gradle/coverage-thresholds.toml @MrRoxandi
+/gradle/libs.versions.toml @MrRoxandi
+/manna-core/**/storage/** @MrRoxandi
+/manna-core/**/scheduler/** @MrRoxandi
+/manna-core/**/container/** @MrRoxandi
