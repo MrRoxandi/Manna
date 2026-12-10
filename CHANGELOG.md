@@ -24,5 +24,8 @@ All notable changes to Manna are documented here. The format follows
 - GitHub Actions: lint, tests, architecture tests, coverage with a pull-request comment, build and the
   plugin jar as an artifact; Dependabot for Gradle and GitHub Actions.
 - `LICENSE` (GPL-3.0-or-later), README, changelog, `CODEOWNERS` and editor configuration.
+- English reference configs in `docs/examples/`: drops and a template, loot tables, reveal plans, schedules,
+  locations, notifications, a flare, `config.yml` and `lang/en.yml`. They are the fixtures the tests load
+  and the source of the built-in content.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

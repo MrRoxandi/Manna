@@ -1,0 +1,17 @@
+config-version: 1
+enabled: false          # enable after configuring points and loot
+windows: ["18:00-23:30"]
+every: 40m..70m
+pick:
+  common: 50
+  rare: 30
+  storm: "=weather('world') == 'thunder' ? 40 : 0"
+  legendary: "=online > 25 ? 10 : 0"
+limits:
+  active_total: 3
+  active_per_world: 2
+  cooldown_per_type: 20m
+conditions:
+  - "online >= 3"
+on_fail: retry(5m, 3)
+catch_up: skip

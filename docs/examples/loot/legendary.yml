@@ -1,0 +1,27 @@
+config-version: 1
+rolls: 6..9
+guaranteed:
+  - { item: minecraft:enchanted_golden_apple, rarity: legendary }
+pools:
+  - weight: 55
+    entries:
+      - { item: minecraft:golden_apple, amount: 2..4 }
+      - { item: minecraft:diamond, amount: 3..6, rarity: rare }
+      - { item: minecraft:netherite_scrap, amount: 1..2, rarity: epic, max: 2 }
+  - weight: 35
+    entries:
+      - loot: rare
+      - item: minecraft:diamond_chestplate
+        name: "<gold>Courier's chestplate"
+        enchant: { protection: 4 }
+        rarity: epic
+        unique: true
+  - weight: 10
+    when: "online >= 30"
+    entries:
+      - { item: minecraft:elytra, rarity: legendary, unique: true }
+      - reward:
+          - command{cmd="eco give {taker} 500", as=console}
+        icon: minecraft:gold_ingot
+        name: "<yellow>500 coins"
+        rarity: rare

@@ -1,0 +1,18 @@
+config-version: 1
+rolls: 5..7
+guaranteed:
+  - { item: minecraft:golden_apple, amount: 2 }
+pools:
+  - weight: 60
+    entries:
+      - loot: common
+  - weight: 35
+    entries:
+      - { item: minecraft:diamond, amount: 1..3, rarity: rare }
+      - { item: minecraft:ender_pearl, amount: 2..4, rarity: uncommon }
+      - item: minecraft:iron_sword
+        enchant: { sharpness: 3, unbreaking: 2 }
+        rarity: rare
+  - weight: 5
+    entries:
+      - { item: minecraft:totem_of_undying, rarity: epic, unique: true }

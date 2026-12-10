@@ -1,0 +1,38 @@
+config-version: 1
+language: en
+timezone: Europe/Moscow
+
+storage:
+  file: data.db
+  flush: 5s
+  audit_days: 30
+
+limits:
+  max_active: 100
+
+checks:
+  period: 20t
+  schedule_poll: 30s
+
+perf:
+  soft-limit: 30ms
+
+anomaly:
+  fast_ms: 180ms
+  fast_count: 3
+  denied_count: 5
+  rhythm_ms: 15ms
+
+discord:
+  webhooks:
+    events: "env:MANNA_WEBHOOK_EVENTS"   # channel for players
+    staff: "env:MANNA_WEBHOOK_STAFF"     # anomalies and errors
+  rate_limit: 5/s
+  stale_after: 30m
+  map_url: "https://map.example.com/#{world}:{x}:64:{z}:500:0:0:0:0:perspective"
+
+defaults:
+  anomaly_notify: staff_anomaly
+
+constants:
+  wilds_radius: 3000
