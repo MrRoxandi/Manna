@@ -1,0 +1,9 @@
+config-version: 1
+enabled: false
+cron: "0 20 * * FRI"     # Friday, 20:00 in the timezone from config.yml
+pick:
+  legendary: 1
+conditions:
+  - "online >= 10"
+on_fail: wait_until_true(30m)
+priority: 10

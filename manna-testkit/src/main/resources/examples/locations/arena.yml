@@ -1,0 +1,6 @@
+config-version: 1
+provider: pool
+worlds: [world]
+pool: arena            # points are added with /manna points add arena
+pick: weighted
+separation: 50

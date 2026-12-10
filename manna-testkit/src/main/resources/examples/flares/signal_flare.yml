@@ -1,0 +1,19 @@
+config-version: 1
+item: minecraft:firework_rocket
+name: "<red>Signal flare"
+lore:
+  - "<gray>Right-click to call a rare cargo nearby"
+drop: rare
+locations:
+  provider: caller
+  offset: 20..40
+cooldown: 30m
+worlds: [world]
+conditions:
+  - "dimension == 'overworld'"
+  - "players_near(64) <= 6"
+on:
+  flare_used:
+    - broadcast{msg=manna.flare_used}
+  flare_denied:
+    - message{msg=manna.flare_denied} @player

@@ -1,0 +1,12 @@
+config-version: 1
+extends: [templates/sky_crate]
+name: "<white>Common cargo"
+tier: common
+params: { lock: 0s, fall_from: 90, color: "#d9d9d9" }
+loot: common
+conditions:
+  - "online >= 3"
+phases:
+  opening: { mode: none }     # opened by a click, no hold
+announce:
+  area: 200

@@ -1,0 +1,12 @@
+config-version: 1
+type: discord_summary
+webhook: events
+cron: "0 0 * * *"
+period: day
+embed:
+  title: "Daily summary"
+  description: "Drops: {stats.spawned}, looted: {stats.looted}, expired: {stats.expired}"
+  fields:
+    - { name: "Top takers", value: "{stats.top_takers}" }
+    - { name: "Rare finds", value: "{stats.rare_items}" }
+  timestamp: now
