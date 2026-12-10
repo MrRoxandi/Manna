@@ -1,0 +1,20 @@
+config-version: 1
+extends: [templates/sky_crate]
+name: "<dark_purple>Storm cargo"
+tier: rare
+params: { lock: 20s, color: "#9c6ade" }
+loot: rare
+conditions:
+  - "weather == 'thunder'"
+carrier:
+  type: appear                 # no fall: a lightning strike and the crate is there
+  parachute: none
+  trail: none
+phases:
+  announced: { duration: 30s }
+despawn+:
+  - when: "weather != 'thunder'"
+    reason: storm_over
+on:
+  land+:
+    - lightning{damage=false}

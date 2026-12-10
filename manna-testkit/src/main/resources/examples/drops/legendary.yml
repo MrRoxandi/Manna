@@ -1,0 +1,22 @@
+config-version: 1
+extends: [templates/sky_crate]
+name: "<gold>Legendary cargo"
+tier: legendary
+icon_url: "https://example.com/icons/legendary.png"
+params: { lock: 90s, reveal: tense, color: "#ff9f1a" }
+loot: legendary
+conditions:
+  - "online >= 15"
+  - "tps >= 18"
+  - "since_last('legendary') > 3h"
+  - "!restart_soon(20m)"
+limits:
+  max_active: 1
+container:
+  take_limit: { per_player: 4 }
+phases:
+  opening: { time: 12s, contest: pause }
+leftover: carry_over
+on:
+  land+:
+    - 'command{cmd="say Legendary cargo has landed: {area}"}'

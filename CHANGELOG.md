@@ -36,5 +36,10 @@ All notable changes to Manna are documented here. The format follows
 - English reference configs in `docs/examples/`: drops and a template, loot tables, reveal plans, schedules,
   locations, notifications, a flare, `config.yml` and `lang/en.yml`. They are the fixtures the tests load
   and the source of the built-in content.
+- `manna-testkit`: fake terrain with heights, biomes and fluids by coordinate; a fake world with players,
+  time and weather; and a fake Discord webhook server on `com.sun.net.httpserver` with the 200, 204, 429,
+  500 and disconnect scenarios that records every request and body. The testkit also loads `docs/examples`
+  through Quill's `FixtureLoader` and ships a copy of those files; the `syncExamples` task fails when the
+  copy drifts from the source.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

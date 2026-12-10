@@ -1,0 +1,12 @@
+config-version: 1
+type: discord_embed
+webhook: staff
+username: Manna · staff
+embed:
+  title: "Suspicious loot taking"
+  color: "#e53935"
+  description: "{player} — {flag}"
+  fields:
+    - { name: "Drop", value: "{drop.name} ({drop.id})", inline: true }
+    - { name: "Details", value: "{details}" }
+  timestamp: now
