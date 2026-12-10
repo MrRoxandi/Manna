@@ -1,11 +1,19 @@
 package dev.roxandi.manna.plugin
 
+import dev.roxandi.manna.core.bootstrap.MannaBootstrap
 import org.bukkit.plugin.java.JavaPlugin
 
-/** The Paper entry point. Real runtime wiring is added by the core tasks. */
-class MannaPlugin : JavaPlugin() {
+/** The Paper entry point; the runtime itself lives in manna-core. Open so the test harness can proxy it. */
+open class MannaPlugin : JavaPlugin() {
+    private val bootstrap = MannaBootstrap(this)
+
     override fun onEnable() {
         logger.info(startupMessage(versionFromManifest(javaClass)))
+        bootstrap.enable()
+    }
+
+    override fun onDisable() {
+        bootstrap.disable()
     }
 }
 

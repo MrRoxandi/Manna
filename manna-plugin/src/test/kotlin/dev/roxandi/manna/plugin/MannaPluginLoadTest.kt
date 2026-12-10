@@ -1,0 +1,36 @@
+package dev.roxandi.manna.plugin
+
+import dev.roxandi.manna.api.MannaService
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.bukkit.plugin.PluginDescriptionFile
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+
+class MannaPluginLoadTest {
+    private lateinit var server: ServerMock
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+    }
+
+    @AfterEach
+    fun tearDown() {
+        MockBukkit.unmock()
+    }
+
+    @Test
+    fun `the plugin enables, publishes the service and withdraws it on disable`() {
+        val description = PluginDescriptionFile("Manna", "0.1.0", MannaPlugin::class.java.name)
+        val plugin = assertDoesNotThrow { MockBukkit.loadWith(MannaPlugin::class.java, description) }
+        server.servicesManager.load(MannaService::class.java).shouldNotBeNull()
+
+        assertDoesNotThrow { server.pluginManager.disablePlugin(plugin) }
+        server.servicesManager.load(MannaService::class.java) shouldBe null
+    }
+}

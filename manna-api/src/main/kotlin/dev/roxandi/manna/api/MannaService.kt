@@ -1,0 +1,39 @@
+package dev.roxandi.manna.api
+
+import dev.roxandi.manna.api.registry.Carriers
+import dev.roxandi.manna.api.registry.Containers
+import dev.roxandi.manna.api.registry.ItemProviders
+import dev.roxandi.manna.api.registry.LocationProviders
+import dev.roxandi.manna.api.registry.LootProviders
+import java.time.Instant
+
+/**
+ * The entry point for addons and bridges.
+ *
+ * Manna registers the service in the Bukkit services manager when the plugin enables and removes it
+ * when the plugin disables, so an addon gets it with
+ * `server.servicesManager.load(MannaService::class.java)`.
+ */
+public interface MannaService {
+    /** Carrier types by id (see [Carriers]). */
+    public val carriers: Carriers
+
+    /** Container types by id (see [Containers]). */
+    public val containers: Containers
+
+    /** Location providers by id (see [LocationProviders]). */
+    public val locationProviders: LocationProviders
+
+    /** Item providers by id (see [ItemProviders]). */
+    public val itemProviders: ItemProviders
+
+    /** Loot providers by id (see [LootProviders]). */
+    public val lootProviders: LootProviders
+
+    /**
+     * Announces the next known restart for `restart_soon(d)` (R-COND-04).
+     *
+     * @param at the restart moment, or null to forget the known restart.
+     */
+    public fun announceRestart(at: Instant?)
+}

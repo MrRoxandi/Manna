@@ -10,7 +10,9 @@ dependencies {
 
     compileOnly(libs.paper.api)
 
+    testImplementation(project(":manna-api"))
     testImplementation(libs.paper.api)
+    testImplementation(libs.mockbukkit)
 }
 
 // The plugin version lives only in the build, not in the resources.
