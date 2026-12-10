@@ -11,11 +11,14 @@ All notable changes to Manna are documented here. The format follows
 - Repository scaffolding: the Gradle modules `manna-api`, `manna-engine`, `manna-discord`, `manna-core`,
   `manna-plugin`, `manna-testkit`, `manna-architecture-tests` and `manna-benchmarks`, and build-logic with
   the `manna.kotlin`, `manna.test` and `manna.coverage` convention plugins, detekt and ktlint.
-- Dependencies: Quill 0.1.1 from Maven Central, Paper API 1.21.11 and cloud for commands.
+- Supported servers: Paper 1.21.4+ and 26.x. The plugin is compiled against Paper 1.21.4 to Java 21
+  bytecode; a CI job also compiles it against the latest Paper 26.x on Java 25.
+- Dependencies: Kotlin 2.5.0, Quill 0.1.1 from Maven Central and cloud for commands.
 - Storage dependencies, loaded through the Paper library loader: the Exposed DSL over HikariCP, with
   SQLite by default and MariaDB or PostgreSQL by configuration.
 - `manna-plugin` builds a shaded jar with Quill, snakeyaml-engine, JEXL and cloud relocated under
   `dev.roxandi.manna.libs`, and starts a local Paper 1.21.11 server with `runServer`.
+- Dependabot leaves the Paper API versions alone: they define the supported game versions.
 - Coverage thresholds per module in `gradle/coverage-thresholds.toml`; `checkCoverageConfig` fails when a
   module with code has no tests.
 - GitHub Actions: lint, tests, architecture tests, coverage with a pull-request comment, build and the

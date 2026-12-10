@@ -1,6 +1,9 @@
 [versions]
-kotlin = "2.4.21"
-paper = "1.21.11-R0.1-SNAPSHOT"
+kotlin = "2.5.0"
+# The plugin is compiled against the oldest supported Paper (Java 21) and runs on 1.21.4+ and 26.x.
+# CI also compiles against paperLatest on Java 25 (-PpaperVersion) to catch API removed in newer Paper.
+paper = "1.21.4-R0.1-SNAPSHOT"
+paperLatest = "26.3.build.273-stable"
 quill = "0.1.1"
 cloud = "2.1.0"
 cloudMinecraft = "2.0.1"

@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/MrRoxandi/Manna/actions/workflows/build.yml"><img alt="Build" src="https://github.com/MrRoxandi/Manna/actions/workflows/build.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue"></a>
-  <img alt="Paper" src="https://img.shields.io/badge/Paper-1.21.11-white">
+  <img alt="Paper" src="https://img.shields.io/badge/Paper-1.21.4%2B%20%7C%2026.x-white">
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.4-7F52FF">
   <img alt="Java" src="https://img.shields.io/badge/Java-21-orange">
 </p>
@@ -59,8 +59,8 @@ WorldEdit.
 
 ## Requirements
 
-- Paper 1.21.11
-- Java 21
+- Paper 1.21.4 or newer 1.21, or Paper 26.x
+- Java 21 for 1.21, Java 25 for 26.x
 - Storage: SQLite out of the box, or MariaDB / PostgreSQL
 
 ## Building

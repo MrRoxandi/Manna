@@ -25,6 +25,15 @@ include(
 )
 
 dependencyResolutionManagement {
+    // gradle/libs.versions.toml is imported by hand below, so it can take an override.
+    defaultLibrariesExtensionName = "unusedDefaultLibs"
+    versionCatalogs {
+        create("libs") {
+            from(files("gradle/libs.versions.toml"))
+            // -PpaperVersion=<version> compiles against another Paper, e.g. paperLatest in CI.
+            providers.gradleProperty("paperVersion").orNull?.let { version("paper", it) }
+        }
+    }
     repositories {
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")

@@ -37,6 +37,7 @@ tasks.assemble {
     dependsOn(tasks.shadowJar)
 }
 
+// The newest 1.21 by default; the supported range is 1.21.4+ and 26.x.
 tasks.runServer {
     minecraftVersion("1.21.11")
 }

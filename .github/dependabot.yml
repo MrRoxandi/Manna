@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # paper and paperLatest are chosen by hand: they define the supported game versions.
+    ignore:
+      - dependency-name: "io.papermc.paper:paper-api"
     groups:
       gradle:
         patterns: ["*"]
