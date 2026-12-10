@@ -160,6 +160,7 @@ class ArchitectureTest {
     @Test
     @Tag("R-ARCH-12")
     fun `no mutable global state outside the plugin entry point`() {
+        // shortcut: only var is visible to Konsist; a val holding a mutable collection is not detected.
         val violations =
             mainFiles().flatMap { file ->
                 file
@@ -239,7 +240,7 @@ class ArchitectureTest {
         val NMS_PACKAGES = listOf("org.bukkit.craftbukkit", "net.minecraft")
         const val HTTP_PACKAGE = "java.net.http"
 
-        // Packages of the third-party plugin APIs integrated through bridges.
+        // Packages of the third-party plugin APIs integrated through bridges; add each new bridge here.
         val PLUGIN_API_PACKAGES =
             listOf(
                 "com.sk89q", // WorldGuard and WorldEdit
