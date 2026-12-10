@@ -20,6 +20,7 @@ dependencies {
     compileOnly(libs.postgresql)
 
     testImplementation(project(":manna-testkit"))
+    testImplementation(libs.paper.api)
     testImplementation(libs.mockbukkit)
     testImplementation(libs.mockk)
     testImplementation(libs.exposed.core)

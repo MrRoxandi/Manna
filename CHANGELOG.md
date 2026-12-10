@@ -21,6 +21,7 @@ All notable changes to Manna are documented here. The format follows
 - `paper-plugin.yml`: the plugin name, version injected from Gradle and `api-version: '1.21.4'`, plus a
   loader that supplies the Kotlin stdlib and the storage stack through the Paper library loader. A minimal
   bootstrap logs `Manna <version> enabled` when the plugin enables.
+- Smoke tests in every module with a test source set, so the build catches a broken module classpath.
 - Dependabot leaves the Paper API versions alone: they define the supported game versions.
 - Coverage thresholds per module in `gradle/coverage-thresholds.toml`; `checkCoverageConfig` fails when a
   module with code has no tests.
