@@ -5,7 +5,7 @@ package dev.roxandi.manna.engine.content
  * values; the plugin passes what the server has.
  */
 public data class MannaEnvironment(
-    /** The variables of `env:NAME` in `config.yml`; a missing name becomes an empty text (Q-21). */
+    /** The variables of `env:NAME` in `config.yml`; a missing name becomes an empty text (Q-20). */
     public val variables: Map<String, String> = System.getenv(),
     /** The worlds the server has, or null when the check of MN-LOC-002 cannot run. */
     public val knownWorlds: Set<String>? = null,

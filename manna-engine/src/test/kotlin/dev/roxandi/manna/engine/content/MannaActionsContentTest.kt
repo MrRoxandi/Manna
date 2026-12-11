@@ -1,0 +1,115 @@
+package dev.roxandi.manna.engine.content
+
+import dev.roxandi.manna.engine.actions.MannaActions
+import dev.roxandi.manna.engine.domain.OpeningMode
+import dev.roxandi.manna.engine.machine.MachineRules
+import dev.roxandi.quill.core.DiagnosticCode
+import dev.roxandi.quill.core.DiagnosticSink
+import dev.roxandi.quill.core.SystemClock
+import dev.roxandi.quill.core.value.QDuration
+import dev.roxandi.quill.core.value.Rate
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+class MannaActionsContentTest {
+    @Test
+    @Tag("R-ACT-05")
+    @Tag("R-DROP-02")
+    fun `the examples compile their on blocks with countdown marks`() {
+        val result = compileExamples()
+        result.diagnostics.shouldBeEmpty()
+
+        val handlers = result.handlers.getValue("legendary")
+
+        MannaActions.countdowns(handlers) shouldBe listOf(30_000L)
+        MannaActions.handlersFor(handlers, "countdown", mapOf("at" to QDuration.ofMillis(30_000))).size shouldBe 1
+        MannaActions.handlersFor(handlers, "countdown", mapOf("at" to QDuration.ofMillis(60_000))).size shouldBe 0
+        val land = MannaActions.handlersFor(handlers, "land", emptyMap()).single()
+        land.actions.size shouldBe 5
+    }
+
+    @Test
+    @Tag("R-DROP-04")
+    @Tag("R-TIME-01")
+    fun `compiled rules follow the falling time and the opening mode`() {
+        val type = checkNotNull(compileExamples().snapshot).drops.getValue("legendary")
+        val rules = MachineRules.of(type)
+
+        rules.fall shouldBe 20_000
+        rules.lock shouldBe 90_000
+        rules.opening.mode shouldBe OpeningMode.HOLD
+        rules.chunkUnloadDespawns shouldBe false
+
+        val noHeight = type.copy(carrier = type.carrier.copy(fromHeight = 0))
+        MachineRules.of(noHeight).fall shouldBe 0
+        val noSpeed = type.copy(carrier = type.carrier.copy(speed = Rate(0.0, QDuration.ofMillis(1_000))))
+        MachineRules.of(noSpeed).fall shouldBe 0
+    }
+
+    @Test
+    @Tag("R-ACT-05")
+    fun `countdown marks and player radii come from the compiled handlers`(
+        @TempDir root: Path,
+    ) {
+        write(root, "config.yml", TEST_CONFIG)
+        writeDrop(
+            root,
+            DEFAULT_DROP +
+                "\n" +
+                """
+                on:
+                  countdown{at=30s}:
+                    - message{msg=hi}
+                  countdown:
+                    - message{msg=hi}
+                  player_enter{r=16}:
+                    - message{msg=hi}
+                  player_enter:
+                    - message{msg=hi}
+                """.trimIndent(),
+        )
+
+        val result = compileRoot(root)
+
+        result.snapshot shouldNotBe null
+        val handlers = result.handlers.getValue("test")
+        MannaActions.countdowns(handlers) shouldBe listOf(30_000L)
+        MannaActions.playerRadii(handlers) shouldBe setOf(16)
+    }
+
+    @Test
+    @Tag("R-ACT-05")
+    fun `a drop without an on block has an empty handler set`() {
+        val handlers = MannaActions.compile(null, SystemClock(), MannaSchemas.values(), DiagnosticSink())
+
+        handlers.handlers.shouldBeEmpty()
+    }
+
+    @Test
+    @Tag("R-ACT-05")
+    fun `an unknown event is a compilation error with its position`(
+        @TempDir root: Path,
+    ) {
+        write(root, "config.yml", TEST_CONFIG)
+        writeDrop(
+            root,
+            DEFAULT_DROP +
+                "\n" +
+                """
+                on:
+                  nope:
+                    - message{msg=hi}
+                """.trimIndent(),
+        )
+
+        val result = compileRoot(root)
+
+        result.snapshot shouldBe null
+        result.diagnostics.any { it.code == DiagnosticCode.ACTION_UNKNOWN_WORD } shouldBe true
+    }
+}

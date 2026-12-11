@@ -1,5 +1,6 @@
 package dev.roxandi.manna.engine.content
 
+import dev.roxandi.manna.engine.actions.MannaActions
 import dev.roxandi.manna.engine.domain.DropType
 import dev.roxandi.manna.engine.domain.FlareDef
 import dev.roxandi.manna.engine.domain.LocationDef
@@ -9,6 +10,8 @@ import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.domain.NotifyTemplate
 import dev.roxandi.manna.engine.domain.RevealPlan
 import dev.roxandi.manna.engine.domain.ScheduleDef
+import dev.roxandi.quill.actions.HandlerSet
+import dev.roxandi.quill.core.Clock
 import dev.roxandi.quill.core.ContentCompiler
 import dev.roxandi.quill.core.ContentSnapshot
 import dev.roxandi.quill.core.ContentSource
@@ -20,6 +23,7 @@ import dev.roxandi.quill.core.SchemaRegistry
 import dev.roxandi.quill.core.SchemaValidator
 import dev.roxandi.quill.core.Severity
 import dev.roxandi.quill.core.SourcePos
+import dev.roxandi.quill.core.SystemClock
 import dev.roxandi.quill.core.YamlLoader
 import java.io.IOException
 import java.nio.file.Path
@@ -30,6 +34,8 @@ import kotlin.io.path.readText
 public data class MannaCompileResult(
     public val snapshot: MannaSnapshot?,
     public val diagnostics: List<Diagnostic>,
+    /** The compiled `on:` block of every drop, by type id. A drop without handlers has no entry. */
+    public val handlers: Map<String, HandlerSet> = emptyMap(),
 ) {
     /** Whether the content cannot replace the current one. */
     public fun hasErrors(): Boolean = diagnostics.any { it.severity == Severity.ERROR }
@@ -46,6 +52,9 @@ public class MannaContentCompiler(
     private val environment: MannaEnvironment = MannaEnvironment(),
     /** The schemas of the categories; a bridge extends them before the first compilation. */
     public val schemas: SchemaRegistry = MannaSchemas.create(),
+    /** The clock of the expression compiler, for its rate-limited evaluation warnings (R-EXP-06). */
+    private val clock: Clock = SystemClock(),
+    private val warn: (Diagnostic) -> Unit = {},
 ) {
     /** The JSON Schema of every category (R-SCM-04, P0-05). */
     public fun jsonSchemas(): Map<String, String> =
@@ -75,11 +84,33 @@ public class MannaContentCompiler(
             ).compile(ContentSource(root, MannaCategories.all))
         val diagnostics = configSink.diagnostics + compiled.diagnostics
         val content = compiled.snapshot
-        return if (content == null || diagnostics.any { it.severity == Severity.ERROR }) {
-            MannaCompileResult(null, diagnostics)
-        } else {
-            MannaCompileResult(domain(content, config, configTree, reader), diagnostics)
+        if (content == null || diagnostics.any { it.severity == Severity.ERROR }) {
+            return MannaCompileResult(null, diagnostics)
         }
+        val domain = domain(content, config, configTree, reader)
+        val compiledHandlers = compileHandlers(domain)
+        val all = diagnostics + compiledHandlers.diagnostics
+        return if (all.any { it.severity == Severity.ERROR }) {
+            MannaCompileResult(null, all)
+        } else {
+            MannaCompileResult(domain, all, compiledHandlers.handlers)
+        }
+    }
+
+    private data class HandlerCompilation(
+        val handlers: Map<String, HandlerSet>,
+        val diagnostics: List<Diagnostic>,
+    )
+
+    private fun compileHandlers(snapshot: MannaSnapshot): HandlerCompilation {
+        val sink = DiagnosticSink()
+        val compiled = LinkedHashMap<String, HandlerSet>()
+        snapshot.drops.forEach { (id, drop) ->
+            if (drop.on != null) {
+                compiled[id] = MannaActions.compile(drop.on, clock, schemas.values, sink, warn = warn)
+            }
+        }
+        return HandlerCompilation(compiled, sink.diagnostics)
     }
 
     @Suppress("ReturnCount")
