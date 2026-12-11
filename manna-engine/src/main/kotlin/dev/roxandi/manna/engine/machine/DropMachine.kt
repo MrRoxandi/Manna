@@ -292,6 +292,13 @@ public object DropMachine {
                 click(state, player, now, ctx, out)
             }
 
+            // R-OPEN-04: with `contest: ignore` another player starts a hold of their own; the first to finish opens.
+            state.phase == DropPhase.OPENING &&
+                ctx.rules.opening.mode == OpeningMode.HOLD &&
+                player !in state.holds -> {
+                state.copy(holds = state.holds + (player to 0L))
+            }
+
             state.phase == DropPhase.REVEALING || state.phase == DropPhase.OPEN -> {
                 state.copy(viewers = state.viewers + player)
             }

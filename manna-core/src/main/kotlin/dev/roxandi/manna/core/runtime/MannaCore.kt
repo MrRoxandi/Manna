@@ -10,6 +10,8 @@ import dev.roxandi.manna.core.container.LootItems
 import dev.roxandi.manna.core.container.LootPreparer
 import dev.roxandi.manna.core.container.RewardRunner
 import dev.roxandi.manna.core.container.VirtualContainers
+import dev.roxandi.manna.core.opening.OpeningHost
+import dev.roxandi.manna.core.opening.Openings
 import dev.roxandi.manna.core.storage.AuditRow
 import dev.roxandi.manna.core.storage.Carried
 import dev.roxandi.manna.core.storage.DailyStats
@@ -124,6 +126,7 @@ internal class MannaCore(
             applier = { drop, intents ->
                 carriers.apply(drop, intents)
                 containers.apply(drop, intents)
+                openings.apply(drop, intents)
                 applier.apply(drop, intents)
             },
             maxActive = config.maxActive,
@@ -152,6 +155,22 @@ internal class MannaCore(
         )
 
     internal val checks = DropChecks(plugin.server, manager, clock)
+
+    internal val openings =
+        Openings(
+            plugin.server,
+            object : OpeningHost {
+                override val drops get() = manager.drops
+
+                override fun drop(id: DropId) = manager.find(id)
+
+                override fun input(
+                    id: DropId,
+                    input: DropInput,
+                ) = manager.input(id, input)
+            },
+            clock,
+        )
 
     private val facts = FactsCollector(plugin.server, clock, serverRandom(), load, restartAt)
 
@@ -182,6 +201,7 @@ internal class MannaCore(
         plugin.server.pluginManager.registerEvents(carriers, plugin)
         plugin.server.pluginManager.registerEvents(containers, plugin)
         plugin.server.pluginManager.registerEvents(checks, plugin)
+        plugin.server.pluginManager.registerEvents(openings, plugin)
         schedules.start(scheduleStates)
         runtime.start()
     }
@@ -191,6 +211,7 @@ internal class MannaCore(
         runtime.stop()
         manager.stopAll()
         containers.clear()
+        openings.clear()
         carriers.clear()
         store.saveSchedules(schedules.states)
         store.close(timeoutMillis)
@@ -216,6 +237,7 @@ internal class MannaCore(
 
     private fun periodic(tick: Long) {
         carriers.tick(tick)
+        openings.tick()
         if (tick % flushTicks == 0L) store.flush()
         if (tick % SCHEDULE_EVERY_TICKS == 0L) schedules.tick()
     }

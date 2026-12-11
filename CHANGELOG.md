@@ -116,6 +116,11 @@ All notable changes to Manna are documented here. The format follows
 - `leftover`: what nobody took is discarded, thrown on the ground at the crate without the Manna mark, or carried to
   the next drop of the type, once and across restarts. The day's spawned, looted, expired and taken counts of each
   type go to `stats_daily`.
+- Opening: a right click on the crate opens it (`none`), counts a click (`clicks`, faster than `min_interval` does
+  not count) or starts a hold (`hold`). A hold grows every tick while the player stays within `radius`, looks at the
+  crate within `look_angle` and sneaks, as `require` asks; damage, leaving, looking away and standing up break it per
+  `break_on`, with `reset` or a pause. With `contest: ignore` several players hold on their own and the first opens;
+  each sees their progress in a boss bar.
 
 ### Changed
 
