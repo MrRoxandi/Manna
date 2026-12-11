@@ -148,3 +148,15 @@ private fun limit(value: Double): Double =
         value >= MAX_SCALE -> MAX_SCALE
         else -> value
     }
+
+/** The speed of revealing from a snapshot: `nearby` players make it a little faster. Kept for tests and defaults. */
+public object Scales {
+    /** The `scale` of the legendary example, `1 + clamp(nearby - 1, 0, 6) * 0.1` (DSL section 5). */
+    public const val BY_NEARBY: String = "1 + clamp(nearby - 1, 0, 6) * 0.1"
+
+    /** A scale of a formula around a clock that never moves; a test passes its own clock for warnings. */
+    public fun of(
+        formula: String,
+        clock: Clock,
+    ): RevealScale = RevealScale(formula, clock)
+}

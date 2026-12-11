@@ -47,7 +47,10 @@ public data class RevealItem(
     public val slot: Int = NO_SLOT,
 )
 
-/** The delay of the items, in whole milliseconds. */
+/**
+ * The delay of the items, in whole milliseconds: [firstMillis] is the delay before the first item and null means
+ * [intervalMillis], the delay before every next one (R-REV-02).
+ */
 public data class DelayPace(
     public val intervalMillis: Long,
     /** Null when the first item follows [intervalMillis] (R-REV-02). */
@@ -92,20 +95,26 @@ public data class RevealPlan(
     /** The pauses that end before the item [at]. */
     internal fun pauseBefore(at: Int): Long = pauses.entries.filter { it.key < at }.sumOf { it.value }
 
+    /** The pause that follows the last item; nothing waits for it, but a save keeps it (R-REV-05). */
+    public val trailingPause: Long get() = pauses[size - 1] ?: 0L
+
     /**
-     * The moment of every item, in unpaused milliseconds from [start], with the delay [intervalMillis] of each item
-     * and [firstMillis] for the first one.
+     * The moment of every item, in unpaused milliseconds from [start]: the delay [firstMillis] before the first item
+     * and no more than [firstMillis] after it, then the delay [intervalMillis] before each of the next ones, plus the
+     * pauses that ended before it (R-REV-02, R-REV-05).
      */
     internal fun moments(
         start: Long,
         intervalMillis: Long,
         firstMillis: Long,
     ): List<Long> =
-        items.indices.map { at ->
-            var due = start + openingPause
-            if (at > 0) due += firstMillis + (at - 1) * intervalMillis
+        indices.map { at ->
+            val due = start + openingPause + firstMillis + at * intervalMillis
             due + pauseBefore(at)
         }
+
+    /** The positions of the items; a member called `items` would hide the parameter of [moments]. */
+    private val indices: IntRange get() = items.indices
 
     /** The moments of the items from the fixed delays of the plan. */
     internal fun fixedMoments(start: Long): List<Long> {

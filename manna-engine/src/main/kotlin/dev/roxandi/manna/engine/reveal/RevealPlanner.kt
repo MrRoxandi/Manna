@@ -25,7 +25,7 @@ public class RevealPlanner(
     public fun plan(loot: List<RevealLoot>): RevealPlan {
         val items = order(loot)
         val waves = waves(items)
-        val layout = layout(items.size)
+        val layout = layout(items.size, waves.filled)
         return RevealPlan(
             mode = settings.mode,
             items = items.zip(layout.slots) { item, slot -> item.copy(slot = slot) },
@@ -85,25 +85,33 @@ public class RevealPlanner(
      * everything. A `rest`, a missing count or a count beyond the loot is what is left.
      */
     private fun waves(items: List<RevealItem>): Waves {
-        if (settings.waves.isEmpty()) return Waves(0L, emptyMap())
+        if (settings.waves.isEmpty()) return Waves(0L, emptyMap(), items.size)
         var opening = 0L
         var at = 0
+        var ended = false
         val pauses = LinkedHashMap<Int, Long>()
-        for (step in settings.waves.takeWhile { at < items.size }) {
+        for (step in settings.waves) {
             val pause = step.pause
             if (pause != null) {
+                // A pause after everything that is left comes after the last item, like any pause at the end.
                 if (at == 0) opening += pause else pauses[at - 1] = (pauses[at - 1] ?: 0L) + pause
-            } else {
+            } else if (!ended) {
                 val count = if (step.rest) items.size - at else step.count ?: (items.size - at)
                 at = (at + count.coerceAtLeast(0)).coerceAtMost(items.size)
+                ended = at >= items.size
             }
         }
-        return Waves(opening, pauses)
+        return Waves(opening, pauses, at)
     }
 
-    private fun layout(items: Int): SlotLayout.Layout =
+    // R-REV-08: the loot of the last wave takes the free slots, so only what follows a full window waits for a take.
+    private fun layout(
+        items: Int,
+        filled: Int,
+    ): SlotLayout.Layout =
         SlotLayout.place(
             items = items,
+            fill = filled,
             range = settings.slotRange,
             order = settings.slots,
             placeholders = SlotLayout.hasPlaceholders(settings.placeholders),
@@ -114,5 +122,7 @@ public class RevealPlanner(
     private data class Waves(
         val opening: Long,
         val pauses: Map<Int, Long>,
+        /** How many items the waves bound; without `waves` everything, so only what the window cannot hold waits. */
+        val filled: Int,
     )
 }

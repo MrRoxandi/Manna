@@ -11,10 +11,12 @@ import dev.roxandi.quill.core.RandomSource
 internal object SlotLayout {
     /**
      * The slots of [items] items in a window of [range], plus the slots of the placeholders when [placeholders] is not
-     * `none` and [placeholderCount] is positive. An item that finds no free slot keeps [NO_SLOT].
+     * `none` and [placeholderCount] is positive. The first [fill] items claim their slot when the plan is made and the
+     * rest keep [NO_SLOT], so they wait for a free slot (R-REV-08).
      */
     fun place(
         items: Int,
+        fill: Int,
         range: IntRange,
         order: SlotOrder,
         placeholders: Boolean,
@@ -23,7 +25,7 @@ internal object SlotLayout {
     ): Layout {
         val free = range.toMutableList()
         val slots = ArrayList<Int>(items)
-        repeat(items) { slots += take(order, free, slots, random) }
+        repeat(items) { index -> slots += if (index < fill) take(order, free, slots, random) else NO_SLOT }
         val placeholderSlots =
             if (placeholders) {
                 List(minOf(placeholderCount, free.size)) { take(order, free, slots, random) }

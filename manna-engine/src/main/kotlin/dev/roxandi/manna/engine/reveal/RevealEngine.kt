@@ -85,6 +85,9 @@ public class RevealEngine(
     /**
      * Moves the reveal to [at] and applies the clicks, which come after the items they click on. [facts] give the
      * speed and the pause of the clock. A click on a slot without an item is refused for `reaction`.
+     *
+     * The plan counts from the first [at]: an item due then appears at that first call and a plan whose first item
+     * waits longer needs the time added to the same moment.
      */
     public fun step(
         at: Long,
@@ -95,27 +98,28 @@ public class RevealEngine(
         require(first || at >= last) { "time cannot go back: $at < $last" }
         val passed =
             if (first) {
-                started = at
+                started = 0L
                 last = at
                 first = false
-                0L
+                at
             } else {
                 (at - last).also { last = at }
             }
-        val appeared = runner.advance(passed, facts)
+        val appeared = runner.advance(passed, facts).toMutableList()
         appeared.forEach { slots[it.item.slot] = PlacedItem(it.item, started + it.realMillis) }
         cleanPending()
         val taken = ArrayList<Taken>()
         val denied = ArrayList<Refused>()
         val flagged = LinkedHashMap<String, Set<AnomalyFlag>>()
         for (attempt in takes) {
-            click(attempt, taken, denied, flagged)
+            click(attempt, appeared, taken, denied, flagged)
         }
         return RevealStep(appeared.map { it.item }, taken, denied, flagged)
     }
 
     private fun click(
         attempt: Attempt,
+        appeared: MutableList<RevealedItem>,
         taken: MutableList<Taken>,
         denied: MutableList<Refused>,
         flagged: MutableMap<String, Set<AnomalyFlag>>,
@@ -128,14 +132,13 @@ public class RevealEngine(
         when (val decision = limiter.take(attempt.player, attempt.at, item.shownAt)) {
             TakeDecision.Allow -> {
                 slots.remove(attempt.slot)
-                runner.release(attempt.slot)
+                waitForSlot(attempt.slot)?.let { appeared += it }
                 val reaction = attempt.at - item.shownAt
                 val player = history.getOrPut(attempt.player) { PlayerHistory() }
                 val next = anomalies.take(player, TakeEvent(attempt.at, reaction))
                 history[attempt.player] = next
                 taken += Taken(attempt.player, item.item, reaction)
                 flag(attempt.player, next, flagged)
-                placeReleased()
             }
 
             is TakeDecision.Deny -> {
@@ -169,12 +172,10 @@ public class RevealEngine(
         runner.pending.values.forEach { slots.remove(it.item.slot) }
     }
 
-    private fun placeReleased() {
-        while (runner.pending.isNotEmpty()) {
-            val free = plan.window.firstOrNull { it !in slots } ?: return
-            runner.release(free)
-            val last = runner.revealed.lastOrNull() ?: return
-            slots[last.item.slot] = PlacedItem(last.item, started + last.realMillis)
-        }
+    // R-REV-08: the item that waits for the freed slot takes it, so it appears where the take was.
+    private fun waitForSlot(slot: Int): RevealedItem? {
+        val item = runner.waitForSlot(slot) ?: return null
+        slots[item.item.slot] = PlacedItem(item.item, started + item.realMillis)
+        return item
     }
 }
