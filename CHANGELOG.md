@@ -41,5 +41,20 @@ All notable changes to Manna are documented here. The format follows
   500 and disconnect scenarios that records every request and body. The testkit also loads `docs/examples`
   through Quill's `FixtureLoader` and ships a copy of those files; the `syncExamples` task fails when the
   copy drifts from the source.
+- `manna-api`: the public surface for addons and bridges — the value types `DropId`, `DropTypeId`, `Phase`,
+  `EndReason` and `Rarity`; the `MannaService` entry point published through the Bukkit services manager;
+  the registries `Carriers`, `Containers`, `LocationProviders`, `ItemProviders` and `LootProviders` that
+  reject a duplicate id; the bridge interfaces of ARCHITECTURE section 10; the seven drop events
+  (`MannaDropScheduleEvent`, `MannaDropSpawnEvent`, `MannaDropPhaseEvent`, `MannaLootRollEvent`,
+  `MannaLootRevealEvent`, `MannaLootTakeEvent`, `MannaDropEndEvent`), cancellable where a listener may veto
+  a creation, a spawn or a take; and the `DropScheduler` contract.
+- `manna-core`: `MannaBootstrap` runs the enable and disable steps of ARCHITECTURE section 3 in order, with
+  empty bodies until their tasks land, registers the service and its registries on enable and withdraws them
+  on disable. `MannaPlugin` now only delegates to it.
+
+### Changed
+
+- MockBukkit is pinned to 4.40.0, the build compiled against Paper API 1.21.4. Newer builds refuse to start
+  against the compile target and need a newer Paper API on the test classpath.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

@@ -1,0 +1,78 @@
+package dev.roxandi.manna.core.bootstrap
+
+import dev.roxandi.manna.api.MannaService
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.plugin.PluginMock
+import java.time.Instant
+
+class MannaBootstrapTest {
+    private lateinit var server: ServerMock
+    private lateinit var plugin: PluginMock
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+        plugin = MockBukkit.createMockPlugin("Manna")
+    }
+
+    @AfterEach
+    fun tearDown() {
+        MockBukkit.unmock()
+    }
+
+    @Test
+    fun `enabling publishes the service and disabling withdraws it`() {
+        val bootstrap = MannaBootstrap(plugin)
+
+        assertDoesNotThrow { bootstrap.enable() }
+        service().shouldNotBeNull()
+        assertDoesNotThrow { bootstrap.disable() }
+        server.servicesManager.load(MannaService::class.java) shouldBe null
+    }
+
+    @Test
+    fun `the service exposes one empty registry per extension point`() {
+        MannaBootstrap(plugin).enable()
+        val service = service()
+
+        service.carriers["sky_fall"] shouldBe null
+        service.containers["virtual"] shouldBe null
+        service.locationProviders["wilds"] shouldBe null
+        service.itemProviders["vanilla"] shouldBe null
+        service.lootProviders["roseloot"] shouldBe null
+    }
+
+    @Test
+    fun `an announced restart is stored and null clears it`() {
+        MannaBootstrap(plugin).enable()
+        val services = service() as MannaServices
+        val at = Instant.parse("2026-12-11T03:00:00Z")
+
+        services.announceRestart(at)
+        services.restartAt shouldBe at
+        services.announceRestart(null)
+        services.restartAt shouldBe null
+    }
+
+    @Test
+    fun `disabling twice does not throw`() {
+        val bootstrap = MannaBootstrap(plugin)
+        bootstrap.enable()
+
+        assertDoesNotThrow {
+            bootstrap.disable()
+            bootstrap.disable()
+        }
+        server.servicesManager.load(MannaService::class.java) shouldBe null
+    }
+
+    private fun service(): MannaService =
+        server.servicesManager.load(MannaService::class.java) ?: error("MannaService is not registered")
+}
