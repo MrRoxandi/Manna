@@ -1,0 +1,37 @@
+config-version: 1
+name: "<white>Load slow"
+tier: common
+color: "#d9d9d9"
+loot: load
+reveal: load
+locations: load
+announce:
+  enabled: false
+carrier:
+  type: sky_fall
+  from_height: 60
+  speed: 10/s
+  update_every: 2t
+  visual: { type: block_display, block: minecraft:barrel, scale: 1.0 }
+  trail: { particle: campfire_signal_smoke, every: 4t, count: 1, view_distance: 96 }
+  hologram:
+    text: "{drop.name}\n<gray>{phase.label} {phase.left}"
+    offset_y: 1.4
+    while: [landed, revealing, open]
+container:
+  type: virtual
+  rows: 3
+  title: "{drop.name}"
+phases:
+  landed: { lock: 15s, max_wait: 2m }
+  opening: { mode: none }
+  open: { timeout: 40s }
+despawn:
+  - max_age: 150s
+leftover: discard
+on:
+  land:
+    - sound{s=entity.generic.explode, volume=1}
+    - particles{p=cloud, count=10}
+  opened:
+    - actionbar{msg="<gray>opened"}

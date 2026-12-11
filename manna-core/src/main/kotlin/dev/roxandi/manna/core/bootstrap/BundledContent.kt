@@ -12,11 +12,13 @@ import kotlin.io.path.relativeTo
 import kotlin.streams.asSequence
 
 /**
- * Copies the content bundled in the plugin jar, `content/`, into the data folder (ARCHITECTURE section 3). A file
- * that already exists is never overwritten, so the edits of the server stay; a deleted one comes back.
+ * Copies the content bundled in the plugin jar, `content/`, into the data folder on the first start (ARCHITECTURE
+ * section 3): a folder that already has a `config.yml` is the server's own content and is left alone, and a file
+ * that already exists is never overwritten.
  */
 internal object BundledContent {
     private const val ROOT = "content"
+    private const val CONFIG = "config.yml"
 
     /** Copies from [code], the jar or the class folder of the plugin, into [target]; returns the files copied. */
     fun copy(
@@ -24,7 +26,7 @@ internal object BundledContent {
         target: Path,
     ): List<Path> =
         when {
-            code == null || !code.exists() -> emptyList()
+            code == null || !code.exists() || target.resolve(CONFIG).exists() -> emptyList()
             code.isDirectory() -> copyTree(code.resolve(ROOT), target)
             else -> FileSystems.newFileSystem(code).use { jar -> copyTree(jar.getPath(ROOT), target) }
         }

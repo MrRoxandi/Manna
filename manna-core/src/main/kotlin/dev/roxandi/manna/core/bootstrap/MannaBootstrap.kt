@@ -4,6 +4,7 @@ import com.mojang.brigadier.tree.LiteralCommandNode
 import dev.roxandi.manna.api.MannaService
 import dev.roxandi.manna.core.command.CommandHost
 import dev.roxandi.manna.core.command.MannaCommands
+import dev.roxandi.manna.core.loadtest.LoadDriver
 import dev.roxandi.manna.core.runtime.MannaCore
 import dev.roxandi.manna.core.runtime.serverClock
 import dev.roxandi.manna.core.storage.MannaDatabase
@@ -46,6 +47,12 @@ public class MannaBootstrap(
                 ?.let { Path.of(it.toURI()) }
         BundledContent.copy(code, plugin.dataFolder.toPath()).forEach { plugin.logger.info("created $it") }
         start(MannaContentCompiler().compile(plugin.dataFolder.toPath()))
+        // TESTING section 8: the load test drives the core of a real server; a normal server never sets the property.
+        val report = System.getProperty(LoadDriver.PROPERTY)
+        val running = core
+        if (report != null && running != null) {
+            LoadDriver(running, Path.of(report), plugin.server::shutdown, plugin.logger::info).start()
+        }
     }
 
     /** The `/manna` tree (DSL section 16); the plugin registers it with the commands of Paper. */

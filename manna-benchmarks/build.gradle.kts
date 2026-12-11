@@ -7,3 +7,9 @@ dependencies {
     jmh(project(":manna-engine"))
     jmh(project(":manna-testkit"))
 }
+
+// The results of `./gradlew :manna-benchmarks:jmh`, compared with BASELINE.md (TESTING section 7).
+jmh {
+    resultFormat = "TEXT"
+    humanOutputFile = layout.buildDirectory.file("reports/jmh/human.txt")
+}

@@ -89,7 +89,7 @@ internal class MannaCore(
     val carriers =
         Carriers(plugin.server, carrierWorld, clock, logger, isActive = { manager.find(DropId(it)) != null })
 
-    private val scheduler = PaperDropScheduler(plugin)
+    internal val scheduler = PaperDropScheduler(plugin)
 
     val containers =
         VirtualContainers(

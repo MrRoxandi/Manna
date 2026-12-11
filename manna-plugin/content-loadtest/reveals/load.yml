@@ -1,0 +1,7 @@
+config-version: 1
+mode: stepwise
+interval: 1s..2s
+order: random
+slots: random
+placeholders: none
+clock: always

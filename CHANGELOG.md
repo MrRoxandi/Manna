@@ -145,7 +145,11 @@ All notable changes to Manna are documented here. The format follows
 - Bundled content: the `sky_crate` template, the `common`, `rare`, `legendary` and `storm` types, their loot tables,
   the `steady` and `tense` reveal plans, the `evening` schedule (off until enabled), the `wilds` points, the countdown
   boss bar, `lang/en.yml` and a commented `config.yml`. The first start copies them into `plugins/Manna/`; files
-  that already exist are never overwritten.
+  that already exist are never overwritten. A data folder that already has a `config.yml` is left as it is.
+- `./gradlew :manna-plugin:loadTest`: 100 drops of the `content-loadtest` profile on a real Paper for three
+  minutes after a warm-up; the report goes to `build/reports/loadtest/report.md`, and a tick of Manna over 30 ms
+  fails the task. JMH benchmarks of the machine, loot, reveal plans, schedule conditions and point checks, with the
+  baseline in `manna-benchmarks/BASELINE.md`. A nightly workflow runs both.
 
 ### Changed
 
