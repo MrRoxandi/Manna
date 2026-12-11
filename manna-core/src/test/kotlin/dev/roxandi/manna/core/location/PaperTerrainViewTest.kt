@@ -1,0 +1,74 @@
+package dev.roxandi.manna.core.location
+
+import io.kotest.matchers.shouldBe
+import org.bukkit.Location
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.world.WorldMock
+
+@Tag("R-LOC-02")
+class PaperTerrainViewTest {
+    private lateinit var server: ServerMock
+    private lateinit var world: WorldMock
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+        world = server.addSimpleWorld("world")
+    }
+
+    @AfterEach
+    fun tearDown() {
+        MockBukkit.unmock()
+    }
+
+    @Test
+    fun `a world must exist and be allowed, and a missing world fails its questions`() {
+        val view = PaperTerrainView(server, allowed = setOf("world"))
+        server.addSimpleWorld("other")
+
+        view.isWorldAllowed("world").get() shouldBe true
+        view.isWorldAllowed("other").get() shouldBe false
+        view.isWorldAllowed("missing").get() shouldBe false
+        view.isInsideBorder("missing", 0, 0).get() shouldBe false
+        view.isInsideBorder("world", 0, 0).get() shouldBe true
+        view.distanceFromSpawn("missing", 3, 4).get() shouldBe 0.0
+        view.skyHeight("missing") shouldBe 0
+        view.surface("missing", 0, 0).isCompletedExceptionally shouldBe true
+        view.blockAt("missing", 0, 0, 0).isCompletedExceptionally shouldBe true
+        view.blockAt("world", 0, 0, 0).get() shouldBe
+            world
+                .getBlockAt(0, 0, 0)
+                .type.key
+                .toString()
+        view.isClaimAllowed("world", 0, 0).get() shouldBe true
+    }
+
+    @Test
+    @Tag("R-LOC-05")
+    fun `players are counted around a column and offered by permission and world`() {
+        val view = PaperTerrainView(server)
+        val steve = server.addPlayer("Steve").also { it.teleport(Location(world, 10.0, 64.0, 0.0)) }
+        server.addPlayer("Alex").also { it.teleport(Location(world, 20.0, 64.0, 0.0)) }
+        steve.addAttachment(MockBukkit.createMockPlugin("Perm"), "manna.target", true)
+
+        view.playersAround("world", 0, 0, 15).get() shouldBe 1
+        view.playersAround("missing", 0, 0, 15).get() shouldBe 0
+        view
+            .playersNear("world", null, emptyList())
+            .get()
+            .map { it.name }
+            .toSet() shouldBe setOf("Steve", "Alex")
+        view.playersNear("world", "manna.target", listOf("world")).get().map { it.name } shouldBe listOf("Steve")
+        view.playersNear("world", null, listOf("nether")).get() shouldBe emptyList()
+        view
+            .playersNear("world", null, emptyList())
+            .get()
+            .first()
+            .playersAround shouldBe 1
+    }
+}

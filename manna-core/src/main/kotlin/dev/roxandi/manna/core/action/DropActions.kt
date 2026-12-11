@@ -1,0 +1,333 @@
+package dev.roxandi.manna.core.action
+
+import dev.roxandi.manna.core.runtime.ActiveDrop
+import dev.roxandi.manna.core.runtime.IntentApplier
+import dev.roxandi.manna.engine.machine.DropPhase
+import dev.roxandi.manna.engine.machine.Intent
+import dev.roxandi.quill.actions.ActionContext
+import dev.roxandi.quill.actions.ActionHost
+import dev.roxandi.quill.actions.ActionRuntime
+import dev.roxandi.quill.actions.Handler
+import dev.roxandi.quill.actions.HandlerSet
+import dev.roxandi.quill.core.Clock
+import dev.roxandi.quill.core.SeededRandom
+import dev.roxandi.quill.core.value.QDuration
+import dev.roxandi.quill.expr.ExprContext
+import net.kyori.adventure.bossbar.BossBar
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.minimessage.MiniMessage
+import net.kyori.adventure.title.Title
+import org.bukkit.Location
+import org.bukkit.NamespacedKey
+import org.bukkit.Server
+import org.bukkit.entity.Player
+import org.bukkit.persistence.PersistentDataType
+import java.time.Duration
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.logging.Logger
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+/** What the actions ask of the rest of the runtime. */
+internal interface ActionRuntimeHost {
+    fun handlers(drop: ActiveDrop): HandlerSet
+
+    /** The drop context of the conditions for [drop] now. */
+    fun conditions(drop: ActiveDrop): ExprContext
+
+    /** Ends [drop] with [reason], as the `end` mechanic does. */
+    fun end(
+        drop: ActiveDrop,
+        reason: String?,
+    )
+
+    /** Runs [task] after [ticks] ticks at the drop. */
+    fun later(
+        drop: ActiveDrop,
+        ticks: Long,
+        task: () -> Unit,
+    )
+}
+
+/**
+ * The `on:` handlers of the drops (DSL sections 11 to 14, Quill R-ACT-08/09): every `FireEvent` of the machine runs the
+ * handlers of its event whose arguments match, with the targeters and mechanics of Manna. The mechanics that drive the
+ * machine (`lock`, `unlock`, `reveal_now`, `add_loot`, `extend`, `set`) and those of the bridges and of Discord are not
+ * run yet and warn once.
+ */
+internal class DropActions(
+    private val server: Server,
+    private val host: ActionRuntimeHost,
+    private val lang: Lang,
+    private val bars: Bossbars,
+    private val clock: Clock,
+    private val logger: Logger,
+) : IntentApplier {
+    private val runtime = ActionRuntime { logger.warning(it.message) }
+    private val skipped = ConcurrentHashMap.newKeySet<String>()
+
+    override fun apply(
+        drop: ActiveDrop,
+        intents: List<Intent>,
+    ) {
+        intents.filterIsInstance<Intent.FireEvent>().forEach { fire(drop, it) }
+        if (drop.state.phase == DropPhase.ENDED) bars.removeAll(drop)
+    }
+
+    fun fire(
+        drop: ActiveDrop,
+        event: Intent.FireEvent,
+    ) {
+        val handlers = host.handlers(drop).of(event.event).filter { matches(it, event.args) }
+        if (handlers.isEmpty()) return
+        val values = ActionValues(drop, event.vars, host.conditions(drop)) { substitutions(drop) }
+        val context = ActionContext(event.event, values)
+        val run = Run(drop, values)
+        handlers.forEach { runtime.run(it.actions, context, run) }
+    }
+
+    // An argument of the handler, such as `{at=30s}` or `{r=16}`, must equal the one of the event.
+    private fun matches(
+        handler: Handler,
+        args: Map<String, Any>,
+    ): Boolean = handler.event.args.all { (key, value) -> same(value, args[key]) }
+
+    private fun same(
+        a: Any?,
+        b: Any?,
+    ): Boolean = if (a is Number && b is Number) a.toDouble() == b.toDouble() else a == b
+
+    /** The substitutions of DSL section 12 that the machine does not give. */
+    fun substitutions(drop: ActiveDrop): Map<String, Any> {
+        val point = drop.point
+        val left = drop.state.deadline?.let { (it - clock.nowMillis).coerceAtLeast(0) }
+        return mapOf(
+            "drop.name" to drop.type.name,
+            "drop.color" to "#%06x".format(drop.type.color.argb and RGB),
+            "drop.icon_url" to (drop.type.iconUrl ?: ""),
+            "x" to point.x.toInt(),
+            "y" to point.y.toInt(),
+            "z" to point.z.toInt(),
+            "world" to point.world,
+            "area" to area(drop),
+            "phase.label" to lang.label(drop.state.phase),
+            "phase.left" to (left?.let(::clockText) ?: ""),
+            "loot.total" to drop.context.lootTotal,
+            "loot.left" to (drop.context.lootTotal - drop.takenBy.size).coerceAtLeast(0),
+            "now" to clock.nowMillis,
+        )
+    }
+
+    /**
+     * `{area}` (R-NTF-02): the point itself when `announce.precise`, else the side of the world and the distance from
+     * its spawn to the centre of a square of `announce.area` that holds the point, moved by the seed of the drop.
+     */
+    fun area(drop: ActiveDrop): String {
+        val point = drop.point
+        if (drop.type.announce.precise) return "${point.x.toInt()}, ${point.z.toInt()}"
+        val side =
+            drop.type.announce.area
+                .coerceAtLeast(1)
+        val random = SeededRandom(drop.seed).fork(AREA_KEY)
+        val x = point.x + random.nextInt(side) - side / 2.0
+        val z = point.z + random.nextInt(side) - side / 2.0
+        val spawn = server.getWorld(point.world)?.spawnLocation
+        val dx = x - (spawn?.x ?: 0.0)
+        val dz = z - (spawn?.z ?: 0.0)
+        val distance = (Math.hypot(dx, dz) / ROUND).roundToInt() * ROUND.toInt()
+        return "${direction(dx, dz)}, ~$distance"
+    }
+
+    // North is -z in Minecraft; eight winds of 45 degrees.
+    private fun direction(
+        dx: Double,
+        dz: Double,
+    ): String {
+        if (abs(dx) < 1 && abs(dz) < 1) return "spawn"
+        val degrees = (Math.toDegrees(atan2(dx, -dz)) + FULL_TURN) % FULL_TURN
+        return WINDS[((degrees + HALF_WIND) / WIND).toInt() % WINDS.size]
+    }
+
+    private inner class Run(
+        private val drop: ActiveDrop,
+        private val values: ActionValues,
+    ) : ActionHost {
+        override fun resolve(
+            targeter: String,
+            args: Map<String, Any>,
+            ctx: ActionContext,
+        ): List<Any> =
+            when (targeter) {
+                "here" -> listOf(here())
+                "caller" -> listOfNotNull(player(drop.caller.substringAfter(':')))
+                "opener", "taker", "player" -> listOfNotNull((values.vars[targeter] as? String)?.let(::player))
+                "viewers" -> drop.state.viewers.mapNotNull(::player)
+                "players" -> near((args["r"] as? Number)?.toDouble() ?: DEFAULT_RADIUS)
+                "world" -> here().world.players
+                "all" -> broadcastAudience()
+                else -> emptyList()
+            }
+
+        override fun execute(
+            mechanic: String,
+            args: Map<String, Any>,
+            targets: List<Any>,
+            ctx: ActionContext,
+        ) {
+            when (mechanic) {
+                in TEXTS -> say(mechanic, args, targets)
+                "bossbar" -> (args["template"] as? String)?.let { bars.show(drop, it, values) }
+                "bossbar_remove" -> (args["template"] as? String)?.let { bars.remove(drop, it) }
+                "effect" -> Effects(here()).effect(players(targets, EFFECT_RADIUS), args)
+                "command" -> command(args)
+                "end" -> host.end(drop, args["reason"] as? String)
+                in Effects.MECHANICS -> Effects(here()).run(mechanic, args, locations(targets))
+                else -> if (skipped.add(mechanic)) logger.warning("the mechanic $mechanic does not run in this version")
+            }
+        }
+
+        // `message`, `broadcast`, `actionbar` and `title` to their targets or to their default audience.
+        private fun say(
+            mechanic: String,
+            args: Map<String, Any>,
+            targets: List<Any>,
+        ) {
+            when (mechanic) {
+                "message" -> {
+                    players(targets, MESSAGE_RADIUS).forEach { it.sendMessage(text(args["msg"], it)) }
+                }
+
+                "broadcast" -> {
+                    players(
+                        targets,
+                        0.0,
+                    ).ifEmpty { broadcastAudience() }.forEach { it.sendMessage(text(args["msg"], it)) }
+                }
+
+                "actionbar" -> {
+                    players(targets, MESSAGE_RADIUS).forEach { it.sendActionBar(text(args["msg"], it)) }
+                }
+
+                else -> {
+                    players(targets, TITLE_RADIUS).forEach { it.showTitle(title(args, it)) }
+                }
+            }
+        }
+
+        override fun schedule(
+            delay: Duration,
+            task: () -> Unit,
+        ) {
+            host.later(drop, ceil(delay.toMillis() / MILLIS_PER_TICK).toLong().coerceAtLeast(1), task)
+        }
+
+        private fun here(): Location {
+            val point = drop.point
+            return Location(server.getWorld(point.world), point.x + HALF, point.y + HALF, point.z + HALF)
+        }
+
+        private fun near(radius: Double): List<Player> {
+            val center = here()
+            return center.world
+                ?.players
+                .orEmpty()
+                .filter { it.location.distance(center) <= radius }
+        }
+
+        // The default targeter of a mechanic is its table entry: players within its radius, or everybody for zero.
+        private fun players(
+            targets: List<Any>,
+            radius: Double,
+        ): List<Player> =
+            if (targets.isEmpty()) {
+                if (radius > 0) near(radius) else emptyList()
+            } else {
+                targets.filterIsInstance<Player>()
+            }
+
+        private fun locations(targets: List<Any>): List<Location> =
+            targets.map { if (it is Player) it.location else it as Location }.ifEmpty { listOf(here()) }
+
+        private fun text(
+            value: Any?,
+            player: Player,
+        ): Component =
+            MiniMessage.miniMessage().deserialize(values.fill(lang.text(value?.toString() ?: "", player.locale())))
+
+        private fun title(
+            args: Map<String, Any>,
+            player: Player,
+        ): Title {
+            fun ticks(
+                key: String,
+                default: Long,
+            ) = Duration.ofMillis((args[key] as? QDuration)?.millis ?: default)
+            return Title.title(
+                text(args["title"], player),
+                text(args["subtitle"], player),
+                Title.Times.times(ticks("fade_in", FADE), ticks("stay", STAY), ticks("fade_out", FADE)),
+            )
+        }
+
+        // `as`: the console by default; a player runs it with their own permissions.
+        private fun command(args: Map<String, Any>) {
+            val line = (args["cmd"] as? String)?.removePrefix("/") ?: return
+            when (val who = args["as"] as? String ?: "console") {
+                "console" -> server.dispatchCommand(server.consoleSender, line)
+                "caller" -> player(drop.caller.substringAfter(':'))?.performCommand(line)
+                else -> (values.vars[who] as? String)?.let(::player)?.performCommand(line)
+            }
+        }
+    }
+
+    private fun player(name: String): Player? = server.getPlayerExact(name)
+
+    /** Everybody online but those who turned the notifications off (R-NTF-04). */
+    private fun broadcastAudience(): List<Player> = server.onlinePlayers.filterNot(::isMuted)
+
+    private fun clockText(millis: Long): String {
+        val seconds = (millis + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND
+        return "%02d:%02d".format(seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE)
+    }
+
+    internal companion object {
+        /** The flag of `/manna notify off` in the data of a player (R-NTF-04). */
+        val MUTED = NamespacedKey("manna", "notify_off")
+
+        fun isMuted(player: Player): Boolean = player.persistentDataContainer.has(MUTED, PersistentDataType.BYTE)
+
+        fun mute(
+            player: Player,
+            muted: Boolean,
+        ) {
+            if (muted) {
+                player.persistentDataContainer.set(MUTED, PersistentDataType.BYTE, 1)
+            } else {
+                player.persistentDataContainer.remove(MUTED)
+            }
+        }
+
+        private val TEXTS = setOf("message", "broadcast", "actionbar", "title")
+        private const val AREA_KEY = 3L
+        private const val RGB = 0xFFFFFF
+        private const val ROUND = 100.0
+        private const val FULL_TURN = 360.0
+        private const val WIND = 45.0
+        private const val HALF_WIND = 22.5
+        private val WINDS =
+            listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
+        private const val HALF = 0.5
+        private const val DEFAULT_RADIUS = 32.0
+        private const val MESSAGE_RADIUS = 32.0
+        private const val TITLE_RADIUS = 64.0
+        private const val EFFECT_RADIUS = 8.0
+        private const val MILLIS_PER_TICK = 50.0
+        private const val MILLIS_PER_SECOND = 1000
+        private const val SECONDS_PER_MINUTE = 60
+        private const val FADE = 500L
+        private const val STAY = 3_500L
+    }
+}

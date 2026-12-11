@@ -1,6 +1,10 @@
 package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.core.action.ActionRuntimeHost
+import dev.roxandi.manna.core.action.Bossbars
+import dev.roxandi.manna.core.action.DropActions
+import dev.roxandi.manna.core.action.Lang
 import dev.roxandi.manna.core.carrier.CarrierWorld
 import dev.roxandi.manna.core.carrier.Carriers
 import dev.roxandi.manna.core.carrier.PaperCarrierWorld
@@ -23,6 +27,7 @@ import dev.roxandi.manna.core.storage.LootMark
 import dev.roxandi.manna.core.storage.MannaDatabase
 import dev.roxandi.manna.core.storage.StoredDrop
 import dev.roxandi.manna.core.storage.StoredPoint
+import dev.roxandi.manna.engine.content.MannaCategories
 import dev.roxandi.manna.engine.domain.DropType
 import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.machine.DropInput
@@ -63,7 +68,7 @@ internal fun interface PointSource {
 internal class MannaCore(
     private val plugin: Plugin,
     private val snapshot: MannaSnapshot,
-    handlers: Map<String, HandlerSet>,
+    private val handlers: Map<String, HandlerSet>,
     database: MannaDatabase,
     private val clock: Clock,
     restartAt: () -> Instant?,
@@ -139,6 +144,7 @@ internal class MannaCore(
                 carriers.apply(drop, intents)
                 containers.apply(drop, intents)
                 openings.apply(drop, intents)
+                actions.apply(drop, intents)
                 applier.apply(drop, intents)
             },
             maxActive = config.maxActive,
@@ -198,6 +204,45 @@ internal class MannaCore(
 
     internal val conditions = Conditions(clock) { logger.warning(it.message) }
 
+    private val lang =
+        Lang(snapshot.trees[MannaCategories.LANG].orEmpty(), snapshot.config.language) { logger.warning(it) }
+
+    internal val bossbars = Bossbars(plugin.server, snapshot.notify, lang)
+
+    internal val actions =
+        DropActions(
+            plugin.server,
+            object : ActionRuntimeHost {
+                override fun handlers(drop: ActiveDrop) = handlers[drop.type.id] ?: HandlerSet(emptyList())
+
+                override fun conditions(drop: ActiveDrop) = dropContext(drop)
+
+                override fun end(
+                    drop: ActiveDrop,
+                    reason: String?,
+                ) {
+                    manager.stop(drop.id, reason)
+                }
+
+                override fun later(
+                    drop: ActiveDrop,
+                    ticks: Long,
+                    task: () -> Unit,
+                ) {
+                    val point = drop.point
+                    scheduler.runAtLater(
+                        Location(plugin.server.getWorld(point.world), point.x, point.y, point.z),
+                        ticks,
+                        task,
+                    )
+                }
+            },
+            lang,
+            bossbars,
+            clock,
+            logger,
+        )
+
     /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */
     val poolPoints = ArrayList<StoredPoint>()
 
@@ -255,6 +300,7 @@ internal class MannaCore(
         manager.stopAll()
         containers.clear()
         openings.clear()
+        bossbars.clear()
         carriers.clear()
         store.saveSchedules(schedules.states)
         store.close(timeoutMillis)
@@ -348,7 +394,10 @@ internal class MannaCore(
         carriers.tick(tick)
         openings.tick()
         if (tick % flushTicks == 0L) store.flush()
-        if (tick % SCHEDULE_EVERY_TICKS == 0L) schedules.tick()
+        if (tick % SCHEDULE_EVERY_TICKS == 0L) {
+            schedules.tick()
+            bossbars.tick()
+        }
     }
 
     private companion object {

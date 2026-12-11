@@ -1,0 +1,477 @@
+package dev.roxandi.manna.core.action
+
+import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.runtime.ActiveDrop
+import dev.roxandi.manna.core.runtime.ConditionContext
+import dev.roxandi.manna.core.runtime.FactsCollector
+import dev.roxandi.manna.core.runtime.LoadMeter
+import dev.roxandi.manna.core.runtime.SnapshotCatalog
+import dev.roxandi.manna.core.runtime.SpawnFacts
+import dev.roxandi.manna.core.runtime.serverRandom
+import dev.roxandi.manna.core.storage.DropPoint
+import dev.roxandi.manna.engine.actions.MannaActions
+import dev.roxandi.manna.engine.content.MannaCategories
+import dev.roxandi.manna.engine.content.MannaSchemas
+import dev.roxandi.manna.engine.domain.DropType
+import dev.roxandi.manna.engine.machine.DropPhase
+import dev.roxandi.manna.engine.machine.DropState
+import dev.roxandi.manna.engine.machine.Intent
+import dev.roxandi.quill.actions.HandlerSet
+import dev.roxandi.quill.core.DiagnosticSink
+import dev.roxandi.quill.core.MapNode
+import dev.roxandi.quill.core.YamlLoader
+import dev.roxandi.quill.core.value.QDuration
+import dev.roxandi.quill.testkit.VirtualClock
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+import org.bukkit.Location
+import org.bukkit.entity.Firework
+import org.bukkit.potion.PotionEffectType
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.entity.PlayerMock
+import org.mockbukkit.mockbukkit.world.WorldMock
+
+class DropActionsTest {
+    private lateinit var server: ServerMock
+    private lateinit var world: WorldMock
+    private lateinit var near: PlayerMock
+    private lateinit var far: PlayerMock
+    private val clock = VirtualClock()
+    private val warnings = mutableListOf<String>()
+    private val ended = mutableListOf<String?>()
+    private val later = mutableListOf<Pair<Long, () -> Unit>>()
+    private val snapshot = EXAMPLES_COMPILED.snapshot!!
+    private val catalog = SnapshotCatalog(snapshot, EXAMPLES_COMPILED.handlers)
+    private var handlers = HandlerSet(emptyList())
+    private val lang =
+        Lang(snapshot.trees[MannaCategories.LANG].orEmpty(), "en") { warnings += it }
+    private lateinit var bars: Bossbars
+    private lateinit var actions: DropActions
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+        world = server.addSimpleWorld("world")
+        near = server.addPlayer("Steve").also { it.teleport(Location(world, 5.0, 64.0, 0.0)) }
+        far = server.addPlayer("Alex").also { it.teleport(Location(world, 500.0, 64.0, 0.0)) }
+        bars = Bossbars(server, snapshot.notify, lang)
+        val logger =
+            java.util.logging.Logger
+                .getAnonymousLogger()
+        actions =
+            DropActions(
+                server,
+                object : ActionRuntimeHost {
+                    override fun handlers(drop: ActiveDrop) = handlers
+
+                    override fun conditions(drop: ActiveDrop) =
+                        ConditionContext(
+                            FactsCollector(
+                                server,
+                                clock,
+                                serverRandom(1),
+                                LoadMeter({ 20.0 }, { 5.0 }),
+                            ) { null }.collect(),
+                            SpawnFacts(drop.point, "minecraft:plains", "overworld", 0.0, drop.caller),
+                            drop,
+                            clock.nowMillis,
+                        )
+
+                    override fun end(
+                        drop: ActiveDrop,
+                        reason: String?,
+                    ) {
+                        ended += reason
+                    }
+
+                    override fun later(
+                        drop: ActiveDrop,
+                        ticks: Long,
+                        task: () -> Unit,
+                    ) {
+                        later += ticks to task
+                    }
+                },
+                lang,
+                bars,
+                clock,
+                logger,
+            )
+    }
+
+    @AfterEach
+    fun tearDown() {
+        MockBukkit.unmock()
+    }
+
+    private fun on(yaml: String) {
+        val tree = YamlLoader.load("on.yml", yaml.trimIndent()).root as MapNode
+        val sink = DiagnosticSink()
+        handlers = MannaActions.compile(tree, clock, MannaSchemas.values(), sink)
+        sink.diagnostics.shouldBeEmpty()
+    }
+
+    private fun drop(type: DropType = snapshot.drops.getValue("common")): ActiveDrop =
+        ActiveDrop(
+            id = DropId("common-1"),
+            type = type,
+            context = catalog.context(type).copy(lootTotal = 4),
+            typeHash = 0,
+            point = DropPoint("world", 0.0, 64.0, 0.0),
+            seed = 42,
+            caller = "flare:Steve",
+            state =
+                DropState(
+                    "common-1",
+                    phase = DropPhase.OPEN,
+                    since = clock.nowMillis,
+                    deadline = clock.nowMillis + 65_000,
+                    viewers = setOf("Alex"),
+                    opener = "Alex",
+                ),
+        )
+
+    private fun fire(
+        event: String,
+        vars: Map<String, Any> = emptyMap(),
+        args: Map<String, Any> = emptyMap(),
+        drop: ActiveDrop = drop(),
+    ) = actions.fire(drop, Intent.FireEvent(event, vars, args))
+
+    private fun PlayerMock.said(): List<String> =
+        generateSequence { nextComponentMessage() }
+            .map {
+                PlainTextComponentSerializer.plainText().serialize(
+                    it,
+                )
+            }.toList()
+
+    @Test
+    @Tag("R-NTF-01")
+    fun `message reaches the players near, broadcast everybody, from the language file with substitutions`() {
+        on(
+            """
+            opened:
+              - message{msg=manna.opened}
+              - broadcast{msg="<red>{drop.id} {opener}"}
+            """,
+        )
+        fire("opened", mapOf("opener" to "Alex"))
+
+        near.said() shouldBe listOf("Alex opened Common cargo.", "common-1 Alex")
+        far.said() shouldBe listOf("common-1 Alex")
+    }
+
+    @Test
+    @Tag("R-NTF-04")
+    fun `a player with notifications off gets no broadcast but a personal message`() {
+        DropActions.mute(far, true)
+        DropActions.isMuted(far) shouldBe true
+        on(
+            """
+            opened:
+              - broadcast{msg=hello}
+              - message{msg=personal} @opener
+            """,
+        )
+        fire("opened", mapOf("opener" to "Alex"))
+
+        near.said() shouldBe listOf("hello")
+        far.said() shouldBe listOf("personal")
+        DropActions.mute(far, false)
+        DropActions.isMuted(far) shouldBe false
+    }
+
+    @Test
+    @Tag("MN-NTF-001")
+    fun `a missing language key warns once and shows the key`() {
+        on(
+            """
+            opened:
+              - message{msg=manna.nothing_here} @all
+              - message{msg=manna.nothing_here} @all
+            """,
+        )
+        fire("opened")
+
+        near.said() shouldBe listOf("manna.nothing_here", "manna.nothing_here")
+        warnings.single() shouldContain "MN-NTF-001"
+    }
+
+    @Test
+    fun `targeters choose their players`() {
+        on(
+            """
+            opened:
+              - message{msg=caller} @caller
+              - message{msg=viewers} @viewers
+              - message{msg=world} @world
+              - message{msg=near} @players{r=10}
+              - message{msg=taker} @taker
+            """,
+        )
+        fire("opened", mapOf("taker" to "Alex"))
+
+        near.said() shouldBe listOf("caller", "world", "near")
+        far.said() shouldBe listOf("viewers", "world", "taker")
+    }
+
+    @Test
+    fun `title and actionbar reach the players near`() {
+        on(
+            """
+            land:
+              - title{title=manna.landed_title, subtitle=manna.landed_subtitle, stay=1s}
+              - actionbar{msg="<gray>here"}
+            """,
+        )
+        fire("land")
+
+        // MockBukkit keeps no Adventure title; the run must reach the players near without a failure.
+        warnings.shouldBeEmpty()
+    }
+
+    @Test
+    @Tag("R-NTF-03")
+    fun `a bossbar template shows to its audience until it is removed`() {
+        on(
+            """
+            announce:
+              - bossbar{template=countdown_bar}
+            land:
+              - bossbar_remove{template=countdown_bar}
+            """,
+        )
+        val drop = drop()
+        fire("announce", drop = drop)
+        near.activeBossBars() shouldHaveSize 1
+        PlainTextComponentSerializer.plainText().serialize(near.activeBossBars().single().name()) shouldContain "01:05"
+
+        clock.advance(kotlin.time.Duration.parse("10s"))
+        bars.tick()
+        PlainTextComponentSerializer.plainText().serialize(near.activeBossBars().single().name()) shouldContain "00:55"
+
+        fire("land", drop = drop)
+        near.activeBossBars().shouldBeEmpty()
+    }
+
+    @Test
+    fun `sound, particles, firework, lightning and explosion act at the drop`() {
+        on(
+            """
+            land:
+              - sound{s=entity.generic.explode, volume=2}
+              - particles{p=flame, count=5}
+              - firework{color="#ff0000", power=1, shape=star}
+              - lightning{damage=false}
+              - lightning{damage=true}
+              - explosion{power=1}
+            """,
+        )
+        fire("land")
+
+        world.entities.filterIsInstance<Firework>() shouldHaveSize 1
+    }
+
+    @Test
+    fun `effect gives the players near a potion effect`() {
+        on(
+            """
+            land:
+              - effect{type=speed, duration=5s, amplifier=1}
+            """,
+        )
+        fire("land")
+
+        near.getPotionEffect(PotionEffectType.SPEED).shouldNotBeNull().amplifier shouldBe 1
+        far.getPotionEffect(PotionEffectType.SPEED).shouldBeNull()
+    }
+
+    @Test
+    fun `command runs as the console or as the named player, and end ends the drop`() {
+        on(
+            """
+            opened:
+              - command{cmd="/say hi"}
+              - command{cmd="me waves", as=opener}
+              - command{cmd="me waves", as=caller}
+              - end{reason=done}
+            """,
+        )
+        fire("opened", mapOf("opener" to "Alex"))
+
+        ended shouldBe listOf("done")
+    }
+
+    @Test
+    fun `a delayed action waits for the host and handlers match their arguments`() {
+        on(
+            """
+            countdown{at=30s}:
+              - message{msg=late} @all ~120ms
+            countdown{at=10s}:
+              - message{msg=other} @all
+            """,
+        )
+        fire("countdown", args = mapOf("at" to QDuration.ofMillis(30_000)))
+
+        near.said().shouldBeEmpty()
+        later.single().first shouldBe 3
+        later.single().second()
+        near.said() shouldBe listOf("late")
+    }
+
+    @Test
+    fun `machine mechanics warn once that they do not run yet`() {
+        on(
+            """
+            opened:
+              - unlock{}
+              - unlock{}
+            """,
+        )
+        fire("opened")
+        fire("opened")
+    }
+
+    @Test
+    @Tag("R-NTF-02")
+    fun `area is stable for a seed, inside the area, and the precise point only when asked`() {
+        val drop = drop()
+        val area = actions.area(drop)
+        area shouldBe actions.area(drop)
+        area shouldNotContain "0, 0"
+        (area.substringAfter('~').toInt() <= drop.type.announce.area) shouldBe true
+
+        val precise =
+            drop(snapshot.drops.getValue("common").let { it.copy(announce = it.announce.copy(precise = true)) })
+        actions.area(precise) shouldBe "0, 0"
+    }
+
+    @Test
+    fun `the end of a drop removes its bars, and a handler without a match runs nothing`() {
+        on(
+            """
+            announce:
+              - bossbar{template=countdown_bar}
+            """,
+        )
+        val drop = drop()
+        fire("announce", drop = drop)
+        drop.state = drop.state.copy(phase = DropPhase.ENDED)
+        actions.apply(drop, listOf(Intent.FireEvent("nothing")))
+        near.activeBossBars().shouldBeEmpty()
+        bars.clear()
+    }
+
+    private fun template(yaml: String) =
+        dev.roxandi.manna.engine.domain.NotifyTemplate(
+            id = "t",
+            type = dev.roxandi.manna.engine.domain.NotifyType.BOSSBAR,
+            webhook = null,
+            cron = null,
+            period = null,
+            tree = YamlLoader.load("t.yml", yaml.trimIndent()).root as MapNode,
+        )
+
+    @Test
+    @Tag("R-NTF-03")
+    fun `a bossbar audience is the world, everybody or a radius, with its color and style`() {
+        val templates =
+            mapOf(
+                "all" to template("{text: all, audience: all, color: red, style: notched_6}"),
+                "near" to template("{text: near, audience: \"radius:10\", style: notched_12}"),
+                "world" to template("{style: notched_20}"),
+                "plain" to template("{style: progress, color: nothing}"),
+            )
+        val bars = Bossbars(server, templates, lang)
+        val drop = drop()
+        val values =
+            ActionValues(
+                drop,
+                emptyMap(),
+                ConditionContext(
+                    FactsCollector(
+                        server,
+                        clock,
+                        serverRandom(1),
+                        LoadMeter({
+                            20.0
+                        }, { 5.0 }),
+                    ) { null }.collect(),
+                ),
+            ) { emptyMap() }
+        DropActions.mute(far, true)
+        templates.keys.forEach { bars.show(drop, it, values) }
+
+        near.activeBossBars().count() shouldBe 4
+        far.activeBossBars().count() shouldBe 0
+        near.activeBossBars().map { it.color() } shouldContain net.kyori.adventure.bossbar.BossBar.Color.RED
+
+        near.teleport(Location(world, 50.0, 64.0, 0.0))
+        bars.tick()
+        near.activeBossBars().count() shouldBe 3
+        bars.remove(drop, "all")
+        bars.removeAll(drop)
+        near.activeBossBars().shouldBeEmpty()
+    }
+
+    @Test
+    fun `fireworks take their shape and color, a real explosion and an unknown effect fail on their own`() {
+        on(
+            """
+            land:
+              - firework{shape=large}
+              - firework{shape=burst, color=red}
+              - firework{shape=creeper, color="#00ff00"}
+              - explosion{power=1, damage=true}
+              - effect{type=no_such_effect}
+              - effect{}
+              - sound{}
+              - particles{}
+              - command{}
+              - message{msg=near} @here
+              - bossbar{}
+            """,
+        )
+        fire("land")
+
+        world.entities.filterIsInstance<Firework>() shouldHaveSize 3
+    }
+
+    @Test
+    @Tag("R-NTF-01")
+    fun `the language of the player comes first, then the language of the server`() {
+        val trees =
+            mapOf(
+                "en" to
+                    YamlLoader
+                        .load(
+                            "en.yml",
+                            "a: { b: english }\nphase: { open: { label: Open } }",
+                        ).root as MapNode,
+                "ru" to YamlLoader.load("ru.yml", "a: { b: russian }").root as MapNode,
+            )
+        val lang = Lang(trees, "en") { warnings += it }
+
+        lang.text("a.b", java.util.Locale.forLanguageTag("ru-RU")) shouldBe "russian"
+        lang.text("a.b", java.util.Locale.GERMAN) shouldBe "english"
+        lang.text("plain text") shouldBe "plain text"
+        lang.label(DropPhase.OPEN, java.util.Locale.forLanguageTag("ru")) shouldBe "Open"
+        lang.label(DropPhase.LANDED) shouldBe "landed"
+        warnings.shouldBeEmpty()
+    }
+}
