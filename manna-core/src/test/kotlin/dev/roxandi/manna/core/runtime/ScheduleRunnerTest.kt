@@ -58,7 +58,7 @@ class ScheduleRunnerTest {
 
     private fun runner(vararg defs: ScheduleDef) =
         ScheduleRunner(
-            engine = ScheduleEngine(clock, SeededRandom(3), checks = ScheduleRunner.CHECKS),
+            engine = ScheduleEngine(clock, SeededRandom(3), checks = ScheduleRunner.checks(Conditions(clock) {})),
             defs = defs.toList(),
             clock = clock,
             facts = ::facts,
@@ -94,23 +94,31 @@ class ScheduleRunnerTest {
 
     @Test
     @Tag("R-SCH-06")
-    fun `the checks fail on a reached limit and on conditions that cannot be evaluated yet`() {
+    fun `the checks fail on a reached limit and on conditions that do not hold`() {
         counts = DropCounts(activeByType = mapOf("common" to 3))
 
-        ScheduleRunner.CHECKS
+        ScheduleRunner
+            .checks(Conditions(clock) {})
             .failure(
                 def("a", limits = ScheduleLimits(activeTotal = 3)),
                 0,
                 facts(),
             ).shouldNotBeNull() shouldContain
             "active_total"
-        ScheduleRunner.CHECKS
+        ScheduleRunner
+            .checks(Conditions(clock) {})
             .failure(
-                def("b", conditions = listOf("online > 5")),
+                def("b", conditions = listOf("online > 50")),
                 0,
                 facts(),
             ).shouldNotBeNull() shouldContain
             "conditions"
-        ScheduleRunner.CHECKS.failure(def("c"), 0, facts()) shouldBe null
+        ScheduleRunner.checks(Conditions(clock) {}).failure(def("c"), 0, facts()) shouldBe null
+        ScheduleRunner
+            .checks(
+                Conditions(clock) {
+                },
+            ).failure(def("d", conditions = listOf("online > 5", "tps > 1")), 0, facts()) shouldBe
+            null
     }
 }

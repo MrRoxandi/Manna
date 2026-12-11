@@ -218,7 +218,8 @@ class ScheduleEngineTest {
                 pick =
                     mapOf(
                         "common" to PickWeight.Fixed(90.0),
-                        "legendary" to PickWeight.Formula("=online > 25 ? 10 : 0") { it.online > 25 },
+                        "legendary" to
+                            PickWeight.Formula("=online > 25 ? 10 : 0") { if (it.online > 25) 10.0 else 0.0 },
                     ),
             )
         val (engine, facts) = engine()
@@ -236,14 +237,18 @@ class ScheduleEngineTest {
         picks.any { it == "common" } shouldBe true
         picks.any { it == "legendary" } shouldBe true
         val legendaryShare = picks.count { it == "legendary" }.toDouble() / picks.size
-        // The compiled formula is a boolean decision for now, so a positive result weighs one against ninety.
-        withClue("legendary share $legendaryShare") { (legendaryShare in 0.005..0.02) shouldBe true }
+        // On the busy half the formula weighs ten against ninety: about one pick in twenty overall.
+        withClue("legendary share $legendaryShare") { (legendaryShare in 0.03..0.08) shouldBe true }
     }
 
     @Test
     @Tag("R-SCH-05")
     fun `a pick without a positive weight fails the firing`() {
-        val def = nowSchedule().copy(pick = mapOf("storm" to PickWeight.Formula("x") { false }), onFail = OnFail.Skip)
+        val def =
+            nowSchedule().copy(
+                pick = mapOf("storm" to PickWeight.Formula("x") { Double.NaN }),
+                onFail = OnFail.Skip,
+            )
         val (engine, facts) = engine()
         val failed = engine.tick(def, engine.start(def, ScheduleState(nextAt = start)), facts, start)
 

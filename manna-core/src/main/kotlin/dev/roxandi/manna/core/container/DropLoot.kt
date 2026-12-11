@@ -63,16 +63,16 @@ internal data class PreparedLoot(
 
 /**
  * Rolls the loot of a drop once (R-LOOT-01) and plans its reveal (R-REV-01). Vanilla items only: the item providers
- * of the bridges come in P3-01. A `when` of a pool or an entry is false until the conditions run on the server
- * (P1-07), the safe side of R-LOOT-03, as for the conditions of schedules (Q-26).
+ * of the bridges come in P3-01. A `when` of a pool or an entry is a condition of the drop context, asked of `test`
+ * (R-LOOT-03); without one it is false, the safe side.
  */
 internal class LootPreparer(
     private val tables: Map<String, LootTable>,
 ) {
-    private val roller =
+    private fun roller(test: (String) -> Boolean) =
         LootRoller(
             LootContext(
-                whenCondition = { text, _ -> text == null },
+                whenCondition = { text, _ -> text == null || test(text) },
                 items = { entry, rand ->
                     val range = entry.amount
                     val amount = range.first + if (range.last > range.first) rand.nextInt(range.count()) else 0
@@ -89,7 +89,8 @@ internal class LootPreparer(
     fun roll(
         type: DropType,
         seed: Long,
-    ): List<LootItem> = roller.roll(type.loot, SeededRandom(seed).fork(LootRoller.LOOT_KEY)).map(LootItem::of)
+        test: (String) -> Boolean = { false },
+    ): List<LootItem> = roller(test).roll(type.loot, SeededRandom(seed).fork(LootRoller.LOOT_KEY)).map(LootItem::of)
 
     /** The plan of [items], the same for the same seed before and after a restart. */
     fun plan(

@@ -101,12 +101,13 @@ public sealed interface PickWeight {
 
     /**
      * A formula of the schedule context, such as `=online > 25 ? 10 : 0`, computed on a snapshot (R-SCH-05). The
-     * expression engine of Quill runs the text; [evaluate] decides whether the real result is positive.
+     * expression engine of Quill runs the text; [evaluate] gives its value, and a value that is not a positive number
+     * weighs nothing.
      */
     public data class Formula(
         public val text: String,
-        /** The decision of the caller after the expression engine ran [text]; null until it is supplied. */
-        public val evaluate: (WorldFacts) -> Boolean = { false },
+        /** The value of [text] on a snapshot, computed by the caller; zero until it is supplied. */
+        public val evaluate: (WorldFacts) -> Double = { 0.0 },
     ) : PickWeight
 }
 

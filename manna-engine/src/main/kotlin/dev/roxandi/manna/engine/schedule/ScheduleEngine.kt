@@ -344,7 +344,7 @@ private fun choosePick(
             val value: Double =
                 when (weight) {
                     is PickWeight.Fixed -> weight.value
-                    is PickWeight.Formula -> if (weight.evaluate(facts)) 1.0 else 0.0
+                    is PickWeight.Formula -> weight.evaluate(facts).takeIf { it.isFinite() && it > 0.0 } ?: 0.0
                 }
             if (value > 0.0) type to value else null
         }

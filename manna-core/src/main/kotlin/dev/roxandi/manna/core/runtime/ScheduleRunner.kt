@@ -64,14 +64,13 @@ internal class ScheduleRunner(
     }
 
     companion object {
-        /**
-         * The checks of a firing (R-SCH-06): the limits on the snapshot. The conditions of a schedule are expressions
-         * the runtime evaluates from P1-07 on; until then a schedule with conditions fails its firing, the safe side.
-         */
-        val CHECKS: FiringChecks =
+        /** The checks of a firing (R-SCH-06): the limits, then the conditions of the schedule context (R-COND-02). */
+        fun checks(conditions: Conditions): FiringChecks =
             FiringChecks { def, _, facts ->
                 def.limits.exceeded(facts, null)
-                    ?: if (def.conditions.isNotEmpty()) "the conditions of ${def.id} cannot be evaluated yet" else null
+                    ?: "the conditions of ${def.id} do not hold".takeUnless {
+                        conditions.all(ConditionKind.SCHEDULE, def.conditions, ConditionContext(facts))
+                    }
             }
     }
 }

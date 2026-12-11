@@ -37,6 +37,52 @@ class MannaDiagnosticsTest {
     }
 
     @Test
+    @Tag("MN-COND-001")
+    @Tag("R-COND-02")
+    fun `a name of the drop context in a spawn condition is reported, and each context accepts its own`(
+        @TempDir root: Path,
+    ) {
+        write(root, "config.yml", TEST_CONFIG)
+        write(
+            root,
+            "drops/test.yml",
+            """
+            config-version: 1
+            name: Test cargo
+            conditions:
+              - "phase == 'open'"
+              - "biome == 'minecraft:plains' && players_near(32) > 0 && weather == 'rain'"
+            despawn:
+              - when: "loot_left == 0 && online < 2"
+            loot:
+              rolls: 1
+              pools:
+                - when: "opener == 'x'"
+                  entries:
+                    - item: minecraft:dirt
+                      when: "nearby > 1"
+            locations: {provider: caller}
+            """,
+        )
+        write(
+            root,
+            "loot/extra.yml",
+            """
+            config-version: 1
+            rolls: 1
+            pools:
+              - entries:
+                  - item: minecraft:dirt
+                    when: "unknown_name > 1"
+            """,
+        )
+
+        val diagnostics = compileRoot(root).all("MN-COND-001")
+
+        diagnostics.map { it.pos.file to it.pos.line } shouldBe listOf("drops/test.yml" to 4, "loot/extra.yml" to 6)
+    }
+
+    @Test
     @Tag("MN-REF-002")
     fun `nested loot that references itself in a cycle is reported`(
         @TempDir root: Path,

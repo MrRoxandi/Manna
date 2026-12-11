@@ -121,6 +121,10 @@ All notable changes to Manna are documented here. The format follows
   crate within `look_angle` and sneaks, as `require` asks; damage, leaving, looking away and standing up break it per
   `break_on`, with `reset` or a pause. With `contest: ignore` several players hold on their own and the first opens;
   each sees their progress in a boss bar.
+- Conditions run on the server: the conditions and formula weights of schedules, the conditions of types on the
+  chosen point, `despawn.when` and the `when` of loot pools and entries, on the vocabulary of DSL section 10 for the
+  schedule, spawn and drop contexts. A formula weight now weighs its value. A name of another context in a type
+  condition, a `despawn.when` or a loot `when` is `MN-COND-001`.
 
 ### Changed
 

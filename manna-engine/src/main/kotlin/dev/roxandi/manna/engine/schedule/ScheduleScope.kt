@@ -9,24 +9,71 @@ import dev.roxandi.quill.expr.ExprScope
  */
 public object ScheduleScope {
     /** The names of the DSL section 10 "always" table; the values come from [WorldFacts]. */
-    public fun always(): ExprScope =
+    public fun always(): ExprScope = ExprScope().apply(::addAlways)
+
+    /**
+     * The spawn context (conditions of a type and of a flare): "always" with the candidate point. Here `weather`,
+     * `game_time` and `moon_phase` are the variables of the world of the point, not the functions of a world.
+     */
+    public fun spawn(): ExprScope =
         ExprScope().apply {
-            variable("online", Int::class)
-            variable("max_players", Int::class)
-            variable("tps", Double::class)
-            variable("mspt", Double::class)
-            variable("uptime", Long::class)
-            variable("active_total", Int::class)
-            function("active", listOf(String::class), Int::class)
-            function("since_last", listOf(String::class), Long::class)
-            function("looted_today", listOf(String::class), Int::class)
-            function("time_in", listOf(String::class), Boolean::class)
-            function("day_in", listOf(String::class), Boolean::class)
-            function("players_in_world", listOf(String::class), Int::class)
-            function("permission_count", listOf(String::class), Int::class)
-            function("game_time", listOf(String::class), String::class)
-            function("weather", listOf(String::class), String::class)
-            function("moon_phase", listOf(String::class), String::class)
-            function("restart_soon", listOf(Long::class), Boolean::class)
+            addAlways(this, worldFunctions = false)
+            addSpawn(this)
         }
+
+    /** The drop context (`despawn.when`, the `when` of loot): the spawn context with the drop. */
+    public fun drop(): ExprScope =
+        ExprScope().apply {
+            addAlways(this, worldFunctions = false)
+            addSpawn(this)
+            variable("phase", String::class)
+            variable("phase_age", Long::class)
+            variable("viewers", Int::class)
+            variable("nearby", Int::class)
+            variable("loot_total", Int::class)
+            variable("loot_revealed", Int::class)
+            variable("loot_left", Int::class)
+            variable("opener", String::class)
+            objectVariable(
+                "drop",
+                "id" to String::class,
+                "type" to String::class,
+                "tier" to String::class,
+                "age" to Long::class,
+            )
+            objectVariable("announce", "precise" to Boolean::class)
+        }
+
+    private fun addSpawn(scope: ExprScope) {
+        scope.objectVariable("loc", "world" to String::class, "x" to Int::class, "y" to Int::class, "z" to Int::class)
+        scope.variable("biome", String::class)
+        scope.variable("dimension", String::class)
+        scope.variable("distance_to_spawn", Double::class)
+        scope.variable("caller", String::class)
+        scope.function("players_near", listOf(Double::class), Int::class)
+        WORLD_NAMES.forEach { scope.variable(it, String::class) }
+    }
+
+    private val WORLD_NAMES = listOf("game_time", "weather", "moon_phase")
+
+    private fun addAlways(
+        scope: ExprScope,
+        worldFunctions: Boolean = true,
+    ) = scope.apply {
+        variable("online", Int::class)
+        variable("max_players", Int::class)
+        variable("tps", Double::class)
+        variable("mspt", Double::class)
+        variable("uptime", Long::class)
+        variable("active_total", Int::class)
+        function("active", listOf(String::class), Int::class)
+        function("since_last", listOf(String::class), Long::class)
+        function("looted_today", listOf(String::class), Int::class)
+        function("time_in", listOf(String::class), Boolean::class)
+        function("day_in", listOf(String::class), Boolean::class)
+        function("players_in_world", listOf(String::class), Int::class)
+        function("permission_count", listOf(String::class), Int::class)
+        if (worldFunctions) WORLD_NAMES.forEach { function(it, listOf(String::class), String::class) }
+        function("restart_soon", listOf(Long::class), Boolean::class)
+    }
 }
