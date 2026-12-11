@@ -8,6 +8,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
@@ -284,7 +285,10 @@ class ArchitectureTest {
         from: String,
         to: String?,
     ): String {
-        val text = Files.readString(Path.of("../docs/DSL.md"))
+        val file = Path.of("../docs/DSL.md")
+        // The DSL document is kept out of the public repository, so the parity rules run only where it exists.
+        assumeTrue(Files.isRegularFile(file)) { "docs/DSL.md is absent; the DSL parity rules are skipped" }
+        val text = Files.readString(file)
         val start = text.indexOf(from).also { check(it >= 0) { "docs/DSL.md has no \"$from\"" } }
         val end =
             to?.let { marker ->
