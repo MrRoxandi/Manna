@@ -1,0 +1,93 @@
+package dev.roxandi.manna.core.container
+
+import io.papermc.paper.registry.RegistryAccess
+import io.papermc.paper.registry.RegistryKey
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.Material
+import org.bukkit.NamespacedKey
+import org.bukkit.inventory.ItemStack
+import org.bukkit.persistence.PersistentDataType
+import java.util.Base64
+
+/**
+ * Turns rolled entries into item stacks (vanilla only until the item providers of P3-01) and reads the marks Manna puts
+ * on them: `manna:origin = <dropId>:<index>` on every item in a container (R-PROT-07), `manna:reward` on a reward icon
+ * (R-LOOT-06) and `manna:placeholder` on a placeholder (R-REV-04).
+ */
+internal object LootItems {
+    val ORIGIN: NamespacedKey = NamespacedKey("manna", "origin")
+    val REWARD: NamespacedKey = NamespacedKey("manna", "reward")
+    val PLACEHOLDER: NamespacedKey = NamespacedKey("manna", "placeholder")
+
+    private val miniMessage = MiniMessage.miniMessage()
+    private val enchantments get() = RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT)
+
+    /** The stack of [item] of the drop [dropId], marked with its origin. */
+    fun stack(
+        dropId: String,
+        item: LootItem,
+    ): ItemStack {
+        val stack =
+            when {
+                item.reward != null -> ItemStack(material(item.icon, Material.PAPER))
+                item.bytes != null -> ItemStack.deserializeBytes(Base64.getDecoder().decode(item.bytes))
+                else -> ItemStack(material(item.itemId, Material.BARRIER))
+            }
+        if (item.reward == null) stack.amount = item.amount.coerceIn(1, stack.maxStackSize)
+        stack.editMeta { meta ->
+            item.name?.let { meta.displayName(text(it)) }
+            if (item.lore.isNotEmpty()) meta.lore(item.lore.map(::text))
+            item.enchant.forEach { (key, level) ->
+                NamespacedKey.fromString(key)?.let(enchantments::get)?.let { meta.addEnchant(it, level, true) }
+            }
+            meta.persistentDataContainer.set(ORIGIN, PersistentDataType.STRING, "$dropId:${item.index}")
+            if (item.reward != null) meta.persistentDataContainer.set(REWARD, PersistentDataType.BOOLEAN, true)
+        }
+        return stack
+    }
+
+    /**
+     * The placeholder of `placeholders:` (R-REV-04): `none`, a colour pane such as `gray_pane`, or an item id; null
+     * for none.
+     */
+    fun placeholder(kind: String): ItemStack? {
+        if (kind == "none" || kind.isBlank()) return null
+        val material =
+            if (kind.endsWith("_pane") && !kind.contains(':')) {
+                Material.matchMaterial(kind.removeSuffix("_pane") + "_stained_glass_pane")
+            } else {
+                Material.matchMaterial(kind)
+            } ?: Material.GRAY_STAINED_GLASS_PANE
+        return ItemStack(material).also { stack ->
+            stack.editMeta { meta ->
+                meta.displayName(Component.empty())
+                meta.persistentDataContainer.set(PLACEHOLDER, PersistentDataType.BOOLEAN, true)
+            }
+        }
+    }
+
+    /** The `<dropId>:<index>` of a marked stack, or null. */
+    fun origin(stack: ItemStack?): String? =
+        stack?.takeUnless { it.isEmpty }?.persistentDataContainer?.get(ORIGIN, PersistentDataType.STRING)
+
+    fun isReward(stack: ItemStack?): Boolean = stack?.persistentDataContainer?.has(REWARD) == true
+
+    fun isPlaceholder(stack: ItemStack?): Boolean = stack?.persistentDataContainer?.has(PLACEHOLDER) == true
+
+    /** A copy of [stack] without the marks, as a player gets it (R-PROT-07). */
+    fun released(stack: ItemStack): ItemStack =
+        stack.clone().also { copy ->
+            copy.editMeta { meta ->
+                meta.persistentDataContainer.remove(ORIGIN)
+                meta.persistentDataContainer.remove(REWARD)
+            }
+        }
+
+    private fun text(value: String): Component = miniMessage.deserialize(value)
+
+    private fun material(
+        id: String?,
+        default: Material,
+    ): Material = id?.let(Material::matchMaterial) ?: default
+}

@@ -66,7 +66,7 @@ public object DropMachine {
             }
 
             is DropInput.TakeAttempt -> {
-                onTakeAttempt(state, input.player, input.slot, input.at, ctx, out)
+                onTakeAttempt(state, input, ctx, out)
             }
 
             is DropInput.ConditionsResult -> {
@@ -518,18 +518,21 @@ public object DropMachine {
     @Suppress("ReturnCount")
     private fun onTakeAttempt(
         state: DropState,
-        player: String,
-        slot: Int,
-        now: Long,
+        input: DropInput.TakeAttempt,
         ctx: MachineContext,
         out: Emitter,
     ): DropState {
+        val player = input.player
+        val slot = input.slot
+        val now = input.at
         if (state.phase != DropPhase.REVEALING && state.phase != DropPhase.OPEN) {
             return deny(state, player, slot, REASON_LOCKED, now, ctx, out)
         }
         val item =
             state.revealedSlots[slot]
                 ?: return deny(state, player, slot, REASON_EMPTY, now, ctx, out)
+        // R-PROT-05: the limits are checked by the runtime, which knows the player's clicks; a refusal is a deny here.
+        input.refused?.let { return deny(state, player, slot, it, now, ctx, out) }
         out.intent(Intent.AllowTake(player, slot), now)
         val next =
             state.copy(

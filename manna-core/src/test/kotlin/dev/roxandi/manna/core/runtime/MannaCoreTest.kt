@@ -11,6 +11,7 @@ import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.domain.PickWeight
 import dev.roxandi.manna.engine.domain.ScheduleDef
 import dev.roxandi.manna.engine.domain.ScheduleLimits
+import dev.roxandi.manna.engine.machine.DropInput
 import dev.roxandi.manna.engine.machine.DropPhase
 import dev.roxandi.manna.engine.machine.DropState
 import dev.roxandi.manna.engine.machine.RevealStep
@@ -19,6 +20,7 @@ import dev.roxandi.manna.engine.schedule.ScheduleState
 import dev.roxandi.manna.engine.schedule.SpawnRequest
 import dev.roxandi.quill.core.value.QDuration
 import dev.roxandi.quill.testkit.VirtualClock
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.AfterEach
@@ -140,6 +142,54 @@ class MannaCoreTest {
         restored.nextStep shouldBe 1
         restored.opener shouldBe "Steve"
         restored.revealDue shouldBe listOf(now - 500 + 300_000, now + 2_000 + 300_000)
+    }
+
+    @Test
+    @Tag("R-LOOT-01")
+    @Tag("R-TIME-03")
+    @Tag("S-07")
+    fun `the loot is rolled on landing, stored, and neither rerolled nor given twice after a restart`() {
+        val first = core()
+        first.start(emptyList(), emptyMap())
+        first.spawn(request())
+        val drop = first.manager.drops.single()
+        drop.loot shouldBe null
+        repeat(3) {
+            clock.advance(3.minutes)
+            first.manager.wake(drop.id)
+        }
+        drop.state.phase shouldBe DropPhase.LANDED
+        val loot = drop.loot.shouldNotBeNull()
+        drop.context.lootTotal shouldBe loot.items.size
+        drop.context.revealSteps
+            .map { it.itemIndex }
+            .sorted() shouldBe loot.items.map { it.index }
+        first.manager.input(drop.id, DropInput.ContainerOpened("Steve", clock.nowMillis))
+        clock.advance(1.minutes)
+        first.manager.wake(drop.id)
+        val slot =
+            drop.state.revealedSlots.keys
+                .first()
+        val taken =
+            drop.state.revealedSlots
+                .getValue(slot)
+                .step.itemIndex
+        drop.takenBy[taken] =
+            dev.roxandi.manna.core.storage
+                .Taken("Steve", clock.nowMillis)
+        first.manager.input(drop.id, DropInput.TakeAttempt("Steve", slot, "left", clock.nowMillis))
+        restart(first)
+
+        val second = core()
+        val stored = second.store.read { it.loadActive() to it.loadSchedules() }.get()
+        second.start(stored.first, stored.second)
+
+        val after = second.manager.find(drop.id).shouldNotBeNull()
+        after.loot.shouldNotBeNull().items shouldBe loot.items
+        after.context.revealSteps shouldBe drop.context.revealSteps
+        after.takenBy.keys shouldBe setOf(taken)
+        after.state.revealedSlots.values
+            .map { it.step.itemIndex } shouldNotContain taken
     }
 
     @Test

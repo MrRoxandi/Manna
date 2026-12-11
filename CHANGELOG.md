@@ -101,6 +101,15 @@ All notable changes to Manna are documented here. The format follows
   `Interaction` after the landing. Every entity is marked `manna:drop`, not saved with the chunk and cannot be hurt; a
   marked entity without an active drop is removed when its chunk loads. The chunk of a drop stays loaded from the fall
   to the cleanup.
+- The loot of a drop is rolled from its seed when it lands, so `land` sees `loot_total`, and its reveal plan is built
+  from the same seed. Every rolled entry is stored: not yet revealed, in its slot, or taken with the player and the
+  time; a restart neither rerolls the loot nor puts a taken item back.
+- The `virtual` container: a shared inventory per drop with its own holder and no block. Every click in it is
+  cancelled; a take with a click of `take_clicks` that passes `take_limit` (refusals fire `deny` with their reason and
+  play a sound) is moved to the player by the server, what does not fit drops at their feet as theirs for five seconds.
+  Drags, double clicks, drops, placing and moving items in are refused. Items carry `manna:origin` until taken; one
+  seen outside its container is removed and journaled as `dupe_suspect`. Rewards are icons that never reach the
+  inventory, and placeholders fill the empty slots of the plan.
 
 ### Changed
 

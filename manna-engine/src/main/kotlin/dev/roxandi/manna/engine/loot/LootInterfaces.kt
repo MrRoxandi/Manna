@@ -141,4 +141,8 @@ public data class RolledEntry(
     public val amount: Int,
     public val bytes: String?,
     public val rarity: String,
+    /** The `name`, `lore` and `enchant` of the entry, drawn on the item in the container. */
+    public val name: String? = null,
+    public val lore: List<String> = emptyList(),
+    public val enchant: Map<String, Int> = emptyMap(),
 )

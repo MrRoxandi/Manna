@@ -259,6 +259,8 @@ public sealed interface DropInput {
         public val slot: Int,
         public val clickType: String,
         override val at: Long,
+        /** The limit that already refused the take (R-PROT-05): `rate`, `interval`, `reaction` or `per_player`. */
+        public val refused: String? = null,
     ) : DropInput
 
     /** The result of one spawn condition; the machine only acts on it at the end of the announcement (R-DROP-03). */

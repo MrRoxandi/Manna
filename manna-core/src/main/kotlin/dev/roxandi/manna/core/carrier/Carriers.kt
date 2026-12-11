@@ -2,14 +2,13 @@ package dev.roxandi.manna.core.carrier
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.runtime.ActiveDrop
+import dev.roxandi.manna.core.runtime.DropText
 import dev.roxandi.manna.core.runtime.IntentApplier
 import dev.roxandi.manna.engine.carrier.FallPath
 import dev.roxandi.manna.engine.domain.CarrierKind
 import dev.roxandi.manna.engine.machine.DropPhase
 import dev.roxandi.manna.engine.machine.Intent
 import dev.roxandi.quill.core.Clock
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Color
 import org.bukkit.Location
 import org.bukkit.NamespacedKey
@@ -179,26 +178,7 @@ internal class Carriers(
         val drop = tracked.drop
         val config = drop.type.carrier.hologram
         val shown = config != null && drop.state.phase.key in config.whilePhases
-        tracked.view.hologram(if (shown) text(config.text, drop) else null)
-    }
-
-    private fun text(
-        template: String,
-        drop: ActiveDrop,
-    ): Component {
-        val left = drop.state.deadline?.let { (it - clock.nowMillis).coerceAtLeast(0) }
-        val values =
-            mapOf(
-                "drop.id" to drop.id.value,
-                "drop.name" to drop.type.name,
-                "drop.type" to drop.type.id,
-                "drop.tier" to drop.type.tier,
-                "phase" to drop.state.phase.key,
-                "phase.label" to label(drop.state.phase),
-                "phase.left" to (left?.let(::clockText) ?: ""),
-            )
-        val filled = PLACEHOLDER.replace(template) { values[it.groupValues[1]] ?: it.value }
-        return MiniMessage.miniMessage().deserialize(filled)
+        tracked.view.hologram(if (shown) DropText.render(config.text, drop, clock.nowMillis, label) else null)
     }
 
     private fun hold(
@@ -231,22 +211,14 @@ internal class Carriers(
         /** `manna:drop` on every entity of a drop (R-CAR-01). */
         val KEY: NamespacedKey = NamespacedKey("manna", "drop")
 
-        private val PLACEHOLDER = Regex("""\{([a-z_.]+)}""")
         private const val HOLOGRAM_EVERY_TICKS = 20L
         private const val CHUNK_SHIFT = 4
         private const val HALF_BLOCK = 0.5
         private const val RGB_MASK = 0xFFFFFF
-        private const val SECONDS_PER_MINUTE = 60
-        private const val MILLIS_PER_SECOND = 1000
 
         /** The drop of a marked entity, or null. */
         fun dropOf(entity: Entity): String? = entity.persistentDataContainer.get(KEY, PersistentDataType.STRING)
 
         private fun centre(coordinate: Double): Double = floor(coordinate) + HALF_BLOCK
-
-        private fun clockText(millis: Long): String {
-            val seconds = (millis + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND
-            return "%02d:%02d".format(seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE)
-        }
     }
 }

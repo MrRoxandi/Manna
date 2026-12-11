@@ -1,0 +1,554 @@
+package dev.roxandi.manna.core.container
+
+import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.runtime.ActiveDrop
+import dev.roxandi.manna.core.runtime.SnapshotCatalog
+import dev.roxandi.manna.core.storage.AuditRow
+import dev.roxandi.manna.core.storage.DropPoint
+import dev.roxandi.manna.engine.domain.DropType
+import dev.roxandi.manna.engine.machine.DropInput
+import dev.roxandi.manna.engine.machine.DropMachine
+import dev.roxandi.manna.engine.machine.DropPhase
+import dev.roxandi.manna.engine.machine.DropState
+import dev.roxandi.manna.engine.machine.Intent
+import dev.roxandi.manna.engine.machine.RevealStep
+import dev.roxandi.manna.engine.machine.StepResult
+import dev.roxandi.quill.testkit.VirtualClock
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.bukkit.Location
+import org.bukkit.Material
+import org.bukkit.block.BlockFace
+import org.bukkit.entity.Item
+import org.bukkit.event.block.Action
+import org.bukkit.event.inventory.ClickType
+import org.bukkit.event.inventory.InventoryAction
+import org.bukkit.event.inventory.InventoryClickEvent
+import org.bukkit.event.inventory.InventoryCloseEvent
+import org.bukkit.event.inventory.InventoryDragEvent
+import org.bukkit.event.inventory.InventoryType
+import org.bukkit.event.player.PlayerInteractEvent
+import org.bukkit.inventory.ItemStack
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.entity.PlayerMock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+class VirtualContainersTest {
+    private lateinit var server: ServerMock
+    private lateinit var containers: VirtualContainers
+    private lateinit var alex: PlayerMock
+    private lateinit var steve: PlayerMock
+    private val clock = VirtualClock()
+    private val drops = HashMap<DropId, ActiveDrop>()
+    private val inputs = mutableListOf<DropInput>()
+    private val results = mutableListOf<StepResult>()
+    private val audit = mutableListOf<AuditRow>()
+    private val later = mutableListOf<() -> Unit>()
+    private val rewards = mutableListOf<Pair<String, List<String>>>()
+    private val catalog = SnapshotCatalog(EXAMPLES_COMPILED.snapshot!!, EXAMPLES_COMPILED.handlers)
+
+    private val host =
+        object : ContainerHost {
+            override fun drop(id: DropId): ActiveDrop? = drops[id]
+
+            override fun input(
+                id: DropId,
+                input: DropInput,
+            ): StepResult? {
+                val drop = drops[id] ?: return null
+                inputs += input
+                val result = DropMachine.step(drop.state, input, drop.context)
+                drop.state = result.state
+                containers.apply(drop, result.intents)
+                results += result
+                return result
+            }
+
+            override fun audit(row: AuditRow) {
+                audit += row
+            }
+
+            override fun later(
+                location: Location,
+                ticks: Long,
+                task: () -> Unit,
+            ) {
+                later += task
+            }
+        }
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+        server.addSimpleWorld("world")
+        containers = VirtualContainers(server, host, clock) { _, taker, actions -> rewards += taker.name to actions }
+        server.pluginManager.registerEvents(containers, MockBukkit.createMockPlugin("Manna"))
+        alex = server.addPlayer("Alex")
+        steve = server.addPlayer("Steve")
+    }
+
+    @AfterEach
+    fun tearDown() {
+        MockBukkit.unmock()
+    }
+
+    private fun type(placeholders: String = "none"): DropType =
+        EXAMPLES_COMPILED.snapshot!!.drops.getValue("common").let {
+            it.copy(reveal = it.reveal.copy(placeholders = placeholders))
+        }
+
+    private val diamonds = LootItem(0, "minecraft:diamond", 3, "rare")
+    private val bread = LootItem(1, "minecraft:bread", 8, "common")
+
+    /** A landed drop whose [items] all appear at once in the slots of their index. */
+    private fun landed(
+        items: List<LootItem> = listOf(diamonds, bread),
+        placeholders: List<Int> = emptyList(),
+        type: DropType = type(),
+    ): ActiveDrop {
+        val drop =
+            ActiveDrop(
+                id = DropId("d"),
+                type = type,
+                context = catalog.context(type),
+                typeHash = 0,
+                point = DropPoint("world", 0.0, 64.0, 0.0),
+                seed = 1,
+                caller = "test",
+                state =
+                    DropState(
+                        "d",
+                        phase = DropPhase.LANDED,
+                        unlocked = true,
+                        since = clock.nowMillis,
+                        deadline = null,
+                    ),
+            )
+        val steps = items.map { RevealStep(0, it.index, it.index, it.label, it.amount, it.rarity) }
+        drop.prepare(PreparedLoot(items, steps, placeholders))
+        drops[drop.id] = drop
+        return drop
+    }
+
+    /** Opens [drop] for [player] the way `mode: none` does: every item appears. */
+    private fun opened(
+        drop: ActiveDrop = landed(),
+        player: PlayerMock = alex,
+    ): ActiveDrop {
+        host.input(drop.id, DropInput.ContainerOpened(player.name, clock.nowMillis))
+        clock.advance(1.seconds)
+        return drop
+    }
+
+    private fun click(
+        player: PlayerMock,
+        slot: Int,
+        click: ClickType = ClickType.LEFT,
+        action: InventoryAction = InventoryAction.PICKUP_ALL,
+    ): InventoryClickEvent {
+        if (top(player)?.holder !is DropHolder) player.openInventory(containers.inventory(DropId("d"))!!)
+        val event = InventoryClickEvent(player.openInventory, InventoryType.SlotType.CONTAINER, slot, click, action)
+        server.pluginManager.callEvent(event)
+        return event
+    }
+
+    // MockBukkit gives no top inventory to a player who opened nothing.
+    private fun top(player: PlayerMock): org.bukkit.inventory.Inventory? = player.openInventory.topInventory
+
+    private fun PlayerMock.count(material: Material): Int =
+        inventory.contents
+            .filterNotNull()
+            .filter { it.type == material }
+            .sumOf { it.amount }
+
+    @Test
+    @Tag("R-PROT-01")
+    @Tag("R-PROT-02")
+    @Tag("R-PROT-07")
+    fun `a take moves the stack to the player without its mark`() {
+        opened()
+        val inventory = containers.inventory(DropId("d")).shouldNotBeNull()
+        LootItems.origin(inventory.getItem(0)) shouldBe "d:0"
+        (inventory.holder as DropHolder).dropId shouldBe DropId("d")
+
+        val event = click(alex, 0)
+
+        event.isCancelled shouldBe true
+        inventory.getItem(0).shouldBeNull()
+        alex.count(Material.DIAMOND) shouldBe 3
+        alex.inventory.contents
+            .filterNotNull()
+            .forEach { LootItems.origin(it).shouldBeNull() }
+        drops
+            .getValue(DropId("d"))
+            .takenBy
+            .getValue(0)
+            .player shouldBe "Alex"
+        audit.single().action shouldBe "take"
+    }
+
+    @Test
+    @Tag("R-PROT-06")
+    @Tag("S-05")
+    fun `two players clicking one slot in one tick get one item between them`() {
+        opened()
+        click(alex, 0)
+        click(steve, 0)
+
+        // The second click finds the slot empty; one that reached the machine anyway is refused.
+        host.input(DropId("d"), DropInput.TakeAttempt("Steve", 0, "left", clock.nowMillis))
+        results
+            .last()
+            .intents
+            .filterIsInstance<Intent.DenyTake>()
+            .single()
+            .player shouldBe "Steve"
+
+        alex.count(Material.DIAMOND) + steve.count(Material.DIAMOND) shouldBe 3
+        steve.count(Material.DIAMOND) shouldBe 0
+    }
+
+    @Test
+    @Tag("R-PROT-05")
+    fun `a take too soon after the last one is refused with its reason`() {
+        opened()
+        click(alex, 0)
+        clock.advance(50.milliseconds)
+        click(alex, 1)
+
+        alex.count(Material.BREAD) shouldBe 0
+        results
+            .last()
+            .intents
+            .filterIsInstance<Intent.DenyTake>()
+            .single()
+            .reason shouldBe "interval"
+        val deny =
+            results
+                .last()
+                .intents
+                .filterIsInstance<Intent.FireEvent>()
+                .single { it.event == "deny" }
+        deny.vars["reason"] shouldBe "interval"
+
+        clock.advance(200.milliseconds)
+        click(alex, 1)
+        alex.count(Material.BREAD) shouldBe 8
+    }
+
+    @Test
+    @Tag("R-PROT-05")
+    fun `an item taken faster than the reaction is refused`() {
+        landed()
+        host.input(DropId("d"), DropInput.ContainerOpened("Alex", clock.nowMillis))
+        clock.advance(50.milliseconds)
+        click(alex, 0)
+        results
+            .last()
+            .intents
+            .filterIsInstance<Intent.DenyTake>()
+            .single()
+            .reason shouldBe "reaction"
+    }
+
+    @Test
+    @Tag("R-PROT-02")
+    fun `what does not fit lies at the feet, the player's for five seconds`() {
+        opened()
+        alex.inventory.storageContents = Array(36) { ItemStack(Material.STONE, 64) }
+
+        click(alex, 0)
+
+        val dropped = server.entities.filterIsInstance<Item>().single()
+        dropped.itemStack.type shouldBe Material.DIAMOND
+        dropped.owner shouldBe alex.uniqueId
+        later.single().invoke()
+        dropped.owner.shouldBeNull()
+    }
+
+    @Test
+    @Tag("R-LOOT-06")
+    fun `a reward runs its actions and never reaches the inventory`() {
+        val reward = LootItem(0, null, 1, "rare", reward = listOf("command{cmd=x}"), icon = "minecraft:gold_ingot")
+        opened(landed(listOf(reward)))
+        LootItems.isReward(containers.inventory(DropId("d"))!!.getItem(0)) shouldBe true
+
+        click(alex, 0)
+
+        rewards shouldBe listOf("Alex" to listOf("command{cmd=x}"))
+        alex.count(Material.GOLD_INGOT) shouldBe 0
+    }
+
+    @Test
+    @Tag("R-REV-04")
+    @Tag("R-PROT-03")
+    fun `placeholders fill the empty slots and cannot be taken`() {
+        opened(landed(placeholders = listOf(5, 6), type = type("gray_pane")))
+        val inventory = containers.inventory(DropId("d"))!!
+        inventory.getItem(5)!!.type shouldBe Material.GRAY_STAINED_GLASS_PANE
+        LootItems.isPlaceholder(inventory.getItem(6)) shouldBe true
+
+        val event = click(alex, 5)
+
+        event.isCancelled shouldBe true
+        inputs.filterIsInstance<DropInput.TakeAttempt>().shouldBeEmpty()
+        inventory.getItem(5)!!.type shouldBe Material.GRAY_STAINED_GLASS_PANE
+    }
+
+    @Test
+    @Tag("R-PROT-03")
+    fun `a click type outside take_clicks is cancelled and asks nothing`() {
+        opened()
+        click(alex, 0, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY).isCancelled shouldBe true
+        click(alex, 0, ClickType.DOUBLE_CLICK, InventoryAction.COLLECT_TO_CURSOR).isCancelled shouldBe true
+        click(alex, 0, ClickType.DROP, InventoryAction.DROP_ONE_SLOT).isCancelled shouldBe true
+        inputs.filterIsInstance<DropInput.TakeAttempt>().shouldBeEmpty()
+        alex.count(Material.DIAMOND) shouldBe 0
+    }
+
+    @Test
+    @Tag("R-PROT-03")
+    fun `dragging over the container is cancelled`() {
+        opened()
+        alex.openInventory(containers.inventory(DropId("d"))!!)
+        val event =
+            InventoryDragEvent(
+                alex.openInventory,
+                null,
+                ItemStack(Material.DIRT, 2),
+                false,
+                mapOf(3 to ItemStack(Material.DIRT), 40 to ItemStack(Material.DIRT)),
+            )
+        server.pluginManager.callEvent(event)
+        event.isCancelled shouldBe true
+    }
+
+    @Test
+    @Tag("R-PROT-04")
+    fun `nothing is put in from the player's inventory, other clicks there are free`() {
+        opened()
+        alex.openInventory(containers.inventory(DropId("d"))!!)
+        val view = alex.openInventory
+        val bottom = view.topInventory.size + 1
+
+        val shift =
+            InventoryClickEvent(
+                view,
+                InventoryType.SlotType.CONTAINER,
+                bottom,
+                ClickType.SHIFT_LEFT,
+                InventoryAction.MOVE_TO_OTHER_INVENTORY,
+            )
+        server.pluginManager.callEvent(shift)
+        shift.isCancelled shouldBe true
+
+        val plain =
+            InventoryClickEvent(
+                view,
+                InventoryType.SlotType.CONTAINER,
+                bottom,
+                ClickType.LEFT,
+                InventoryAction.PICKUP_ALL,
+            )
+        server.pluginManager.callEvent(plain)
+        plain.isCancelled shouldBe false
+    }
+
+    @Test
+    @Tag("R-PROT-07")
+    fun `a marked item outside the container is removed and journaled`() {
+        val stack = LootItems.stack("d", diamonds)
+        alex.inventory.setItemInMainHand(stack)
+        val event =
+            PlayerInteractEvent(alex, Action.RIGHT_CLICK_AIR, alex.inventory.itemInMainHand, null, BlockFace.SELF)
+
+        server.pluginManager.callEvent(event)
+
+        event.item!!.amount shouldBe 0
+        audit.single().flags shouldBe "dupe_suspect"
+        audit.single().player shouldBe "Alex"
+    }
+
+    @Test
+    @Tag("R-PROT-07")
+    fun `a marked item moved in another inventory is removed`() {
+        alex.inventory.setItem(0, LootItems.stack("d", diamonds))
+        alex.openInventory(server.createInventory(null, 9))
+        val event =
+            InventoryClickEvent(
+                alex.openInventory,
+                InventoryType.SlotType.CONTAINER,
+                9 + 27,
+                ClickType.LEFT,
+                InventoryAction.PICKUP_ALL,
+            )
+        event.currentItem = alex.inventory.getItem(0)
+        server.pluginManager.callEvent(event)
+        event.isCancelled shouldBe true
+        audit.map { it.flags } shouldContain "dupe_suspect"
+    }
+
+    @Test
+    @Tag("R-PROT-07")
+    fun `a marked item thrown or picked up is removed`() {
+        val world = server.getWorld("world")!!
+        val thrown = world.dropItem(alex.location, LootItems.stack("d", diamonds))
+        server.pluginManager.callEvent(
+            org.bukkit.event.player
+                .PlayerDropItemEvent(alex, thrown),
+        )
+        thrown.isValid shouldBe false
+
+        val lying = world.dropItem(alex.location, LootItems.stack("d", bread))
+        val pickup =
+            org.bukkit.event.entity
+                .EntityPickupItemEvent(steve, lying, 0)
+        server.pluginManager.callEvent(pickup)
+        pickup.isCancelled shouldBe true
+        lying.isValid shouldBe false
+
+        val plain = world.dropItem(alex.location, ItemStack(Material.DIRT))
+        val free =
+            org.bukkit.event.entity
+                .EntityPickupItemEvent(steve, plain, 0)
+        server.pluginManager.callEvent(free)
+        free.isCancelled shouldBe false
+        audit.map { it.player } shouldBe listOf("Alex", "Steve")
+    }
+
+    @Test
+    @Tag("R-PROT-08")
+    fun `closing only ends the view, and the cleanup closes it for everyone`() {
+        val drop = opened()
+        alex.openInventory(containers.inventory(DropId("d"))!!)
+        server.pluginManager.callEvent(InventoryCloseEvent(alex.openInventory))
+        inputs.last() shouldBe DropInput.ContainerClosed("Alex", clock.nowMillis)
+        containers.inventory(DropId("d"))!!.getItem(0).shouldNotBeNull()
+
+        steve.openInventory(containers.inventory(DropId("d"))!!)
+        containers.apply(drop, listOf(Intent.Cleanup))
+        containers.inventory(DropId("d")).shouldBeNull()
+        (top(steve)?.holder is DropHolder) shouldBe false
+    }
+
+    @Test
+    @Tag("R-PERS-02")
+    fun `a container built after a restart shows what is revealed and not taken`() {
+        val drop = landed()
+        host.input(drop.id, DropInput.ContainerOpened("Alex", clock.nowMillis))
+        val state = drop.state
+        drops.clear()
+        val again = landed()
+        again.state = state.copy(revealedSlots = state.revealedSlots - 0)
+        containers = VirtualContainers(server, host, clock) { _, _, _ -> }
+
+        containers.open(again, "Steve")
+
+        val inventory = containers.inventory(again.id)!!
+        inventory.getItem(0).shouldBeNull()
+        inventory.getItem(1)!!.type shouldBe Material.BREAD
+    }
+
+    @Test
+    fun `a container that is not virtual is left to its bridge`() {
+        val type =
+            type().let {
+                it.copy(container = it.container.copy(type = dev.roxandi.manna.engine.domain.ContainerKind.FURNITURE))
+            }
+        val drop = landed(type = type)
+        containers.apply(drop, listOf(Intent.OpenContainerFor("Alex"), Intent.PutItem(0, 0)))
+        containers.inventory(drop.id).shouldBeNull()
+    }
+
+    @Test
+    fun `the deny sound plays to the player`() {
+        opened()
+        containers.apply(drops.getValue(DropId("d")), listOf(Intent.DenyTake("Alex", 0, "rate")))
+        alex.heardSounds.map { it.sound } shouldContain "entity.villager.no"
+    }
+
+    @ParameterizedTest(name = "{0} {1} -> {2}")
+    @MethodSource("clicks")
+    @Tag("R-PROT-03")
+    fun `every click type and action maps to a take kind or none`(
+        click: ClickType,
+        action: InventoryAction,
+        kind: String?,
+    ) {
+        VirtualContainers.takeKind(click, action, null) shouldBe kind
+    }
+
+    @Test
+    fun `a click with something on the cursor never takes`() {
+        VirtualContainers.takeKind(ClickType.LEFT, InventoryAction.PICKUP_ALL, ItemStack(Material.DIRT)).shouldBeNull()
+        VirtualContainers.takeKind(ClickType.LEFT, InventoryAction.PICKUP_ALL, ItemStack(Material.AIR)) shouldBe "left"
+    }
+
+    @Test
+    @Tag("R-REV-04")
+    fun `placeholder kinds read as panes, items or nothing`() {
+        LootItems.placeholder("none").shouldBeNull()
+        LootItems.placeholder("red_pane")!!.type shouldBe Material.RED_STAINED_GLASS_PANE
+        LootItems.placeholder("minecraft:barrier")!!.type shouldBe Material.BARRIER
+        LootItems.placeholder("nonsense_pane")!!.type shouldBe Material.GRAY_STAINED_GLASS_PANE
+    }
+
+    @Test
+    fun `a named, enchanted entry keeps its look`() {
+        val stack =
+            LootItems.stack(
+                "d",
+                LootItem(
+                    0,
+                    "minecraft:diamond_sword",
+                    1,
+                    "epic",
+                    name = "<gold>Blade",
+                    lore = listOf("old"),
+                    enchant =
+                        mapOf("sharpness" to 3),
+                ),
+            )
+        stack.itemMeta.hasDisplayName() shouldBe true
+        stack.itemMeta.lore()!! shouldHaveSize 1
+        stack.enchantments.values.single() shouldBe 3
+    }
+
+    companion object {
+        @JvmStatic
+        fun clicks(): List<Arguments> {
+            val pickup = InventoryAction.PICKUP_ALL
+            return listOf(
+                Arguments.of(ClickType.LEFT, pickup, "left"),
+                Arguments.of(ClickType.RIGHT, InventoryAction.PICKUP_HALF, "right"),
+                Arguments.of(ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY, "shift"),
+                Arguments.of(ClickType.SHIFT_RIGHT, InventoryAction.MOVE_TO_OTHER_INVENTORY, "shift"),
+                Arguments.of(ClickType.NUMBER_KEY, InventoryAction.HOTBAR_SWAP, "number_keys"),
+                Arguments.of(ClickType.SWAP_OFFHAND, InventoryAction.HOTBAR_SWAP, "swap_offhand"),
+                Arguments.of(ClickType.DOUBLE_CLICK, InventoryAction.COLLECT_TO_CURSOR, null),
+                Arguments.of(ClickType.DROP, InventoryAction.DROP_ONE_SLOT, null),
+                Arguments.of(ClickType.CONTROL_DROP, InventoryAction.DROP_ALL_SLOT, null),
+                Arguments.of(ClickType.MIDDLE, InventoryAction.CLONE_STACK, null),
+                Arguments.of(ClickType.CREATIVE, InventoryAction.PLACE_ALL, null),
+                Arguments.of(ClickType.LEFT, InventoryAction.PLACE_ALL, null),
+                Arguments.of(ClickType.LEFT, InventoryAction.SWAP_WITH_CURSOR, null),
+                Arguments.of(ClickType.WINDOW_BORDER_LEFT, InventoryAction.NOTHING, null),
+                Arguments.of(ClickType.UNKNOWN, pickup, null),
+            )
+        }
+    }
+}

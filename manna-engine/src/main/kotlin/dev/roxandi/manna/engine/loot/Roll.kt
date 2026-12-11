@@ -245,6 +245,9 @@ internal class RolledLines(
             amount = item.amount,
             bytes = item.bytes,
             rarity = it.entry.rarity,
+            name = it.entry.name,
+            lore = it.entry.lore,
+            enchant = it.entry.enchant,
         )
 
     /** The parts of [amount], no larger than [stack], with the remainder on one of them. */
