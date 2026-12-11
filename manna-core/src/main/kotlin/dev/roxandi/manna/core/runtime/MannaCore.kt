@@ -10,6 +10,8 @@ import dev.roxandi.manna.core.container.LootItems
 import dev.roxandi.manna.core.container.LootPreparer
 import dev.roxandi.manna.core.container.RewardRunner
 import dev.roxandi.manna.core.container.VirtualContainers
+import dev.roxandi.manna.core.location.PaperTerrainView
+import dev.roxandi.manna.core.location.PointService
 import dev.roxandi.manna.core.opening.OpeningHost
 import dev.roxandi.manna.core.opening.Openings
 import dev.roxandi.manna.core.storage.AuditRow
@@ -20,6 +22,7 @@ import dev.roxandi.manna.core.storage.DropStore
 import dev.roxandi.manna.core.storage.LootMark
 import dev.roxandi.manna.core.storage.MannaDatabase
 import dev.roxandi.manna.core.storage.StoredDrop
+import dev.roxandi.manna.core.storage.StoredPoint
 import dev.roxandi.manna.engine.domain.DropType
 import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.machine.DropInput
@@ -37,14 +40,19 @@ import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.plugin.Plugin
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
+import java.util.logging.Level
 import kotlin.math.floor
 
-/** Chooses the point of a new drop of a type for a caller; null when there is none (the providers come in P1-09). */
+/**
+ * Chooses the point of a new drop of a type for a caller (R-LOC-01): the search may wait for chunks, so the answer is a
+ * future; null when there is none.
+ */
 internal fun interface PointSource {
     fun pick(
         type: DropType,
         caller: String,
-    ): DropPoint?
+    ): CompletableFuture<DropPoint?>
 }
 
 /**
@@ -59,7 +67,7 @@ internal class MannaCore(
     database: MannaDatabase,
     private val clock: Clock,
     restartAt: () -> Instant?,
-    private val points: PointSource = PointSource { _, _ -> null },
+    points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
     load: LoadMeter = LoadMeter.of(plugin.server),
     carrierWorld: CarrierWorld = PaperCarrierWorld(plugin),
@@ -190,6 +198,19 @@ internal class MannaCore(
 
     internal val conditions = Conditions(clock) { logger.warning(it.message) }
 
+    /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */
+    val poolPoints = ArrayList<StoredPoint>()
+
+    private val points: PointSource =
+        points ?: PointService(
+            PaperTerrainView(plugin.server),
+            clock,
+            serverRandom(),
+            logger,
+            { manager.drops.map { it.point } },
+            { poolPoints },
+        )
+
     val schedules =
         ScheduleRunner(
             engine =
@@ -214,7 +235,9 @@ internal class MannaCore(
         drops: List<StoredDrop>,
         scheduleStates: Map<String, ScheduleState>,
         carried: Map<String, List<Carried>> = emptyMap(),
+        pools: List<StoredPoint> = emptyList(),
     ) {
+        poolPoints += pools
         manager.restore(drops)
         manager.carry(carried)
         carriers.restore(manager.drops)
@@ -244,12 +267,20 @@ internal class MannaCore(
             logger.warning("${request.caller}: type ${request.typeId} does not exist")
             return
         }
-        val point = points.pick(type, request.caller)
-        if (point == null) {
-            logger.warning("${request.caller}: no point for ${type.id}")
-            return
+        points.pick(type, request.caller).whenComplete { point, failure ->
+            onMain {
+                when {
+                    failure != null -> logger.log(Level.WARNING, "${request.caller}: the point search failed", failure)
+                    point == null -> logger.warning("${request.caller}: no point for ${type.id}")
+                    else -> create(type, point, request.caller)
+                }
+            }
         }
-        create(type, point, request.caller)
+    }
+
+    // A chunk answers on the main thread; anything else hops there before it touches the drops.
+    private fun onMain(task: () -> Unit) {
+        if (plugin.server.isPrimaryThread) task() else scheduler.runGlobal(task)
     }
 
     // R-COND-02: the conditions of the type read the spawn context of the point.

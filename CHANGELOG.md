@@ -125,6 +125,10 @@ All notable changes to Manna are documented here. The format follows
   chosen point, `despawn.when` and the `when` of loot pools and entries, on the vocabulary of DSL section 10 for the
   schedule, spawn and drop contexts. A formula weight now weighs its value. A name of another context in a type
   condition, a `despawn.when` or a loot `when` is `MN-COND-001`.
+- Point providers: `random_area`, `pool`, `near_player` and `caller` choose the point of a drop on the world of Paper
+  (chunks load with `getChunkAtAsync`, the surface by `MOTION_BLOCKING_NO_LEAVES`), keep `separation` from the active
+  drops and log `MN-LOC-001` with the counted reasons when there is no point. The points of the pools are stored in
+  the `points` table and read at start.
 
 ### Changed
 
