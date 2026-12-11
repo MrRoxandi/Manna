@@ -14,6 +14,11 @@ dependencies {
     testImplementation(project(":manna-api"))
     testImplementation(libs.paper.api)
     testImplementation(libs.mockbukkit)
+    // The Paper library loader supplies these on a server; the tests need them on the classpath.
+    testRuntimeOnly(libs.exposed.core)
+    testRuntimeOnly(libs.exposed.jdbc)
+    testRuntimeOnly(libs.hikaricp)
+    testRuntimeOnly(libs.sqlite.jdbc)
 }
 
 // The plugin version lives only in the build, not in the resources.

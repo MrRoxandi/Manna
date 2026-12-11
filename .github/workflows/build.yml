@@ -15,6 +15,29 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # coverage comment
+    # The storage dialect tests run against these; without them the tests are skipped (TESTING section 1).
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: manna
+          MARIADB_DATABASE: manna
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: manna
+          POSTGRES_DB: manna
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      MANNA_TEST_MARIADB_URL: jdbc:mariadb://localhost:3306/manna?user=root&password=manna
+      MANNA_TEST_POSTGRES_URL: jdbc:postgresql://localhost:5432/manna?user=postgres&password=manna
     steps:
       - uses: actions/checkout@v7
 

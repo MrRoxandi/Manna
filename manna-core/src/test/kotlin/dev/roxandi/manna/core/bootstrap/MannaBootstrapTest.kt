@@ -1,10 +1,15 @@
 package dev.roxandi.manna.core.bootstrap
 
 import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.core.sqlite
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.jetbrains.exposed.v1.jdbc.deleteAll
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.mockbukkit.mockbukkit.MockBukkit
@@ -71,6 +76,25 @@ class MannaBootstrapTest {
             bootstrap.disable()
         }
         server.servicesManager.load(MannaService::class.java) shouldBe null
+    }
+
+    @Test
+    @Tag("MN-STO-001")
+    fun `a database the plugin cannot migrate disables it and publishes nothing`() {
+        plugin.dataFolder.mkdirs()
+        sqlite(plugin.dataFolder.toPath()).use { db ->
+            transaction(db.database) {
+                db.tables.schemaVersion.deleteAll()
+                db.tables.schemaVersion.insert { it[version] = 99 }
+            }
+        }
+
+        val bootstrap = MannaBootstrap(plugin)
+        bootstrap.enable()
+
+        plugin.isEnabled shouldBe false
+        server.servicesManager.load(MannaService::class.java) shouldBe null
+        assertDoesNotThrow { bootstrap.disable() }
     }
 
     private fun service(): MannaService =

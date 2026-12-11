@@ -1,84 +1,112 @@
 package dev.roxandi.manna.core.bootstrap
 
 import dev.roxandi.manna.api.MannaService
-import dev.roxandi.manna.core.runtime.LoadMeter
-import dev.roxandi.manna.core.runtime.MannaRuntime
-import dev.roxandi.manna.core.runtime.PaperDropScheduler
-import dev.roxandi.manna.core.runtime.TickBudget
+import dev.roxandi.manna.core.runtime.MannaCore
 import dev.roxandi.manna.core.runtime.serverClock
+import dev.roxandi.manna.core.storage.MannaDatabase
+import dev.roxandi.manna.core.storage.MigrationException
+import dev.roxandi.manna.core.storage.Migrations
+import dev.roxandi.manna.core.storage.StoredDrop
+import dev.roxandi.manna.engine.content.MannaCompileResult
+import dev.roxandi.manna.engine.content.MannaContentCompiler
+import dev.roxandi.manna.engine.content.MannaDiagnosticCode
 import dev.roxandi.manna.engine.domain.MannaConfig
+import dev.roxandi.manna.engine.domain.MannaSnapshot
+import dev.roxandi.manna.engine.schedule.ScheduleState
+import dev.roxandi.quill.core.Severity
 import org.bukkit.plugin.ServicePriority
 import org.bukkit.plugin.java.JavaPlugin
+import java.util.logging.Level
 
 /**
- * Runs the plugin lifecycle of ARCHITECTURE section 3.
- *
- * A step stays empty until the task that owns it lands (P1-02 for content, storage and drops); the bootstrap keeps
- * the order in one place, so the steps are never wired by accident in the wrong order.
+ * Runs the plugin lifecycle of ARCHITECTURE section 3. The order of the steps lives in one place, so they are never
+ * wired by accident in the wrong order; copying the bundled content arrives with it (P1-11).
  */
 public class MannaBootstrap(
     private val plugin: JavaPlugin,
 ) {
     private val services = MannaServices()
-    private var runtime: MannaRuntime? = null
+    private var compiled: MannaCompileResult? = null
+    private var database: MannaDatabase? = null
+    private var core: MannaCore? = null
 
-    /** Runs the enable steps in the order of ARCHITECTURE 3.2.1-3.2.5. */
+    /** Runs the enable steps in the order of ARCHITECTURE 3.2.1-3.2.5; a failed migration disables the plugin. */
     public fun enable() {
-        // 3.2.1: bundled content into plugins/Manna and config migrations.
-        copyBundledContent()
-        migrateConfigs()
         // 3.2.2: compile the content into a snapshot; errors keep the plugin running with no types.
-        compileContent()
+        val snapshot = compileContent()
         // 3.2.3: open the database and run the schema migrations.
-        openStorage()
-        // 3.2.4: restore active drops and schedule state.
-        restoreState()
-        // 3.2.5: schedules, drop manager, Discord queues, listeners.
-        startRuntime()
+        val opened = openStorage(snapshot.config) ?: return
+        // 3.2.4 and 3.2.5: restore the drops and the schedules, then start the runtime.
+        val core =
+            MannaCore(
+                plugin = plugin,
+                snapshot = snapshot,
+                handlers = compiled?.handlers.orEmpty(),
+                database = opened,
+                clock = serverClock(snapshot.config, plugin.logger::warning),
+                restartAt = { services.restartAt },
+            )
+        val (drops, schedules) = restoreState(core)
+        core.start(drops, schedules)
+        this.core = core
         registerService()
     }
 
     /** Runs the disable steps of ARCHITECTURE 3.3 and withdraws the service. */
     public fun disable() {
-        stopRuntime()
+        core?.stop() ?: database?.close()
+        core = null
+        database = null
         unregisterService()
     }
 
-    private fun copyBundledContent() = Unit
-
-    private fun migrateConfigs() = Unit
-
-    private fun compileContent() = Unit
-
-    private fun openStorage() = Unit
-
-    private fun restoreState() = Unit
-
-    private fun startRuntime() {
-        if (runtime != null) return
-        // The compiled config.yml reaches the runtime with the drop manager (P1-02); until then, its defaults.
-        val config = MannaConfig.defaults()
-        val clock = serverClock(config, plugin.logger::warning)
-        runtime =
-            MannaRuntime(
-                scheduler = PaperDropScheduler(plugin),
-                clock = clock,
-                budget = TickBudget(config.softLimit, clock, plugin.logger::warning),
-                logger = plugin.logger,
-                load = LoadMeter.of(plugin.server),
-                checkPeriodTicks =
-                    config.checks.period.ticks
-                        .toInt()
-                        .coerceAtLeast(1),
-                wake = {},
-                check = {},
-            ).also(MannaRuntime::start)
+    private fun compileContent(): MannaSnapshot {
+        val result = MannaContentCompiler().compile(plugin.dataFolder.toPath())
+        compiled = result
+        result.diagnostics.forEach { diagnostic ->
+            val level = if (diagnostic.severity == Severity.ERROR) Level.SEVERE else Level.WARNING
+            plugin.logger.log(level, diagnostic.toString())
+        }
+        return result.snapshot ?: empty().also {
+            if (result.hasErrors()) plugin.logger.severe("the content has errors; Manna runs with no drop types")
+        }
     }
 
-    private fun stopRuntime() {
-        runtime?.stop()
-        runtime = null
-    }
+    // MN-STO-001: a database Manna cannot bring to its schema must not be written to; the plugin stops instead.
+    @Suppress("TooGenericExceptionCaught")
+    private fun openStorage(config: MannaConfig): MannaDatabase? =
+        try {
+            plugin.dataFolder.mkdirs()
+            MannaDatabase.open(config.storage, plugin.dataFolder.toPath()).also { opened ->
+                database = opened
+                Migrations(opened.tables).run(opened.database)
+            }
+        } catch (failure: RuntimeException) {
+            val reason =
+                if (failure is MigrationException) failure.message else "cannot open the database: ${failure.message}"
+            plugin.logger.log(Level.SEVERE, "${MannaDiagnosticCode.STORAGE_MIGRATION.id}: $reason", failure)
+            database?.close()
+            database = null
+            plugin.server.pluginManager.disablePlugin(plugin)
+            null
+        }
+
+    // The server does not tick yet while the plugin enables, so this one wait on the storage thread costs no tick.
+    private fun restoreState(core: MannaCore): Pair<List<StoredDrop>, Map<String, ScheduleState>> =
+        core.store.read { it.loadActive() to it.loadSchedules() }.get()
+
+    private fun empty(): MannaSnapshot =
+        MannaSnapshot(
+            config = MannaConfig.defaults(),
+            drops = emptyMap(),
+            loot = emptyMap(),
+            reveals = emptyMap(),
+            schedules = emptyMap(),
+            locations = emptyMap(),
+            notify = emptyMap(),
+            flares = emptyMap(),
+            trees = emptyMap(),
+        )
 
     private fun registerService() {
         plugin.server.servicesManager.register(MannaService::class.java, services, plugin, ServicePriority.Normal)
