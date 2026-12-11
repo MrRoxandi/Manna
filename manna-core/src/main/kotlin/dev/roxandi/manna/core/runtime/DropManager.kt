@@ -1,15 +1,20 @@
 package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.core.container.LootItem
 import dev.roxandi.manna.core.container.LootPreparer
 import dev.roxandi.manna.core.container.PreparedLoot
 import dev.roxandi.manna.core.storage.AuditRow
+import dev.roxandi.manna.core.storage.Carried
+import dev.roxandi.manna.core.storage.DailyStats
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.core.storage.DropStore
+import dev.roxandi.manna.core.storage.LootMark
 import dev.roxandi.manna.core.storage.StoredDrop
 import dev.roxandi.manna.core.storage.Taken
 import dev.roxandi.manna.engine.content.MannaDiagnosticCode
 import dev.roxandi.manna.engine.domain.DropType
+import dev.roxandi.manna.engine.domain.Leftover
 import dev.roxandi.manna.engine.machine.DropInput
 import dev.roxandi.manna.engine.machine.DropMachine
 import dev.roxandi.manna.engine.machine.DropPhase
@@ -82,6 +87,20 @@ internal sealed interface CreateResult {
     ) : CreateResult
 }
 
+/** What the end of a drop hands to the world and the storage (R-DESP-03, R-DESP-05). */
+internal interface DropHooks {
+    /** Throws [items] on the ground at the crate (`leftover: drop_ground`). */
+    fun ground(
+        drop: ActiveDrop,
+        items: List<LootItem>,
+    ) = Unit
+
+    /** Marks loot rows of ended drops as gone. */
+    fun marks(marks: List<LootMark>) = Unit
+
+    fun stats(stats: DailyStats) = Unit
+}
+
 /** How the manager reaches a compiled type: its machine context and the hash of its tree (R-DROP-09). */
 internal interface TypeCatalog {
     fun type(id: String): DropType?
@@ -106,7 +125,11 @@ internal class DropManager(
     private val maxActive: Int,
     private val logger: Logger,
     private val preparer: LootPreparer = LootPreparer(emptyMap()),
+    private val checks: SpreadChecks<DropId>? = null,
+    private val hooks: DropHooks = object : DropHooks {},
 ) {
+    private val carried = HashMap<String, MutableList<Carried>>()
+
     private val active = LinkedHashMap<DropId, ActiveDrop>()
     private val lastEnded = HashMap<String, Long>()
     private var lootedDay: LocalDate? = null
@@ -142,6 +165,8 @@ internal class DropManager(
                 state = DropMachine.initial(id.value, now),
             )
         active[id] = drop
+        checks?.add(id)
+        hooks.stats(DailyStats(day(now), type.id, spawned = 1))
         step(drop, DropInput.Wake(now))
         return CreateResult.Created(drop)
     }
@@ -197,9 +222,17 @@ internal class DropManager(
             saved.loot?.let { drop.prepare(preparer.plan(type, drop.seed, it)) }
             drop.takenBy += saved.takenBy
             active[drop.id] = drop
+            checks?.add(drop.id)
             // The first tick wakes it, and the machine says when it wants the next wake (countdowns included).
             deadlines.schedule(drop.id, now)
             store.save(drop.stored(now))
+        }
+    }
+
+    /** The entries left by ended drops of `carry_over` types, read at start (R-DESP-03). */
+    fun carry(left: Map<String, List<Carried>>) {
+        left.forEach { (typeId, items) ->
+            if (catalog.type(typeId)?.leftover == Leftover.CARRY_OVER) carried.getOrPut(typeId) { ArrayList() } += items
         }
     }
 
@@ -295,8 +328,22 @@ internal class DropManager(
         val result = DropMachine.step(drop.state, input, drop.context)
         val lands = drop.state.phase < DropPhase.LANDED && result.state.phase in DropPhase.LANDED..DropPhase.OPEN
         if (drop.loot != null || !lands) return result
-        drop.prepare(preparer.plan(drop.type, drop.seed, preparer.roll(drop.type, drop.seed)))
+        val rolled = preparer.roll(drop.type, drop.seed)
+        drop.prepare(preparer.plan(drop.type, drop.seed, rolled + carriedInto(drop, rolled.size)))
         return DropMachine.step(drop.state, input, drop.context)
+    }
+
+    // R-DESP-03, S-08: the rest of earlier drops joins the queue once; their rows are marked so no start reads them
+    // again.
+    private fun carriedInto(
+        drop: ActiveDrop,
+        from: Int,
+    ): List<LootItem> {
+        val left = carried.remove(drop.type.id).orEmpty().filter { it.item != null }
+        if (left.isEmpty()) return emptyList()
+        val now = clock.nowMillis
+        hooks.marks(left.map { LootMark(it.dropId, it.item!!.index, Taken("$GONE_CARRIED${drop.id.value}", now)) })
+        return left.mapIndexed { offset, carried -> carried.item!!.copy(index = from + offset) }
     }
 
     private fun finish(
@@ -305,12 +352,59 @@ internal class DropManager(
     ) {
         active.remove(drop.id)
         deadlines.cancel(drop.id)
+        checks?.remove(drop.id)
         lastEnded[drop.type.id] = now
-        if (drop.state.endReason == EndReason.LOOTED) {
+        val reason = drop.state.endReason
+        if (reason == EndReason.LOOTED) {
             rollLootedDay()
             lootedToday.merge(drop.type.id, 1, Int::plus)
         }
+        leftover(drop, now)
+        hooks.stats(
+            DailyStats(
+                day = day(now),
+                typeId = drop.type.id,
+                looted = if (reason == EndReason.LOOTED) 1 else 0,
+                expired = if (reason == EndReason.EXPIRED) 1 else 0,
+                itemsTaken = drop.takenBy.values.count { !it.player.startsWith(GONE) },
+            ),
+        )
     }
+
+    // R-DESP-03: what was not taken is discarded, thrown on the ground or kept for the next drop of the type. A drop
+    // that ended before it landed has no loot yet (R-DESP-04).
+    private fun leftover(
+        drop: ActiveDrop,
+        now: Long,
+    ) {
+        val left =
+            drop.loot
+                ?.items
+                .orEmpty()
+                .filter { it.index !in drop.takenBy }
+        if (left.isEmpty()) return
+        when (drop.type.leftover) {
+            Leftover.DISCARD -> {
+                left.forEach { drop.takenBy[it.index] = Taken(GONE_DISCARDED, now) }
+            }
+
+            Leftover.DROP_GROUND -> {
+                hooks.ground(drop, left.filter { it.reward == null }) // a reward is no item to throw
+                left.forEach { drop.takenBy[it.index] = Taken(GONE_GROUND, now) }
+            }
+
+            Leftover.CARRY_OVER -> {
+                carried.getOrPut(drop.type.id) { ArrayList() } += left.map { Carried(drop.id.value, it) }
+            }
+        }
+    }
+
+    private fun day(now: Long): String =
+        Instant
+            .ofEpochMilli(now)
+            .atZone(clock.zone)
+            .toLocalDate()
+            .toString()
 
     // The counter of `looted_today` starts again at midnight in the zone of the clock.
     private fun rollLootedDay() {
@@ -332,8 +426,14 @@ internal class DropManager(
         return id
     }
 
-    private companion object {
+    internal companion object {
         const val RADIX = 36
         const val WARN_EVERY_MILLIS = 60_000L
+
+        /** A taker no player can have: the entry left the drop another way. */
+        const val GONE = "#"
+        const val GONE_DISCARDED = "#discard"
+        const val GONE_GROUND = "#ground"
+        const val GONE_CARRIED = "#carry:"
     }
 }

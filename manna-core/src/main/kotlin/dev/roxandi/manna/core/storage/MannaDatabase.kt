@@ -2,17 +2,25 @@ package dev.roxandi.manna.core.storage
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import dev.roxandi.manna.core.container.LootItem
 import dev.roxandi.manna.engine.domain.StorageSettings
 import dev.roxandi.manna.engine.schedule.ScheduleState
+import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.core.statements.api.ExposedBlob
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.batchUpsert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
+import org.jetbrains.exposed.v1.jdbc.upsert
 import java.nio.file.Path
 
 /** One line of `audit` (R-DROP-11, R-AUD). */
@@ -23,6 +31,29 @@ internal data class AuditRow(
     val summary: String,
     val at: Long,
     val flags: String = "",
+)
+
+/** Marks the loot entry [index] of [dropId] as [taken]. */
+internal data class LootMark(
+    val dropId: String,
+    val index: Int,
+    val taken: Taken,
+)
+
+/** An entry left in the ended drop [dropId] for the next drop of its type (R-DESP-03). */
+internal data class Carried(
+    val dropId: String,
+    val item: LootItem?,
+)
+
+/** The counts of one type on one day (R-DESP-05). */
+internal data class DailyStats(
+    val day: String,
+    val typeId: String,
+    val spawned: Int = 0,
+    val looted: Int = 0,
+    val expired: Int = 0,
+    val itemsTaken: Int = 0,
 )
 
 /**
@@ -158,6 +189,87 @@ internal class MannaDatabase(
                         it[table.flags],
                     )
                 }
+        }
+    }
+
+    /** Marks loot entries of ended drops as gone: discarded, dropped on the ground or carried over (R-DESP-03). */
+    fun markLoot(marks: Collection<LootMark>) {
+        if (marks.isEmpty()) return
+        val loot = tables.dropLoot
+        transaction(database) {
+            marks.forEach { mark ->
+                loot.update({ (loot.dropId eq mark.dropId) and (loot.index eq mark.index) }) {
+                    it[loot.takenBy] = mark.taken.player
+                    it[loot.takenAt] = mark.taken.at
+                }
+            }
+        }
+    }
+
+    /**
+     * The entries left in ended drops that no one took and nothing marked, by type: what `carry_over` hands to the next
+     * drop of the type (R-DESP-03).
+     */
+    fun loadCarried(): Map<String, List<Carried>> {
+        val drops = tables.drops
+        val loot = tables.dropLoot
+        return transaction(database) {
+            loot
+                .join(drops, JoinType.INNER, loot.dropId, drops.id)
+                .selectAll()
+                .where { drops.endedAt.isNotNull() and loot.takenBy.isNull() and (drops.endReason neq "looted") }
+                .orderBy(drops.endedAt to SortOrder.ASC, loot.index to SortOrder.ASC)
+                .toList()
+                .groupBy({ it[drops.typeId] }) { row ->
+                    val lootRow =
+                        LootRow(
+                            row[loot.index],
+                            row[loot.item].bytes,
+                            row[loot.rarity],
+                            row[loot.revealedAt],
+                            row[loot.slot],
+                        )
+                    Carried(row[loot.dropId], DropCodec.loot(listOf(lootRow)).first?.single())
+                }.mapValues { (_, rows) -> rows.filter { it.item != null } }
+        }
+    }
+
+    /** Adds a day's counts of a type to `stats_daily` (R-DESP-05). */
+    fun addStats(stats: Collection<DailyStats>) {
+        if (stats.isEmpty()) return
+        val table = tables.statsDaily
+        transaction(database) {
+            stats.forEach { add ->
+                val old =
+                    table
+                        .selectAll()
+                        .where { (table.day eq add.day) and (table.typeId eq add.typeId) }
+                        .singleOrNull()
+                table.upsert {
+                    it[day] = add.day
+                    it[typeId] = add.typeId
+                    it[spawned] = (old?.get(table.spawned) ?: 0) + add.spawned
+                    it[looted] = (old?.get(table.looted) ?: 0) + add.looted
+                    it[expired] = (old?.get(table.expired) ?: 0) + add.expired
+                    it[itemsTaken] = (old?.get(table.itemsTaken) ?: 0) + add.itemsTaken
+                }
+            }
+        }
+    }
+
+    fun stats(): List<DailyStats> {
+        val table = tables.statsDaily
+        return transaction(database) {
+            table.selectAll().map {
+                DailyStats(
+                    it[table.day],
+                    it[table.typeId],
+                    it[table.spawned],
+                    it[table.looted],
+                    it[table.expired],
+                    it[table.itemsTaken],
+                )
+            }
         }
     }
 

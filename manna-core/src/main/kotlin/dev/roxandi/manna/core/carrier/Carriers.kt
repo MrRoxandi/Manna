@@ -148,7 +148,8 @@ internal class Carriers(
                 chunk = Triple(bukkitWorld.name, ground.blockX shr CHUNK_SHIFT, ground.blockZ shr CHUNK_SHIFT),
             )
         views[drop.id] = tracked
-        hold(tracked.chunk, true)
+        // R-DESP-02: `on_chunk_unload: despawn` lets the chunk go, and its unload ends the drop.
+        if (tracked.held) hold(tracked.chunk, true)
     }
 
     private fun land(drop: ActiveDrop) {
@@ -159,7 +160,7 @@ internal class Carriers(
     private fun remove(id: DropId) {
         val tracked = views.remove(id) ?: return
         tracked.view.remove()
-        hold(tracked.chunk, false)
+        if (tracked.held) hold(tracked.chunk, false)
     }
 
     private fun refresh(
@@ -205,6 +206,7 @@ internal class Carriers(
         val chunk: Triple<String, Int, Int>,
     ) {
         var phase: DropPhase? = null
+        val held: Boolean = !drop.context.rules.chunkUnloadDespawns
     }
 
     companion object {
