@@ -1292,7 +1292,9 @@
           "anyOf": [
             {
               "enum": [
-                "random"
+                "random",
+                "most_players_around",
+                "fewest_recent_drops"
               ]
             },
             {
@@ -1866,7 +1868,9 @@
       "anyOf": [
         {
           "enum": [
-            "random"
+            "random",
+            "most_players_around",
+            "fewest_recent_drops"
           ]
         },
         {
