@@ -16,6 +16,7 @@ import dev.roxandi.quill.core.ScalarNode
 import dev.roxandi.quill.core.SourcePos
 import dev.roxandi.quill.core.SystemClock
 import dev.roxandi.quill.expr.DurationUnit
+import dev.roxandi.quill.expr.ExprScope
 import dev.roxandi.quill.expr.ExpressionCompiler
 
 /**
@@ -33,7 +34,11 @@ internal class MannaLint(
 ) {
     fun run() {
         content.of(MannaCategories.DROPS).forEach(::drop)
-        content.of(MannaCategories.LOOT).forEach { checkTable(it.tree, it.id) }
+        content.of(MannaCategories.LOOT).forEach {
+            checkTable(it.tree, it.id)
+            conditions(ScheduleScope.drop(), whens(it.tree))
+            flushExpressions()
+        }
         content.of(MannaCategories.SCHEDULES).forEach(::schedule)
         content.of(MannaCategories.NOTIFY).forEach(::notify)
         content.of(MannaCategories.LOCATIONS).forEach {
@@ -53,6 +58,25 @@ internal class MannaLint(
         reader.map(tree["loot"])?.let { checkTable(it, "drops/${compiled.id}") }
         reader.map(tree["locations"])?.let(::checkWorlds)
         carrierHeight(tree)
+        conditions(ScheduleScope.spawn(), reader.list(tree["conditions"]))
+        conditions(ScheduleScope.drop(), reader.list(tree["despawn"]).mapNotNull { reader.child(it, "when") })
+        reader.map(tree["loot"])?.let { conditions(ScheduleScope.drop(), whens(it)) }
+        flushExpressions()
+    }
+
+    // R-COND-02: a name of another context is MN-COND-001.
+    private fun conditions(
+        scope: ExprScope,
+        nodes: List<RawNode>,
+    ) {
+        if (nodes.isEmpty()) return
+        val compiler = ExpressionCompiler(scope, SystemClock(), DurationUnit.MILLIS) {}
+        nodes.forEach { node -> reader.text(node)?.let { compiler.condition(it, node.pos, expressionProblems) } }
+    }
+
+    private fun whens(tree: MapNode): List<RawNode> {
+        val pools = reader.list(tree["pools"])
+        return (pools + entries(tree)).mapNotNull { reader.child(it, "when") }
     }
 
     private fun checkTable(
@@ -243,7 +267,7 @@ internal class MannaLint(
     }
 
     // A condition outside the schedule context is MN-COND-001 (R-COND-02); any other problem of Quill keeps its code.
-    private val expressionProblems: DiagnosticSink = DiagnosticSink()
+    private var expressionProblems: DiagnosticSink = DiagnosticSink()
 
     // The problems of an expression sink go to the content sink, an unknown name as MN-COND-001.
     private fun flushExpressions() {
@@ -254,6 +278,7 @@ internal class MannaLint(
                 sink.report(diagnostic)
             }
         }
+        expressionProblems = DiagnosticSink()
     }
 
     private companion object {

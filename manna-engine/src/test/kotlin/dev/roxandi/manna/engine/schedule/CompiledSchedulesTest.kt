@@ -69,7 +69,7 @@ class CompiledSchedulesTest {
                 dev.roxandi.quill.testkit
                     .SeededRandom(1),
             ),
-        ) shouldBe false
+        ) shouldBe 0.0
     }
 
     @Test

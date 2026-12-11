@@ -63,8 +63,14 @@ class MannaCoreTest {
         MockBukkit.unmock()
     }
 
+    /** The examples without the conditions of their types: the tests spawn with nobody online. */
+    private val free =
+        EXAMPLES_COMPILED.snapshot!!.let { base ->
+            base.copy(drops = base.drops.mapValues { (_, type) -> type.copy(conditions = emptyList()) })
+        }
+
     private fun core(
-        snapshot: MannaSnapshot = EXAMPLES_COMPILED.snapshot!!,
+        snapshot: MannaSnapshot = free,
         database: MannaDatabase = sqlite(dir),
         points: PointSource = PointSource { _, _ -> point },
     ): MannaCore =
@@ -200,6 +206,32 @@ class MannaCoreTest {
     }
 
     @Test
+    @Tag("R-COND-02")
+    @Tag("R-DESP-01")
+    fun `a storm drop spawns only in a thunderstorm and leaves when it is over`() {
+        val world = server.addSimpleWorld("world")
+        val core = core(EXAMPLES_COMPILED.snapshot!!)
+        core.start(emptyList(), emptyMap())
+        // The template ends a drop with fewer than two players online (`server_empty`).
+        server.addPlayer("Steve")
+        server.addPlayer("Alex")
+
+        core.spawn(request("storm"))
+        core.manager.size shouldBe 0
+
+        world.setStorm(true)
+        world.isThundering = true
+        core.spawn(request("storm"))
+        val drop = core.manager.drops.single()
+        core.checks.check(drop.id)
+        drop.state.isEnded shouldBe false
+
+        world.isThundering = false
+        core.checks.check(drop.id)
+        drop.state.endReason?.key shouldBe "despawn:storm_over"
+    }
+
+    @Test
     @Tag("R-SCH-08")
     fun `a paused schedule stays paused after a restart`() {
         val snapshot = withSchedules(maxActive = 100, "a")
@@ -283,10 +315,7 @@ class MannaCoreTest {
     private fun typed(
         id: String,
         change: (DropType) -> DropType,
-    ): MannaSnapshot {
-        val base = EXAMPLES_COMPILED.snapshot!!
-        return base.copy(drops = base.drops + (id to change(base.drops.getValue(id))))
-    }
+    ): MannaSnapshot = free.copy(drops = free.drops + (id to change(free.drops.getValue(id))))
 
     @Test
     @Tag("R-DESP-03")
@@ -411,7 +440,7 @@ class MannaCoreTest {
         maxActive: Int,
         vararg ids: String,
     ): MannaSnapshot {
-        val base = EXAMPLES_COMPILED.snapshot!!
+        val base = free
         val schedules =
             ids.associateWith { id ->
                 ScheduleDef(

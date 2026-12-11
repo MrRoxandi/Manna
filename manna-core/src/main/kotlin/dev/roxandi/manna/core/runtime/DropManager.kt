@@ -99,6 +99,12 @@ internal interface DropHooks {
     fun marks(marks: List<LootMark>) = Unit
 
     fun stats(stats: DailyStats) = Unit
+
+    /** A `when` of the loot of [drop], in the drop context (R-LOOT-03); false without the server. */
+    fun condition(
+        drop: ActiveDrop,
+        text: String,
+    ): Boolean = false
 }
 
 /** How the manager reaches a compiled type: its machine context and the hash of its tree (R-DROP-09). */
@@ -328,7 +334,7 @@ internal class DropManager(
         val result = DropMachine.step(drop.state, input, drop.context)
         val lands = drop.state.phase < DropPhase.LANDED && result.state.phase in DropPhase.LANDED..DropPhase.OPEN
         if (drop.loot != null || !lands) return result
-        val rolled = preparer.roll(drop.type, drop.seed)
+        val rolled = preparer.roll(drop.type, drop.seed) { hooks.condition(drop, it) }
         drop.prepare(preparer.plan(drop.type, drop.seed, rolled + carriedInto(drop, rolled.size)))
         return DropMachine.step(drop.state, input, drop.context)
     }

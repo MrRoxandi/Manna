@@ -24,6 +24,8 @@ import dev.roxandi.manna.engine.domain.DropType
 import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.machine.DropInput
 import dev.roxandi.manna.engine.machine.StepResult
+import dev.roxandi.manna.engine.schedule.PickWeight
+import dev.roxandi.manna.engine.schedule.ScheduleDef
 import dev.roxandi.manna.engine.schedule.ScheduleEngine
 import dev.roxandi.manna.engine.schedule.ScheduleState
 import dev.roxandi.manna.engine.schedule.SpawnRequest
@@ -32,8 +34,10 @@ import dev.roxandi.quill.actions.HandlerSet
 import dev.roxandi.quill.core.Clock
 import dev.roxandi.quill.core.MILLIS_PER_TICK
 import org.bukkit.Location
+import org.bukkit.World
 import org.bukkit.plugin.Plugin
 import java.time.Instant
+import kotlin.math.floor
 
 /** Chooses the point of a new drop of a type for a caller; null when there is none (the providers come in P1-09). */
 internal fun interface PointSource {
@@ -148,13 +152,23 @@ internal class MannaCore(
                         store.write("loot marks") { it.markLoot(marks) }
                     }
 
+                    override fun condition(
+                        drop: ActiveDrop,
+                        text: String,
+                    ) = conditions.test(ConditionKind.DROP, text, dropContext(drop))
+
                     override fun stats(stats: DailyStats) {
                         store.write("stats") { it.addStats(listOf(stats)) }
                     }
                 },
         )
 
-    internal val checks = DropChecks(plugin.server, manager, clock)
+    internal val checks =
+        DropChecks(
+            plugin.server,
+            manager,
+            clock,
+        ) { text, drop -> conditions.test(ConditionKind.DROP, text, dropContext(drop)) }
 
     internal val openings =
         Openings(
@@ -174,15 +188,21 @@ internal class MannaCore(
 
     private val facts = FactsCollector(plugin.server, clock, serverRandom(), load, restartAt)
 
+    internal val conditions = Conditions(clock) { logger.warning(it.message) }
+
     val schedules =
         ScheduleRunner(
-            engine = ScheduleEngine(clock, serverRandom(), config.checks.schedulePoll.millis, ScheduleRunner.CHECKS),
+            engine =
+                ScheduleEngine(
+                    clock,
+                    serverRandom(),
+                    config.checks.schedulePoll.millis,
+                    ScheduleRunner.checks(conditions),
+                ),
             defs =
-                snapshot.schedules.values.filter { it.enabled }.map {
-                    it.toEngine(
-                        config.checks.schedulePoll.millis,
-                    )
-                },
+                snapshot.schedules.values
+                    .filter { it.enabled }
+                    .map { it.toEngine(config.checks.schedulePoll.millis).withFormulas() },
             clock = clock,
             facts = { facts.collect(manager.counts()) },
             spawn = ::spawn,
@@ -229,11 +249,69 @@ internal class MannaCore(
             logger.warning("${request.caller}: no point for ${type.id}")
             return
         }
-        when (val result = manager.create(type, point, request.caller)) {
-            is CreateResult.Created -> logger.info("${request.caller}: drop ${result.drop.id} of ${type.id} created")
-            is CreateResult.Refused -> logger.info("${request.caller}: no drop of ${type.id}, ${result.reason}")
+        create(type, point, request.caller)
+    }
+
+    // R-COND-02: the conditions of the type read the spawn context of the point.
+    private fun create(
+        type: DropType,
+        point: DropPoint,
+        caller: String,
+    ) {
+        val context = ConditionContext(collect(), spawnFacts(point, caller))
+        val result =
+            if (conditions.all(ConditionKind.SPAWN, type.conditions, context)) {
+                manager.create(type, point, caller)
+            } else {
+                CreateResult.Refused("its conditions do not hold at $point")
+            }
+        when (result) {
+            is CreateResult.Created -> logger.info("$caller: drop ${result.drop.id} of ${type.id} created")
+            is CreateResult.Refused -> logger.info("$caller: no drop of ${type.id}, ${result.reason}")
         }
     }
+
+    private fun collect(): ServerFacts = facts.collect(manager.counts())
+
+    // R-SCH-05: a formula weight weighs its value on the snapshot; the text keeps the `=` of the config.
+    private fun ScheduleDef.withFormulas(): ScheduleDef =
+        copy(
+            pick =
+                pick.mapValues { (_, weight) ->
+                    if (weight is PickWeight.Formula) {
+                        val text = weight.text.trim().removePrefix("=")
+                        weight.copy(evaluate = { this@MannaCore.conditions.formula(text, ConditionContext(it)) ?: 0.0 })
+                    } else {
+                        weight
+                    }
+                },
+        )
+
+    private fun spawnFacts(
+        point: DropPoint,
+        caller: String,
+    ): SpawnFacts {
+        val world = plugin.server.getWorld(point.world)
+        val dimension =
+            when (world?.environment) {
+                World.Environment.NORMAL -> "overworld"
+                World.Environment.NETHER -> "nether"
+                World.Environment.THE_END -> "end"
+                else -> world?.environment?.name?.lowercase() ?: ""
+            }
+        val biome =
+            world
+                ?.getBiome(floor(point.x).toInt(), floor(point.y).toInt(), floor(point.z).toInt())
+                ?.key
+                ?.toString() ?: ""
+        val spawn = world?.spawnLocation
+        val distance = spawn?.let { Location(world, point.x, point.y, point.z).distance(it) } ?: 0.0
+        return SpawnFacts(point, biome, dimension, distance, caller)
+    }
+
+    /** The drop context of [drop] now (R-COND-02). */
+    internal fun dropContext(drop: ActiveDrop): ConditionContext =
+        ConditionContext(collect(), spawnFacts(drop.point, drop.caller), drop, clock.nowMillis)
 
     private fun periodic(tick: Long) {
         carriers.tick(tick)
