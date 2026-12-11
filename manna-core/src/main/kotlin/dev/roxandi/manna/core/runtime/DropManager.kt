@@ -25,6 +25,7 @@ import dev.roxandi.manna.engine.machine.Intent
 import dev.roxandi.manna.engine.machine.MachineContext
 import dev.roxandi.manna.engine.machine.StepResult
 import dev.roxandi.manna.engine.schedule.ScheduleEngine
+import dev.roxandi.quill.actions.HandlerSet
 import dev.roxandi.quill.core.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -54,6 +55,9 @@ internal class ActiveDrop(
 
     /** Who took each loot index and when (R-PROT-06). */
     val takenBy: MutableMap<Int, Taken> = HashMap()
+
+    /** The `on:` handlers of the type the drop was born with; set when a reload hands the drop to a new core. */
+    var handlers: HandlerSet? = null
 
     /** `/manna stop --keep-loot`: the rest carries over whatever the type says (DSL section 16). */
     var keepLoot: Boolean = false
@@ -212,33 +216,39 @@ internal class DropManager(
      * Brings back the drops stored before a restart (R-PERS-02, R-PERS-03). A drop whose type is gone from the config
      * cannot run and ends with `error`; its loot rows stay in the database.
      */
-    fun restore(stored: List<StoredDrop>) {
+    fun restore(
+        stored: List<StoredDrop>,
+        pinned: Map<String, ActiveDrop> = emptyMap(),
+    ) {
         val now = clock.nowMillis
         stored.forEach { saved ->
-            val type = catalog.type(saved.typeId)
+            // R-DROP-09: a drop of a reload keeps the type it was born with, even one the content no longer has.
+            val pin = pinned[saved.state.id]
+            val type = pin?.type ?: catalog.type(saved.typeId)
             if (type == null) {
                 logger.warning("drop ${saved.state.id}: type ${saved.typeId} no longer exists; it ends with error")
                 val ended = saved.state.copy(phase = DropPhase.ENDED, endReason = EndReason.ERROR)
                 store.saveNow(saved.copy(state = ended, savedAt = now, endedAt = now))
                 return@forEach
             }
-            if (catalog.hash(type) != saved.typeHash) {
+            if (pin == null && catalog.hash(type) != saved.typeHash) {
                 logger.info(
                     "drop ${saved.state.id}: type ${type.id} changed while the server was off; it uses the new one",
                 )
             }
-            val context = catalog.context(type)
+            val context = pin?.context ?: catalog.context(type)
             val drop =
                 ActiveDrop(
                     id = DropId(saved.state.id),
                     type = type,
                     context = context,
-                    typeHash = catalog.hash(type),
+                    typeHash = pin?.typeHash ?: catalog.hash(type),
                     point = saved.point,
                     seed = saved.seed,
                     caller = saved.caller,
                     state = DropRestore.restore(saved.state, saved.savedAt, now, context.rules),
                 )
+            drop.handlers = pin?.handlers
             saved.loot?.let { drop.prepare(preparer.plan(type, drop.seed, it)) }
             drop.takenBy += saved.takenBy
             active[drop.id] = drop

@@ -18,6 +18,8 @@
 </p>
 
 > **Status:** in development, there is no release yet. Every change is listed in [CHANGELOG.md](CHANGELOG.md).
+> What works today: the drop cycle, schedules, point choice, opening, the gradual reveal, in-game notifications,
+> the commands below and the built-in content. Discord, flares and the integrations come later.
 
 ## What Manna is
 
@@ -62,6 +64,47 @@ WorldEdit.
 - Paper 1.21.4 or newer 1.21, or Paper 26.x
 - Java 21 for 1.21, Java 25 for 26.x
 - Storage: SQLite out of the box, or MariaDB / PostgreSQL
+
+## Installation
+
+1. Put the plugin jar into `plugins/` of a Paper server.
+2. Start the server once. Manna copies its built-in content into `plugins/Manna/` and creates `data.db`.
+3. Edit the files in `plugins/Manna/` and run `/manna validate`, then `/manna reload`.
+
+## Quick start
+
+The built-in content has four drop types — `common`, `rare`, `legendary` and `storm` — built on the
+`sky_crate` template, with loot tables, the `steady` and `tense` reveal plans and the `wilds` area.
+
+```text
+/manna start common here        # a crate falls where you stand
+/manna start legendary at 0 80 0 --now
+/manna list
+/manna stop all
+```
+
+The schedule `evening` is off (`enabled: false`); enable it after you have checked the types and the points.
+Types, loot, schedules and messages are YAML files in `plugins/Manna/`; the files of the built-in content
+are commented and are the best reference: [`manna-plugin/src/main/resources/content`](manna-plugin/src/main/resources/content).
+
+## Commands
+
+| Command | Permission |
+| --- | --- |
+| `/manna start <type> [here \| at <x y z> [world] \| near <player>] [--now] [--force]` | `manna.admin.start` |
+| `/manna stop <id \| all> [--keep-loot]` | `manna.admin.stop` |
+| `/manna list`, `/manna info <id>`, `/manna tp <id>` | `manna.admin.list` |
+| `/manna schedule list \| pause \| resume \| skip \| next <id>` | `manna.admin.schedule` |
+| `/manna points add \| remove \| list \| show <pool>` | `manna.admin.points` |
+| `/manna loot roll <table> [N]` | `manna.admin.loot` |
+| `/manna validate`, `/manna reload` | `manna.admin.reload` |
+| `/manna restart-at <HH:mm \| 30m \| cancel>` | `manna.admin.restart` |
+| `/manna log <id>` | `manna.admin.log` |
+| `/manna debug <id>`, `/manna debug perf` | `manna.admin.debug` |
+| `/manna next`, `/manna notify on \| off` | `manna.player` |
+
+`manna.admin.*` belongs to operators by default; `manna.player` belongs to everybody. `--force` skips the
+conditions of a type but never `limits.max_active`. A drop keeps the type it was born with when you reload.
 
 ## Building
 
