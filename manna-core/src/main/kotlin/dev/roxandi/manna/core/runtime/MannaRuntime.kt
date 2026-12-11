@@ -20,6 +20,8 @@ internal class MannaRuntime(
     checkPeriodTicks: Int,
     private val wake: (DropId) -> Unit,
     private val check: (DropId) -> Unit,
+    /** Required work of every tick, given the tick number: batched writes, schedules. */
+    private val onTick: (Long) -> Unit = {},
 ) {
     val deadlines = DeadlineWheel<DropId>()
     val checks = SpreadChecks<DropId>(checkPeriodTicks)
@@ -40,6 +42,8 @@ internal class MannaRuntime(
     fun tick() {
         deadlines.due(clock.nowMillis).forEach { id -> budget.measure(WAKE) { guarded(id, wake) } }
         checks.dueAt(tick).forEach { id -> budget.defer(CHECK) { guarded(id, check) } }
+        val current = tick
+        budget.measure(PERIODIC) { onTick(current) }
         if (tick % LoadMeter.SAMPLE_EVERY_TICKS == 0L) load.sample()
         tick++
         budget.endTick()
@@ -61,5 +65,6 @@ internal class MannaRuntime(
     private companion object {
         const val WAKE = "wake"
         const val CHECK = "check"
+        const val PERIODIC = "periodic"
     }
 }

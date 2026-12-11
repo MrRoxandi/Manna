@@ -83,6 +83,17 @@ All notable changes to Manna are documented here. The format follows
   and their positions and permissions, the minute averages of TPS and MSPT, time of day, weather and moon phase of
   each world, and the announced restart. The server clock uses `timezone` and the root random stream gets a fresh
   seed each start.
+- Storage: the Exposed DSL over HikariCP on SQLite (WAL, one writer), MariaDB or PostgreSQL by `storage.type`, with
+  every table of the schema behind `storage.table_prefix` and numbered migrations in `schema_version`. A database the
+  plugin cannot migrate is reported as `MN-STO-001` and disables the plugin.
+- `DropManager` creates drops under `limits.max_active` (`MN-PERF-002`), the type limit and the type cooldown, steps
+  their phase machines on the deadline wheel and writes them on their own storage thread: at once on a change of
+  phase, in a batch every `storage.flush` otherwise. Transitions go to `audit`.
+- On start the active drops come back with the time the server was off left out of their timers: `falling` lands at
+  once, `opening` returns to `landed` with the hold reset, `revealing` keeps its revealed items. A drop with
+  `persist: false` ends with `server_stop` and is never written.
+- Enabled schedules run on the server; their next moment, last moment, pause and retries are stored and caught up
+  after a restart. A schedule with conditions does not fire yet: conditions are evaluated on the server later.
 
 ### Changed
 

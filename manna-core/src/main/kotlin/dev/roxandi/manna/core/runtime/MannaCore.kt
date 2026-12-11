@@ -1,0 +1,139 @@
+package dev.roxandi.manna.core.runtime
+
+import dev.roxandi.manna.core.storage.DropPoint
+import dev.roxandi.manna.core.storage.DropStore
+import dev.roxandi.manna.core.storage.MannaDatabase
+import dev.roxandi.manna.core.storage.StoredDrop
+import dev.roxandi.manna.engine.domain.DropType
+import dev.roxandi.manna.engine.domain.MannaSnapshot
+import dev.roxandi.manna.engine.schedule.ScheduleEngine
+import dev.roxandi.manna.engine.schedule.ScheduleState
+import dev.roxandi.manna.engine.schedule.SpawnRequest
+import dev.roxandi.manna.engine.schedule.toEngine
+import dev.roxandi.quill.actions.HandlerSet
+import dev.roxandi.quill.core.Clock
+import dev.roxandi.quill.core.MILLIS_PER_TICK
+import org.bukkit.plugin.Plugin
+import java.time.Instant
+
+/** Chooses the point of a new drop of a type for a caller; null when there is none (the providers come in P1-09). */
+internal fun interface PointSource {
+    fun pick(
+        type: DropType,
+        caller: String,
+    ): DropPoint?
+}
+
+/**
+ * The runtime of one enabled plugin (ARCHITECTURE 3.2.5): the heartbeat, the drops, their storage and the schedules
+ * that create them, all on one compiled [snapshot]. Main thread only, except the storage thread inside [store].
+ */
+@Suppress("LongParameterList")
+internal class MannaCore(
+    plugin: Plugin,
+    private val snapshot: MannaSnapshot,
+    handlers: Map<String, HandlerSet>,
+    database: MannaDatabase,
+    private val clock: Clock,
+    restartAt: () -> Instant?,
+    private val points: PointSource = PointSource { _, _ -> null },
+    applier: IntentApplier = IntentApplier.logging(plugin.logger),
+    load: LoadMeter = LoadMeter.of(plugin.server),
+) {
+    private val logger = plugin.logger
+    private val config = snapshot.config
+    val store = DropStore(database, logger)
+    private val flushTicks = (config.storage.flush.ticks).coerceAtLeast(1)
+
+    val runtime: MannaRuntime =
+        MannaRuntime(
+            scheduler = PaperDropScheduler(plugin),
+            clock = clock,
+            budget = TickBudget(config.softLimit, clock, logger::warning),
+            logger = logger,
+            load = load,
+            checkPeriodTicks =
+                config.checks.period.ticks
+                    .toInt()
+                    .coerceAtLeast(1),
+            wake = { manager.wake(it) },
+            check = {},
+            onTick = ::periodic,
+        )
+
+    val manager: DropManager =
+        DropManager(
+            clock = clock,
+            deadlines = runtime.deadlines,
+            store = store,
+            catalog = SnapshotCatalog(snapshot, handlers),
+            applier = applier,
+            maxActive = config.maxActive,
+            logger = logger,
+        )
+
+    private val facts = FactsCollector(plugin.server, clock, serverRandom(), load, restartAt)
+
+    val schedules =
+        ScheduleRunner(
+            engine = ScheduleEngine(clock, serverRandom(), config.checks.schedulePoll.millis, ScheduleRunner.CHECKS),
+            defs =
+                snapshot.schedules.values.filter { it.enabled }.map {
+                    it.toEngine(
+                        config.checks.schedulePoll.millis,
+                    )
+                },
+            clock = clock,
+            facts = { facts.collect(manager.counts()) },
+            spawn = ::spawn,
+            save = { store.saveSchedules(it) },
+        )
+
+    /** Restores what the database held and starts the heartbeat (R-PERS-02, R-SCH-09). */
+    fun start(
+        drops: List<StoredDrop>,
+        scheduleStates: Map<String, ScheduleState>,
+    ) {
+        manager.restore(drops)
+        schedules.start(scheduleStates)
+        runtime.start()
+    }
+
+    /** Stops the heartbeat, writes every drop and closes the storage within [timeoutMillis] (ARCHITECTURE 3.3). */
+    fun stop(timeoutMillis: Long = STOP_TIMEOUT_MILLIS) {
+        runtime.stop()
+        manager.stopAll()
+        store.saveSchedules(schedules.states)
+        store.close(timeoutMillis)
+    }
+
+    /** Creates a drop for a firing; without a point the firing is lost and logged. */
+    fun spawn(request: SpawnRequest) {
+        val type = snapshot.drops[request.typeId]
+        if (type == null) {
+            logger.warning("${request.caller}: type ${request.typeId} does not exist")
+            return
+        }
+        val point = points.pick(type, request.caller)
+        if (point == null) {
+            logger.warning("${request.caller}: no point for ${type.id}")
+            return
+        }
+        when (val result = manager.create(type, point, request.caller)) {
+            is CreateResult.Created -> logger.info("${request.caller}: drop ${result.drop.id} of ${type.id} created")
+            is CreateResult.Refused -> logger.info("${request.caller}: no drop of ${type.id}, ${result.reason}")
+        }
+    }
+
+    private fun periodic(tick: Long) {
+        if (tick % flushTicks == 0L) store.flush()
+        if (tick % SCHEDULE_EVERY_TICKS == 0L) schedules.tick()
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        /** Schedules are checked once a second; their moments are whole seconds at best. */
+        const val SCHEDULE_EVERY_TICKS = 1_000L / MILLIS_PER_TICK
+    }
+}

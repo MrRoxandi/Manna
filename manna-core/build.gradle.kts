@@ -23,6 +23,7 @@ dependencies {
     testImplementation(libs.paper.api)
     testImplementation(libs.mockbukkit)
     testImplementation(libs.mockk)
+    testImplementation(libs.kotest.property)
     testImplementation(libs.exposed.core)
     testImplementation(libs.exposed.jdbc)
     testImplementation(libs.hikaricp)

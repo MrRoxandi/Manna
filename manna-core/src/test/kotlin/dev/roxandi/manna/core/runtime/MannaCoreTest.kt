@@ -1,0 +1,237 @@
+package dev.roxandi.manna.core.runtime
+
+import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.sqlite
+import dev.roxandi.manna.core.storage.DropPoint
+import dev.roxandi.manna.core.storage.MannaDatabase
+import dev.roxandi.manna.core.storage.StoredDrop
+import dev.roxandi.manna.engine.domain.Interval
+import dev.roxandi.manna.engine.domain.MannaSnapshot
+import dev.roxandi.manna.engine.domain.PickWeight
+import dev.roxandi.manna.engine.domain.ScheduleDef
+import dev.roxandi.manna.engine.domain.ScheduleLimits
+import dev.roxandi.manna.engine.machine.DropPhase
+import dev.roxandi.manna.engine.machine.DropState
+import dev.roxandi.manna.engine.machine.RevealStep
+import dev.roxandi.manna.engine.machine.RevealedItem
+import dev.roxandi.manna.engine.schedule.ScheduleState
+import dev.roxandi.manna.engine.schedule.SpawnRequest
+import dev.roxandi.quill.core.value.QDuration
+import dev.roxandi.quill.testkit.VirtualClock
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.plugin.PluginMock
+import java.nio.file.Path
+import kotlin.time.Duration.Companion.minutes
+
+class MannaCoreTest {
+    @TempDir
+    lateinit var dir: Path
+
+    private lateinit var server: ServerMock
+    private lateinit var plugin: PluginMock
+    private val clock = VirtualClock()
+    private val point = DropPoint("world", 0.0, 64.0, 0.0)
+    private val cores = mutableListOf<MannaCore>()
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+        plugin = MockBukkit.createMockPlugin("Manna")
+    }
+
+    @AfterEach
+    fun tearDown() {
+        cores.forEach(MannaCore::stop)
+        MockBukkit.unmock()
+    }
+
+    private fun core(
+        snapshot: MannaSnapshot = EXAMPLES_COMPILED.snapshot!!,
+        database: MannaDatabase = sqlite(dir),
+        points: PointSource = PointSource { _, _ -> point },
+    ): MannaCore =
+        MannaCore(
+            plugin = plugin,
+            snapshot = snapshot,
+            handlers = EXAMPLES_COMPILED.handlers,
+            database = database,
+            clock = clock,
+            restartAt = { null },
+            points = points,
+            load = LoadMeter({ 20.0 }, { 5.0 }),
+        ).also { cores += it }
+
+    /** Stops [core] as the server does and forgets it. */
+    private fun restart(core: MannaCore) {
+        core.stop()
+        cores -= core
+    }
+
+    private fun request(type: String = "common") = SpawnRequest(type, "schedule:test", clock.nowMillis)
+
+    @Test
+    @Tag("R-PERS-02")
+    @Tag("R-PERS-03")
+    fun `a drop outlives an unload and a load of the plugin with its timers and the time off subtracted`() {
+        val first = core()
+        first.start(emptyList(), emptyMap())
+        first.spawn(request())
+        val before = first.manager.drops.single()
+        val id = before.id
+        val savedDeadline = before.state.deadline!!
+        restart(first)
+
+        clock.advance(30.minutes)
+        val second = core()
+        val stored = second.store.read { it.loadActive() to it.loadSchedules() }.get()
+        second.start(stored.first, stored.second)
+
+        val after = second.manager.find(id).shouldNotBeNull()
+        after.state.phase shouldBe before.state.phase
+        after.seed shouldBe before.seed
+        after.point shouldBe point
+        after.state.deadline shouldBe savedDeadline + 30.minutes.inWholeMilliseconds
+    }
+
+    @Test
+    @Tag("R-PERS-02")
+    @Tag("R-TIME-03")
+    fun `S-07 at the storage level - a restart in revealing keeps the revealed items and the plan`() {
+        val now = clock.nowMillis
+        val item =
+            RevealedItem(RevealStep(at = 0, slot = 4, itemIndex = 0, itemName = "diamond", amount = 3), now - 500)
+        val revealing =
+            DropState(
+                id = "common-s07",
+                phase = DropPhase.REVEALING,
+                since = now - 1_000,
+                createdAt = now - 60_000,
+                deadline = now + 2_000,
+                unlocked = true,
+                revealed = 1,
+                revealedSlots = mapOf(4 to item),
+                revealDue = listOf(now - 500, now + 2_000),
+                nextStep = 1,
+                opener = "Steve",
+            )
+        val database = sqlite(dir)
+        database.saveDrops(listOf(StoredDrop(revealing, "common", 0, point, 77, "schedule:test", now)))
+        clock.advance(5.minutes)
+
+        val core = core(database = database)
+        core.start(database.loadActive(), emptyMap())
+
+        val restored =
+            core.manager
+                .find(DropId("common-s07"))
+                .shouldNotBeNull()
+                .state
+        restored.revealedSlots shouldBe mapOf(4 to item)
+        restored.revealed shouldBe 1
+        restored.nextStep shouldBe 1
+        restored.opener shouldBe "Steve"
+        restored.revealDue shouldBe listOf(now - 500 + 300_000, now + 2_000 + 300_000)
+    }
+
+    @Test
+    @Tag("R-SCH-08")
+    fun `a paused schedule stays paused after a restart`() {
+        val snapshot = withSchedules(maxActive = 100, "a")
+        val first = core(snapshot)
+        first.start(emptyList(), emptyMap())
+        first.schedules.change("a", ScheduleState::pause) shouldBe true
+        first.schedules.change("missing", ScheduleState::pause) shouldBe false
+        restart(first)
+
+        val second = core(snapshot)
+        second.start(emptyList(), second.store.read { it.loadSchedules() }.get())
+
+        second.schedules.states
+            .getValue("a")
+            .paused shouldBe true
+    }
+
+    @Test
+    @Tag("R-PERF-02")
+    fun `two schedules firing in one tick into one free place create one drop`() {
+        val core = core(withSchedules(maxActive = 1, "a", "b"))
+        core.start(emptyList(), emptyMap())
+        clock.advance(10.minutes)
+
+        core.runtime.tick()
+
+        core.manager.size shouldBe 1
+    }
+
+    @Test
+    fun `the heartbeat writes the batch every storage flush`() {
+        val core = core()
+        core.start(emptyList(), emptyMap())
+        core.spawn(request())
+        core.store.save(
+            core.manager.drops
+                .single()
+                .stored(clock.nowMillis),
+        )
+
+        core.runtime.tick()
+
+        core.store.pending shouldBe 0
+    }
+
+    @Test
+    fun `a firing without a point or without the type creates nothing`() {
+        val core = core(points = { _, _ -> null })
+        core.start(emptyList(), emptyMap())
+
+        core.spawn(request())
+        core.spawn(request("missing"))
+
+        core.manager.size shouldBe 0
+    }
+
+    @Test
+    fun `a refused firing creates nothing`() {
+        val core = core()
+        core.start(emptyList(), emptyMap())
+
+        core.spawn(request("legendary"))
+        core.spawn(request("legendary"))
+
+        core.manager.size shouldBe 1
+    }
+
+    private fun withSchedules(
+        maxActive: Int,
+        vararg ids: String,
+    ): MannaSnapshot {
+        val base = EXAMPLES_COMPILED.snapshot!!
+        val schedules =
+            ids.associateWith { id ->
+                ScheduleDef(
+                    id = id,
+                    enabled = true,
+                    every = Interval.Fixed(QDuration.ofMillis(600_000)),
+                    cron = null,
+                    windows = emptyList(),
+                    days = emptyList(),
+                    pick = mapOf("common" to PickWeight.Fixed(1.0)),
+                    conditions = emptyList(),
+                    limits = ScheduleLimits(null, null, null, null),
+                    onFail = "skip",
+                    catchUp = "skip",
+                    priority = 0,
+                )
+            }
+        return base.copy(config = base.config.copy(maxActive = maxActive), schedules = schedules)
+    }
+}
