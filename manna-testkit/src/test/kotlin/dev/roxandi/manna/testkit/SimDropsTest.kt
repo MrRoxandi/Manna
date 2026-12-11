@@ -36,7 +36,8 @@ class SimDropsTest {
         val snapshot = checkNotNull(content.snapshot)
         val legendary = snapshot.drops.getValue("legendary")
         val handlers = content.handlers.getValue("legendary")
-        MachineRules.of(legendary).fall shouldBe 20_000
+        // 120 blocks at 6/s with the 6-block brake at 0.3 (R-CAR-02).
+        MachineRules.of(legendary).fall shouldBe 22_333
         val steps =
             listOf(
                 RevealStep(0, 0, 0, "diamond", 4, "rare"),
@@ -56,12 +57,12 @@ class SimDropsTest {
         sim.step(DropInput.Wake(0))
         sim.step(DropInput.Wake(90_000))
         sim.step(DropInput.Wake(120_000))
-        sim.step(DropInput.Wake(140_000))
-        sim.step(DropInput.Wake(230_000))
-        sim.step(DropInput.ContainerOpened("Steve", 230_001))
-        sim.step(DropInput.HoldProgress("Steve", 240, 242_001))
-        sim.step(DropInput.Wake(273_001))
-        (0..5).forEach { slot -> sim.step(DropInput.TakeAttempt("Steve", slot, "left", 273_002L + slot)) }
+        sim.step(DropInput.Wake(142_333))
+        sim.step(DropInput.Wake(232_333))
+        sim.step(DropInput.ContainerOpened("Steve", 232_334))
+        sim.step(DropInput.HoldProgress("Steve", 240, 244_334))
+        sim.step(DropInput.Wake(275_334))
+        (0..5).forEach { slot -> sim.step(DropInput.TakeAttempt("Steve", slot, "left", 275_335L + slot)) }
 
         sim.state.isEnded shouldBe true
         sim.state.endReason shouldBe EndReason.LOOTED

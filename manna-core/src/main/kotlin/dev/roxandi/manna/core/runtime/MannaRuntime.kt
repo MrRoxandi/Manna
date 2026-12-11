@@ -22,12 +22,15 @@ internal class MannaRuntime(
     private val check: (DropId) -> Unit,
     /** Required work of every tick, given the tick number: batched writes, schedules. */
     private val onTick: (Long) -> Unit = {},
+    /** Optional work of every tick (R-PERF-04): particles and holograms; skipped while the last one still waits. */
+    private val visuals: (Long) -> Unit = {},
 ) {
     val deadlines = DeadlineWheel<DropId>()
     val checks = SpreadChecks<DropId>(checkPeriodTicks)
 
     private var tick = 0L
     private var heartbeat: TaskHandle? = null
+    private var visualsQueued = false
 
     fun start() {
         if (heartbeat == null) heartbeat = scheduler.runEveryTick(::tick)
@@ -44,6 +47,13 @@ internal class MannaRuntime(
         checks.dueAt(tick).forEach { id -> budget.defer(CHECK) { guarded(id, check) } }
         val current = tick
         budget.measure(PERIODIC) { onTick(current) }
+        if (!visualsQueued) {
+            visualsQueued = true
+            budget.defer(VISUAL) {
+                visualsQueued = false
+                visuals(current)
+            }
+        }
         if (tick % LoadMeter.SAMPLE_EVERY_TICKS == 0L) load.sample()
         tick++
         budget.endTick()
@@ -66,5 +76,6 @@ internal class MannaRuntime(
         const val WAKE = "wake"
         const val CHECK = "check"
         const val PERIODIC = "periodic"
+        const val VISUAL = "visual"
     }
 }
