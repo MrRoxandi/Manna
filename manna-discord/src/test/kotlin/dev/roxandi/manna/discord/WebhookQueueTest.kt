@@ -182,7 +182,7 @@ class WebhookQueueTest {
         queue = queue(transport)
         queue.submit(job("first", key = null))
         queue.submit(job("second", key = null))
-        queue.submit(job("third", key = "k", webhook = "staff"))
+        queue.submit(job("third", key = "k"))
         await { queue.pending().size == 2 }
         queue.pending().map { it.payload }.toSet() shouldBe setOf("second", "third")
         gate.complete(WebhookResponse(200, emptyMap(), "{}"))
