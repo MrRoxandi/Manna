@@ -170,5 +170,10 @@ All notable changes to Manna are documented here. The format follows
   (`MN-DSC-003`), `allowed_mentions` pings only the roles of `mention.roles` and never `@everyone`. The live message id
   and the payload that waited at the stop are stored in `discord_messages`; after a restart the payload is sent again if
   it is younger than `discord.stale_after`. New substitutions: `{discord.map_url}`, `{phase.text}`, `{takers.top3}`.
+- Audit and anomalies: refusals of a take are written to the audit with their reason, the detector of `anomaly.*` reads
+  the takes and refusals of every live drop and writes each new flag (`fast_reaction`, `rate_limited`, `steady_rhythm`)
+  once for a player and a drop, firing the `anomaly{flag}` event; nobody is punished. Lines older than
+  `storage.audit_days` are deleted every hour. `/manna log player <name> [days]` shows the takes and flags of a player
+  (7 days by default).
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

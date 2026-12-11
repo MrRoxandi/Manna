@@ -45,6 +45,22 @@ internal class Inspect(
         }
     }
 
+    /** The takes, refusals and flags of [player] in the last [days] days (R-AUD-04). */
+    fun player(
+        player: String,
+        days: Int,
+    ): CompletableFuture<List<String>> {
+        val core = host.core ?: return CompletableFuture.completedFuture(listOf("Manna is not running"))
+        val since = core.clock.nowMillis - days * MILLIS_PER_DAY
+        return core.store.read { it.auditOfPlayer(player, since) }.thenApply { rows ->
+            rows
+                .map {
+                    val flag = if (it.flags.isEmpty()) "" else " [${it.flags}]"
+                    "${Instant.ofEpochMilli(it.at)} ${it.dropId} ${it.action} ${it.summary}$flag"
+                }.ifEmpty { listOf("no log for $player in $days days") }
+        }
+    }
+
     /** The next firing of every schedule that is not paused, the soonest first (R-SCH-08). */
     fun next(): List<String> {
         val states =
@@ -68,3 +84,5 @@ internal class Inspect(
             "${point.world} ${point.x.toInt()} ${point.y.toInt()} ${point.z.toInt()}"
     }
 }
+
+private const val MILLIS_PER_DAY = 86_400_000L

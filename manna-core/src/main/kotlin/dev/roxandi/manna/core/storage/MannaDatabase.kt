@@ -9,9 +9,12 @@ import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.lowerCase
 import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.core.statements.api.ExposedBlob
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -191,6 +194,36 @@ internal class MannaDatabase(
                 this[table.at] = row.at
                 this[table.flags] = row.flags
             }
+        }
+    }
+
+    /** Deletes the audit lines older than [before]; returns how many went (R-AUD-01). */
+    fun purgeAudit(before: Long): Int {
+        val table = tables.audit
+        return transaction(database) { table.deleteWhere { table.at less before } }
+    }
+
+    /** The audit lines of [player] since [since], oldest first (R-AUD-04). */
+    fun auditOfPlayer(
+        player: String,
+        since: Long,
+    ): List<AuditRow> {
+        val table = tables.audit
+        return transaction(database) {
+            table
+                .selectAll()
+                .where { (table.player.lowerCase() eq player.lowercase()) and (table.at greaterEq since) }
+                .orderBy(table.at)
+                .map {
+                    AuditRow(
+                        it[table.dropId],
+                        it[table.player],
+                        it[table.action],
+                        it[table.itemSummary],
+                        it[table.at],
+                        it[table.flags],
+                    )
+                }
         }
     }
 
