@@ -177,6 +177,43 @@ class MannaContentTest {
     }
 
     @Test
+    @Tag("R-LOC-05")
+    fun `both player select modes compile from a provider file`(
+        @TempDir root: Path,
+    ) {
+        write(root, "config.yml", TEST_CONFIG)
+        writeDrop(root)
+        write(
+            root,
+            "locations/nearest.yml",
+            """
+            config-version: 1
+            provider: near_player
+            worlds: [world]
+            select: most_players_around
+            permission: manna.flare
+            """,
+        )
+        write(
+            root,
+            "locations/farthest.yml",
+            """
+            config-version: 1
+            provider: near_player
+            worlds: [world]
+            select: fewest_recent_drops
+            """,
+        )
+
+        val result = compileRoot(root)
+        val snapshot = checkNotNull(result.snapshot) { result.diagnostics.joinToString() }
+
+        snapshot.locations.getValue("nearest").select shouldBe "most_players_around"
+        snapshot.locations.getValue("nearest").permission shouldBe "manna.flare"
+        snapshot.locations.getValue("farthest").select shouldBe "fewest_recent_drops"
+    }
+
+    @Test
     @Tag("R-VAL-02")
     fun `a millisecond value must name its unit`(
         @TempDir root: Path,

@@ -221,6 +221,61 @@ class PoolAndPlayerTest {
     }
 
     @Test
+    @Tag("R-LOC-05")
+    fun `a compiled permission and the worlds of the provider reach the world query`() {
+        val harness = Harness()
+        harness.terrain.players +=
+            PlayerPosition("alex", Position(RecordingTerrain.WORLD, 10_000, null, 0), setOf("manna.flare"))
+        val definition =
+            compiled(provider = "near_player").copy(permission = "manna.flare", worlds = listOf("world", "wilds"))
+
+        withClue("the request carries the permission of the definition") {
+            samplerRequestOf(definition).permission shouldBe "manna.flare"
+        }
+        harness.sample(samplerRequestOf(definition)).shouldBeInstanceOf<SamplingOutcome.Found>()
+        harness.terrain.nearQueries shouldBe listOf("manna.flare" to listOf("world", "wilds"))
+    }
+
+    @Test
+    @Tag("R-LOC-05")
+    fun `only the players of a world of the provider are centered on`() {
+        val harness = Harness()
+        harness.terrain.players += PlayerPosition("alex", Position("nether", 10_000, null, 0))
+        harness.terrain.players += PlayerPosition("steve", Position(RecordingTerrain.WORLD, -10_000, null, 0))
+        val rules = near(PlayerSelect.RANDOM).copy(worlds = listOf(RecordingTerrain.WORLD))
+
+        repeat(10) {
+            harness.sample(rules).shouldBeInstanceOf<SamplingOutcome.Found>()
+            val (x, z) = harness.drawn.first()
+            withClue("the search centered on $x, $z, not on the player of the nether") {
+                (Math.hypot(x + 10_000.0, z.toDouble()) < 700.0).shouldBe(true)
+            }
+        }
+    }
+
+    @Test
+    @Tag("R-LOC-05")
+    fun `a player without the permission is not offered`() {
+        val harness = Harness()
+        harness.terrain.players +=
+            PlayerPosition("alex", Position(RecordingTerrain.WORLD, 10_000, null, 0), setOf("other.perm"))
+        val rules = near(PlayerSelect.RANDOM).copy(permission = "manna.flare")
+
+        harness
+            .sample(rules)
+            .shouldBeInstanceOf<SamplingOutcome.Failed>()
+            .report
+            .counters[RejectionReason.NO_PLAYER] shouldBe 1
+    }
+
+    @Test
+    @Tag("R-LOC-05")
+    fun `the select modes compile from the document`() {
+        PlayerSelect.of("most_players_around") shouldBe PlayerSelect.MOST_PLAYERS_AROUND
+        PlayerSelect.of("fewest_recent_drops") shouldBe PlayerSelect.FEWEST_RECENT_DROPS
+    }
+
+    @Test
     @Tag("R-LOC-06")
     fun `caller without an offset is the caller column`() {
         val harness = Harness()

@@ -31,8 +31,8 @@ public data class SamplerRequest(
     /** `near_player`: how the player is chosen and the ring around them. */
     public val select: PlayerSelect = PlayerSelect.RANDOM,
     public val ring: Range = DEFAULT_NEAR_PLAYER_RING,
-    /** `near_player`: the bits of `permission` a player must have, 0 for every player. */
-    public val permission: Long = 0,
+    /** `near_player`: the permission a player must hold, null for every player. */
+    public val permission: String? = null,
     /** `caller`: the offset from the caller, `0..0` by default. */
     public val offset: Range = Range(0, 0),
 ) {

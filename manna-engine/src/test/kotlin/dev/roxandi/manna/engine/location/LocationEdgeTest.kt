@@ -1,8 +1,8 @@
 package dev.roxandi.manna.engine.location
 
-import dev.roxandi.manna.testkit.FakeTerrain
 import dev.roxandi.quill.core.value.QRange
 import dev.roxandi.quill.testkit.SeededRandom
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Tag
@@ -88,26 +88,80 @@ class LocationEdgeTest {
 
     @Test
     @Tag("R-LOC-02")
-    fun `a query that fails rejects the candidate under its own reason`() {
-        val failures =
-            listOf(
-                "world" to RejectionReason.WORLD,
-                "border" to RejectionReason.BORDER,
-                "spawn" to RejectionReason.SPAWN,
-                "players" to RejectionReason.PLAYERS,
-                "block" to RejectionReason.SKY,
-                "claim" to RejectionReason.CLAIM,
+    fun `a candidate that fails several checks reports the first one in the order of the document`() {
+        val harness = Harness()
+        harness.terrain.fluidAt(0, 0, "water")
+        harness.terrain.playersAround = { _, _ -> 5 }
+        val rules =
+            harness.area(
+                radius = 0,
+                change = {
+                    copy(
+                        attempts = 1,
+                        playersMin = 4,
+                        biomesExclude = setOf("minecraft:plains"),
+                        avoidClaims = false,
+                    )
+                },
             )
-        failures.forEach { (query, reason) ->
-            val harness = Harness()
-            harness.terrain.failures += query
-            val rules = harness.area(radius = 0, change = { copy(attempts = 1, playersMin = 4) })
 
+        withClue("the players_min check comes before the chunk, the biome and the block of the column") {
             harness
                 .sample(rules)
                 .shouldBeInstanceOf<SamplingOutcome.Failed>()
                 .report
-                .counters[reason] shouldBe 1
+                .reasons shouldBe "players 1"
+        }
+    }
+
+    @Test
+    @Tag("R-LOC-02")
+    fun `the separation is reported before any check of the column`() {
+        val harness = Harness()
+        harness.terrain.fluidAt(0, 0, "water")
+        val rules = harness.area(radius = 0, change = { copy(attempts = 1) })
+
+        withClue("an active drop close by is rejected before the chunk loads") {
+            harness
+                .sample(rules, state = SamplerState(activeDrops = listOf(ActiveDrop(RecordingTerrain.WORLD, 0, 0))))
+                .shouldBeInstanceOf<SamplingOutcome.Failed>()
+                .report
+                .reasons shouldBe "separation 1"
+        }
+    }
+
+    @Test
+    @Tag("R-LOC-02")
+    fun `the biome is reported before the block and the relief`() {
+        val harness = Harness()
+        harness.terrain.fluidAt(0, 0, "water")
+        harness.terrain.heights[1 to 0] = 100
+        val rules = harness.area(radius = 0, change = { copy(attempts = 1, biomesExclude = setOf("minecraft:plains")) })
+
+        withClue("the biome comes before the relief and the block of the column") {
+            harness
+                .sample(rules)
+                .shouldBeInstanceOf<SamplingOutcome.Failed>()
+                .report
+                .reasons shouldBe "biome 1"
+        }
+    }
+
+    @Test
+    @Tag("R-LOC-02")
+    fun `a query that fails is a lost chunk and never a rule of the column`() {
+        listOf("world", "border", "spawn", "players", "block", "claim").forEach { query ->
+            val harness = Harness()
+            harness.terrain.failures += query
+            val rules = harness.area(radius = 0, change = { copy(attempts = 1, playersMin = 4) })
+
+            withClue("the $query query failed") {
+                harness
+                    .sample(rules)
+                    .shouldBeInstanceOf<SamplingOutcome.Failed>()
+                    .report
+                    .counters[RejectionReason.CHUNK] shouldBe 1
+            }
         }
     }
 
@@ -183,7 +237,7 @@ class LocationEdgeTest {
 
     @Test
     @Tag("R-LOC-05")
-    fun `a players query of near player that fails fails the search without a player`() {
+    fun `a players query of near player that fails is a lost query, not an empty world`() {
         val harness = Harness()
         val context = SamplerContext(RecordingTerrain.WORLD)
         val rules =
@@ -201,7 +255,7 @@ class LocationEdgeTest {
             .let { it as? SamplingOutcome.Failed }
             ?.report
             ?.counters
-            ?.get(RejectionReason.NO_PLAYER) shouldBe 1
+            ?.get(RejectionReason.CHUNK) shouldBe 1
     }
 
     @Test
@@ -243,7 +297,8 @@ class LocationEdgeTest {
     ) : TerrainView by view {
         override fun playersNear(
             world: String,
-            permission: Long,
+            permission: String?,
+            worlds: List<String>,
         ): CompletableFuture<List<PlayerPosition>> = CompletableFuture.failedFuture(IllegalStateException("no players"))
     }
 }

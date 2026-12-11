@@ -1,55 +1,37 @@
 package dev.roxandi.manna.engine.location
 
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletableFuture.completedFuture
+
 /**
- * The checks of R-LOC-02 of one loaded column: the biome, the block under the crate, the players around it, the
- * separation from the active drops, the relief of the 3×3 square, the sky and the claim. The checks chain in that
- * order, and [reject] names the first one that fails, or null when the column passes every one of them.
+ * The checks of R-LOC-02 of one loaded column, in the order of the document: the biome, the relief of the 3×3 square,
+ * the block under the crate, the sky and the claim. Each check is composed onto the one before it and runs only when
+ * every earlier one passed; the first failure is the [CheckResult.Rejected] the search counts.
  *
  * @param avoid patterns that match no block under the crate, such as `water` or `#minecraft:leaves`
- * @param active the crates of active drops, for `separation`
  */
 internal class ColumnCheck(
     private val terrain: TerrainView,
     private val rules: SamplerRequest,
     private val avoid: Set<String>,
-    private val active: List<ActiveDrop>,
 ) {
-    /** The first check that rejects [candidate] with the loaded [column], or null when the column passes. */
+    /** The point of [candidate] with the loaded [column], or the first check that rejects it. */
     fun reject(
         candidate: Candidate,
         column: Surface,
         flat: Boolean,
-    ): RejectionReason? =
-        biome(column)
-            ?: block(column)
-            ?: players(candidate)
-            ?: separation(candidate)
-            ?: relief(candidate, column, flat)
-            ?: sky(candidate, column)
-            ?: claim(candidate)
+    ): CompletableFuture<CheckResult> {
+        val biome =
+            completedFuture<CheckResult?>(null)
+                .thenCompose { onlyAfter(biome(column)) { relief(candidate, column, flat) } }
+        val block = biome.thenCompose { result -> next(result) { block(column) } }
+        val sky = block.thenCompose { result -> next(result) { sky(candidate, column) } }
+        return sky.thenCompose { result -> next(result) { claim(candidate, column) } }
+    }
 
     private fun biome(surface: Surface): RejectionReason? {
         val allowed = rules.biomes?.contains(surface.biome)
         return if (allowed == false || surface.biome in rules.biomesExclude) RejectionReason.BIOME else null
-    }
-
-    private fun block(surface: Surface): RejectionReason? = if (surface.block in avoid) RejectionReason.BLOCK else null
-
-    private fun players(candidate: Candidate): RejectionReason? {
-        if (rules.playersMin <= 0) return null
-        val around = terrain.playersAround(candidate.world, candidate.x, candidate.z, rules.playersMin).guard().join()
-        return if (around == null || around > 0) RejectionReason.PLAYERS else null
-    }
-
-    /** R-LOC-02: closer than `separation` to the crate of an active drop is rejected. */
-    private fun separation(candidate: Candidate): RejectionReason? {
-        val separation = rules.separation.toLong() * rules.separation
-        val near =
-            active.any { drop ->
-                drop.world == candidate.world &&
-                    squared(drop.x.toLong() - candidate.x, drop.z.toLong() - candidate.z) < separation
-            }
-        return if (near) RejectionReason.SEPARATION else null
     }
 
     /** The relief of the 3×3 square: the highest column minus the lowest may not exceed `flat`. */
@@ -57,36 +39,89 @@ internal class ColumnCheck(
         candidate: Candidate,
         column: Surface,
         flat: Boolean,
-    ): RejectionReason? {
-        if (!flat) return null
-        val tops =
+    ): CompletableFuture<CheckResult> {
+        if (!flat) return passed(candidate, column)
+        val neighbours =
             NEIGHBOURS.map { (dx, dz) ->
-                val neighbour = terrain.surface(candidate.world, candidate.x + dx, candidate.z + dz).guard().join()
-                neighbour?.topY ?: column.topY
+                terrain.surface(candidate.world, candidate.x + dx, candidate.z + dz).guard()
             }
-        return if (tops.max() > tops.min() + rules.flat) RejectionReason.FLAT else null
+        return neighbours
+            .fold(completedFuture(emptyList<Int?>())) { tops, next ->
+                tops.thenCompose { all -> next.thenApply { all + it?.topY } }
+            }.thenApply { tops ->
+                val heights = tops.map { it ?: column.topY }
+                if (heights.max() > heights.min() + rules.flat) {
+                    CheckResult.Rejected(RejectionReason.FLAT)
+                } else {
+                    CheckResult.Passed(location(candidate, column))
+                }
+            }
     }
 
-    /** The sky: the block below the sky height must be air (R-LOC-02, `require_sky`). */
+    private fun block(surface: Surface): CompletableFuture<CheckResult> =
+        completedFuture(if (surface.block in avoid) CheckResult.Rejected(RejectionReason.BLOCK) else null)
+
     private fun sky(
         candidate: Candidate,
         column: Surface,
-    ): RejectionReason? {
+    ): CompletableFuture<CheckResult> {
         val height = terrain.skyHeight(candidate.world)
-        val open = column.topY + 1 >= height || isAir(candidate, height)
-        return if (rules.requireSky && !open) RejectionReason.SKY else null
+        return when {
+            !rules.requireSky -> {
+                passed(candidate, column)
+            }
+
+            column.topY + 1 >= height -> {
+                passed(candidate, column)
+            }
+
+            else -> {
+                terrain
+                    .blockAt(candidate.world, candidate.x, height - 1, candidate.z)
+                    .guard()
+                    .thenApply { below ->
+                        when (below) {
+                            null -> RejectionReason.CHUNK
+                            AIR -> null
+                            else -> RejectionReason.SKY
+                        }
+                    }.thenCompose { onlyAfter(it) { passed(candidate, column) } }
+            }
+        }
     }
 
-    private fun isAir(
+    private fun claim(
         candidate: Candidate,
-        height: Int,
-    ): Boolean = terrain.blockAt(candidate.world, candidate.x, height - 1, candidate.z).guard().join() == AIR
-
-    private fun claim(candidate: Candidate): RejectionReason? {
-        if (!rules.avoidClaims) return null
-        val allowed = terrain.isClaimAllowed(candidate.world, candidate.x, candidate.z).guard().join()
-        return if (allowed == true) null else RejectionReason.CLAIM
+        column: Surface,
+    ): CompletableFuture<CheckResult> {
+        if (!rules.avoidClaims) return passed(candidate, column)
+        return terrain
+            .isClaimAllowed(candidate.world, candidate.x, candidate.z)
+            .guard()
+            .thenApply { allowed ->
+                when (allowed) {
+                    null -> RejectionReason.CHUNK
+                    true -> null
+                    false -> RejectionReason.CLAIM
+                }
+            }.thenCompose { onlyAfter(it) { passed(candidate, column) } }
     }
+
+    private fun passed(
+        candidate: Candidate,
+        surface: Surface,
+    ): CompletableFuture<CheckResult> = completedFuture(CheckResult.Passed(location(candidate, surface)))
+
+    /** The next check after [result]: a rejection stands, a pass goes on. A null result is a pass too. */
+    private fun next(
+        result: CheckResult?,
+        rest: () -> CompletableFuture<CheckResult>,
+    ): CompletableFuture<CheckResult> = if (result is CheckResult.Rejected) completedFuture(result) else rest()
+
+    private fun location(
+        candidate: Candidate,
+        surface: Surface,
+    ): SampledLocation = SampledLocation(candidate.world, candidate.x, surface.topY + 1, candidate.z, surface.biome)
 
     private companion object {
         const val AIR = "minecraft:air"
@@ -94,7 +129,11 @@ internal class ColumnCheck(
     }
 }
 
-private fun squared(
-    dx: Long,
-    dz: Long,
-): Long = dx * dx + dz * dz
+/**
+ * The next check of a chain: a rejection is named at once, and a check that has not answered yet keeps the chain
+ * waiting instead of blocking the calling thread.
+ */
+internal fun onlyAfter(
+    rejected: RejectionReason?,
+    rest: () -> CompletableFuture<CheckResult>,
+): CompletableFuture<CheckResult> = rejected?.let { completedFuture(CheckResult.Rejected(it)) } ?: rest()

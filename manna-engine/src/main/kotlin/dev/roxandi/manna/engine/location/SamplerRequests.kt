@@ -29,6 +29,7 @@ internal fun samplerRequestOf(definition: dev.roxandi.manna.engine.domain.Locati
         pick = PoolPick.of(definition.pick),
         select = PlayerSelect.of(definition.select),
         ring = definition.ring?.let(::range) ?: SamplerRequest.DEFAULT_NEAR_PLAYER_RING,
+        permission = definition.permission,
         offset = range(definition.offset),
     )
 }
