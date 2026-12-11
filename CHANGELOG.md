@@ -75,6 +75,14 @@ All notable changes to Manna are documented here. The format follows
   described in `docs/DSL.md`, and the `MN-…` codes of code and of DSL section 18 are the same set.
 - `manna-testkit`: `MannaFixtures.at(root)` reads the examples of another checkout through Quill's
   `FixtureLoader.at`.
+- The core runtime: `PaperDropScheduler`, a heartbeat that each tick wakes only the drops whose deadline has come
+  and spreads the periodic checks over `checks.period` by the hash of the drop id, and `TickBudget`, which times
+  the work of each tick, moves optional work past `perf.soft-limit` to the next tick, warns `MN-PERF-001` at most
+  once a minute and reports max, p99, p95 and mean of the last minute.
+- `FactsCollector` takes an immutable snapshot of the server for the conditions of schedules and spawns: players
+  and their positions and permissions, the minute averages of TPS and MSPT, time of day, weather and moon phase of
+  each world, and the announced restart. The server clock uses `timezone` and the root random stream gets a fresh
+  seed each start.
 
 ### Changed
 

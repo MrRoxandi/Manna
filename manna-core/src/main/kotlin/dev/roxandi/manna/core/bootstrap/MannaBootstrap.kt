@@ -1,20 +1,26 @@
 package dev.roxandi.manna.core.bootstrap
 
 import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.core.runtime.LoadMeter
+import dev.roxandi.manna.core.runtime.MannaRuntime
+import dev.roxandi.manna.core.runtime.PaperDropScheduler
+import dev.roxandi.manna.core.runtime.TickBudget
+import dev.roxandi.manna.core.runtime.serverClock
+import dev.roxandi.manna.engine.domain.MannaConfig
 import org.bukkit.plugin.ServicePriority
 import org.bukkit.plugin.java.JavaPlugin
 
 /**
  * Runs the plugin lifecycle of ARCHITECTURE section 3.
  *
- * Every step is empty until the task that owns it lands (P0-05 for content and storage, P1-01 for the
- * runtime); the bootstrap keeps the order in one place, so the steps are never wired by accident in
- * the wrong order.
+ * A step stays empty until the task that owns it lands (P1-02 for content, storage and drops); the bootstrap keeps
+ * the order in one place, so the steps are never wired by accident in the wrong order.
  */
 public class MannaBootstrap(
     private val plugin: JavaPlugin,
 ) {
     private val services = MannaServices()
+    private var runtime: MannaRuntime? = null
 
     /** Runs the enable steps in the order of ARCHITECTURE 3.2.1-3.2.5. */
     public fun enable() {
@@ -48,9 +54,31 @@ public class MannaBootstrap(
 
     private fun restoreState() = Unit
 
-    private fun startRuntime() = Unit
+    private fun startRuntime() {
+        if (runtime != null) return
+        // The compiled config.yml reaches the runtime with the drop manager (P1-02); until then, its defaults.
+        val config = MannaConfig.defaults()
+        val clock = serverClock(config, plugin.logger::warning)
+        runtime =
+            MannaRuntime(
+                scheduler = PaperDropScheduler(plugin),
+                clock = clock,
+                budget = TickBudget(config.softLimit, clock, plugin.logger::warning),
+                logger = plugin.logger,
+                load = LoadMeter.of(plugin.server),
+                checkPeriodTicks =
+                    config.checks.period.ticks
+                        .toInt()
+                        .coerceAtLeast(1),
+                wake = {},
+                check = {},
+            ).also(MannaRuntime::start)
+    }
 
-    private fun stopRuntime() = Unit
+    private fun stopRuntime() {
+        runtime?.stop()
+        runtime = null
+    }
 
     private fun registerService() {
         plugin.server.servicesManager.register(MannaService::class.java, services, plugin, ServicePriority.Normal)

@@ -1,0 +1,81 @@
+package dev.roxandi.manna.core.runtime
+
+import dev.roxandi.manna.api.TaskHandle
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.plugin.PluginMock
+import java.util.concurrent.atomic.AtomicInteger
+
+class PaperDropSchedulerTest {
+    private lateinit var server: ServerMock
+    private lateinit var scheduler: PaperDropScheduler
+    private val runs = AtomicInteger()
+    private val task = Runnable { runs.incrementAndGet() }
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+        val plugin: PluginMock = MockBukkit.createMockPlugin("Manna")
+        scheduler = PaperDropScheduler(plugin)
+    }
+
+    @AfterEach
+    fun tearDown() {
+        MockBukkit.unmock()
+    }
+
+    private val location get() = server.addSimpleWorld("world").spawnLocation
+
+    @Test
+    fun `runAt and runGlobal run on the next tick`() {
+        scheduler.runAt(location, task)
+        scheduler.runGlobal(task)
+        runs.get() shouldBe 0
+
+        server.scheduler.performOneTick()
+        runs.get() shouldBe 2
+    }
+
+    @Test
+    fun `runAtLater waits its ticks`() {
+        scheduler.runAtLater(location, 5, task)
+
+        server.scheduler.performTicks(4)
+        runs.get() shouldBe 0
+        server.scheduler.performTicks(1)
+        runs.get() shouldBe 1
+    }
+
+    @Test
+    fun `runAsync runs off the main thread`() {
+        scheduler.runAsync(task)
+
+        server.scheduler.performOneTick()
+        server.scheduler.waitAsyncTasksFinished()
+        runs.get() shouldBe 1
+    }
+
+    @Test
+    fun `runEveryTick repeats until cancelled`() {
+        val handle = scheduler.runEveryTick(task)
+
+        server.scheduler.performTicks(3)
+        runs.get() shouldBe 3
+        scheduler.cancel(handle)
+        server.scheduler.performTicks(3)
+        runs.get() shouldBe 3
+    }
+
+    @Test
+    fun `a cancelled task does not run and a foreign handle is ignored`() {
+        scheduler.cancel(scheduler.runAtLater(location, 2, task))
+        scheduler.cancel(object : TaskHandle {})
+
+        server.scheduler.performTicks(3)
+        runs.get() shouldBe 0
+    }
+}
