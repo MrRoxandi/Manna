@@ -7,6 +7,7 @@ plugins {
 
 dependencies {
     implementation(project(":manna-core"))
+    implementation(project(":manna-engine"))
 
     compileOnly(libs.paper.api)
 
@@ -56,10 +57,31 @@ kover {
     reports {
         filters {
             excludes {
-                classes("dev.roxandi.manna.plugin.MannaPluginLoader")
+                // The library loader and the content validator run outside the tests: runServer and validateContent.
+                classes(
+                    "dev.roxandi.manna.plugin.MannaPluginLoader",
+                    "dev.roxandi.manna.plugin.tools.*",
+                )
             }
         }
     }
+}
+
+val validateContent by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Compiles the bundled content and docs/examples; any diagnostic fails the task."
+    dependsOn(tasks.named("classes"))
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("dev.roxandi.manna.plugin.tools.ValidateContentKt")
+    val content =
+        layout.projectDirectory
+            .dir("src/main/resources/content")
+            .asFile
+    args(content.path, rootProject.file("docs/examples").path)
+}
+
+tasks.named("check") {
+    dependsOn(validateContent)
 }
 
 // The newest 1.21 by default; the supported range is 1.21.4+ and 26.x.

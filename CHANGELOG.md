@@ -13,7 +13,7 @@ All notable changes to Manna are documented here. The format follows
   the `manna.kotlin`, `manna.test` and `manna.coverage` convention plugins, detekt and ktlint.
 - Supported servers: Paper 1.21.4+ and 26.x. The plugin is compiled against Paper 1.21.4 to Java 21
   bytecode; a CI job also compiles it against the latest Paper 26.x on Java 25.
-- Dependencies: Kotlin 2.5.0, Quill 0.1.1 from Maven Central and cloud for commands.
+- Dependencies: Kotlin 2.5.0, Quill 0.3.0 from JitPack and cloud for commands.
 - Storage dependencies, loaded through the Paper library loader: the Exposed DSL over HikariCP, with
   SQLite by default and MariaDB or PostgreSQL by configuration.
 - `manna-plugin` builds a shaded jar with Quill, snakeyaml-engine, JEXL and cloud relocated under
@@ -51,9 +51,28 @@ All notable changes to Manna are documented here. The format follows
 - `manna-core`: `MannaBootstrap` runs the enable and disable steps of ARCHITECTURE section 3 in order, with
   empty bodies until their tasks land, registers the service and its registries on enable and withdraws them
   on disable. `MannaPlugin` now only delegates to it.
+- `manna-engine`: the content pipeline of P0-05. The categories of `drops`, `loot`, `reveals`, `schedules`,
+  `locations`, `notify`, `flares`, `lang` and `config.yml` are registered in Quill with the schemas of DSL
+  sections 2-8 and 17, including named and recursive section references and defaults of absent sections.
+  `config.yml` substitutes `env:NAME` and keeps a webhook or a password masked in `toString`. The checks of
+  Manna report `MN-REF-001`, `MN-REF-002`, `MN-SCH-001`, `MN-SCH-002`, `MN-LOOT-001`, `MN-LOOT-004`,
+  `MN-CAR-001`, `MN-DSC-001` and `MN-LOC-002` with the position of the key into the same diagnostic sink as
+  Quill, so an error keeps the old snapshot. The compiled `MannaSnapshot` holds the domain objects of a drop,
+  its loot table, reveal plan, point provider, schedule, notification and flare. Golden files cover the
+  normalized JSON of `docs/examples` and the JSON Schema of every category.
+- `manna-plugin`: the `validateContent` task compiles the bundled content and `docs/examples` and fails on any
+  diagnostic; `check` runs it.
+- Architecture rules 9 and 10: every mechanic, event, targeter and expression function registered in code is
+  described in `docs/DSL.md`, and the `MN-…` codes of code and of DSL section 18 are the same set.
+- `manna-testkit`: `MannaFixtures.at(root)` reads the examples of another checkout through Quill's
+  `FixtureLoader.at`.
 
 ### Changed
 
+- Quill is taken from JitPack as `com.github.MrRoxandi.Quill` 0.3.0 instead of Maven Central. The new `millis`
+  value type replaces the private millisecond type of Manna; the diagnostics of Manna implement Quill's `Code`;
+  the consumer checks run inside `ContentCompiler`; and the schemas use `define`/`ref`, `exactlyOne`-free
+  one-source checking and the defaults of absent sections.
 - MockBukkit is pinned to 4.40.0, the build compiled against Paper API 1.21.4. Newer builds refuse to start
   against the compile target and need a newer Paper API on the test classpath.
 

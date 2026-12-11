@@ -6,12 +6,17 @@ import com.lemonappdev.konsist.api.declaration.KoObjectDeclaration
 import com.lemonappdev.konsist.api.declaration.KoPropertyDeclaration
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import java.nio.file.Files
+import java.nio.file.Path
 
 /**
- * Architecture rules 1-8 and 11-13 of the test plan: boundaries between modules, Paper, time, randomness,
- * scheduling and the public API. The DSL parity rules arrive with the content pipeline.
+ * Architecture rules 1-13 of the test plan: boundaries between modules, Paper, time, randomness, scheduling, the
+ * public API and the parity of the DSL vocabulary and diagnostic codes with `docs/DSL.md`.
  */
 class ArchitectureTest {
     @Test
@@ -191,6 +196,49 @@ class ArchitectureTest {
         }
     }
 
+    @Test
+    @Tag("R-ARCH-09")
+    fun `every DSL word registered in code is described in the document`() {
+        val registered =
+            mapOf(
+                "mechanics" to registeredNames("MechanicDef"),
+                "events" to registeredNames("EventDef"),
+                "targeters" to registeredNames("TargeterDef"),
+                "functions" to registeredExpressionNames(),
+            )
+        val document =
+            mapOf(
+                "mechanics" to docNames(dslSection("## 13.", "## 14."), NAME),
+                "events" to docNames(dslSection("## 11.", "## 12."), NAME),
+                "targeters" to docNames(dslSection("## 14.", "## 15."), TARGETER),
+                "functions" to docNames(dslSection("## 10.", "## 11."), NAME),
+            )
+        // The parser really sees the tables it compares with, so an empty set means "nothing registered".
+        document.getValue("mechanics") shouldContain "message"
+        document.getValue("events") shouldContain "land"
+        document.getValue("targeters") shouldContain "here"
+        document.getValue("functions") shouldContain "online"
+        val missing =
+            registered.flatMap { (kind, names) ->
+                names.filterNot { it in document.getValue(kind) }.map { "$kind: $it" }
+            }
+        withClue(rule(9, "every mechanic, event, targeter and expression function is in docs/DSL.md")) {
+            missing.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    @Tag("R-ARCH-10")
+    fun `the MN codes of code and document are the same`() {
+        val document = CODE.findAll(dslSection("## 18.", null)).map { it.value }.toSet()
+        val code =
+            mainFiles().flatMap { file -> CODE.findAll(file.text).map { it.value }.toList() }.toSet()
+        withClue(rule(10, "every MN code of code is in DSL section 18, and the other way round")) {
+            (code - document).shouldBeEmpty()
+            (document - code).shouldBeEmpty()
+        }
+    }
+
     private fun rule(
         number: Int,
         text: String,
@@ -232,6 +280,49 @@ class ArchitectureTest {
 
     private fun KoFileDeclaration.code() = text.replace(COMMENTS, "")
 
+    /** The part of `docs/DSL.md` from [from] to [to], or to the end of the file. */
+    private fun dslSection(
+        from: String,
+        to: String?,
+    ): String {
+        val file = Path.of("../docs/DSL.md")
+        // The DSL document is kept out of the public repository, so the parity rules run only where it exists.
+        assumeTrue(Files.isRegularFile(file)) { "docs/DSL.md is absent; the DSL parity rules are skipped" }
+        val text = Files.readString(file)
+        val start = text.indexOf(from).also { check(it >= 0) { "docs/DSL.md has no \"$from\"" } }
+        val end =
+            to?.let { marker ->
+                text.indexOf(marker).also { check(it >= 0) { "docs/DSL.md has no \"$marker\"" } }
+            }
+        return text.substring(start, end ?: text.length)
+    }
+
+    /** The first word of every backticked token of [section] that [pattern] accepts. */
+    private fun docNames(
+        section: String,
+        pattern: Regex,
+    ): Set<String> =
+        BACKTICK
+            .findAll(section)
+            .mapNotNull { token -> pattern.find(token.groupValues[1])?.groupValues?.getOrNull(1) }
+            .toSet()
+
+    /** The names your code passes to a constructor such as `MechanicDef`, by position or by `name =`. */
+    private fun registeredNames(marker: String): Set<String> =
+        mainFiles("manna-engine", "manna-core")
+            .flatMap { file ->
+                listOf(
+                    Regex("""$marker\([^)]*?name\s*=\s*"([^"]+)""""),
+                    Regex("""$marker\(\s*"([^"]+)""""),
+                ).flatMap { pattern -> pattern.findAll(file.text).map { it.groupValues[1] }.toList() }
+            }.toSet()
+
+    /** The names your code passes to `ExprScope.variable`, `objectVariable` and `function`. */
+    private fun registeredExpressionNames(): Set<String> =
+        mainFiles("manna-engine", "manna-core")
+            .flatMap { file -> EXPRESSION.findAll(file.text).map { it.groupValues[1] }.toList() }
+            .toSet()
+
     private companion object {
         val scope = Konsist.scopeFromProject()
 
@@ -271,5 +362,11 @@ class ArchitectureTest {
         val DOMAIN_PACKAGE = Regex("""(^|\.)domain(\.|$)""")
         val RUNTIME_PACKAGE = Regex("""(^|\.)runtime(\.|$)""")
         val COMMENTS = Regex("""(?s)/\*.*?\*/|//[^\n]*""")
+
+        val BACKTICK = Regex("""`([^`]+)`""")
+        val NAME = Regex("""^([a-z_][a-z0-9_]*)""")
+        val TARGETER = Regex("""^@([a-z_]+)$""")
+        val EXPRESSION = Regex("""\.(?:variable|objectVariable|function)\(\s*"([^"]+)"""")
+        val CODE = Regex("""MN-[A-Z]+-\d{3}""")
     }
 }

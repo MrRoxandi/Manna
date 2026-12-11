@@ -1,0 +1,3037 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "inherited": {
+      "description": "A value taken from a template, deleted with ~ or changed with *1.5, +5 or -5.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^([*+-]\\d+(\\.\\d+)?|.*\\$\\{.*)$"
+        }
+      ]
+    },
+    "section-loot-table": {
+      "type": "object",
+      "properties": {
+        "rolls": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "A whole number such as 3."
+                },
+                {
+                  "type": "string",
+                  "description": "A range of decimal values, such as 3..6."
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "guaranteed": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "item": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "An id such as minecraft:barrel or a bare plain.",
+                            "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "bytes": {
+                        "anyOf": [
+                          {
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean"
+                            ],
+                            "description": "Text such as \"x\"."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "table": {
+                        "anyOf": [
+                          {
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean"
+                            ],
+                            "description": "Text such as \"x\"."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "loot": {
+                        "anyOf": [
+                          {
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean"
+                            ],
+                            "description": "Text such as \"x\"."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "reward": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean"
+                                  ],
+                                  "description": "Text such as \"x\"."
+                                },
+                                {
+                                  "$ref": "#/$defs/inherited"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "amount": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "description": "A whole number such as 3."
+                              },
+                              {
+                                "type": "string",
+                                "description": "A range of decimal values, such as 3..6."
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ],
+                        "default": 1
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean"
+                            ],
+                            "description": "Text such as \"x\"."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "lore": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean"
+                                  ],
+                                  "description": "Text such as \"x\"."
+                                },
+                                {
+                                  "$ref": "#/$defs/inherited"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "enchant": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "patternProperties": {
+                              "^.+[+!-]$": {}
+                            },
+                            "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "description": "A whole number such as 3."
+                                },
+                                {
+                                  "$ref": "#/$defs/inherited"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "icon": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "An id such as minecraft:barrel or a bare plain.",
+                            "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "weight": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "description": "A decimal number such as 0.5."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ],
+                        "default": 1.0
+                      },
+                      "rarity": {
+                        "anyOf": [
+                          {
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean"
+                            ],
+                            "description": "Text such as \"x\"."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ],
+                        "default": "common"
+                      },
+                      "unique": {
+                        "anyOf": [
+                          {
+                            "type": "boolean",
+                            "description": "A boolean such as true."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ],
+                        "default": false
+                      },
+                      "max": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "description": "A whole number such as 3."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "when": {
+                        "anyOf": [
+                          {
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean"
+                            ],
+                            "description": "Text such as \"x\"."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      }
+                    },
+                    "patternProperties": {
+                      "^.+[+!-]$": {}
+                    }
+                  },
+                  {
+                    "$ref": "#/$defs/inherited"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": []
+        },
+        "pools": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "weight": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "description": "A decimal number such as 0.5."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ],
+                        "default": 1.0
+                      },
+                      "when": {
+                        "anyOf": [
+                          {
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean"
+                            ],
+                            "description": "Text such as \"x\"."
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      },
+                      "entries": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "item": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "description": "An id such as minecraft:barrel or a bare plain.",
+                                          "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    },
+                                    "bytes": {
+                                      "anyOf": [
+                                        {
+                                          "type": [
+                                            "string",
+                                            "number",
+                                            "boolean"
+                                          ],
+                                          "description": "Text such as \"x\"."
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    },
+                                    "table": {
+                                      "anyOf": [
+                                        {
+                                          "type": [
+                                            "string",
+                                            "number",
+                                            "boolean"
+                                          ],
+                                          "description": "Text such as \"x\"."
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    },
+                                    "loot": {
+                                      "anyOf": [
+                                        {
+                                          "type": [
+                                            "string",
+                                            "number",
+                                            "boolean"
+                                          ],
+                                          "description": "Text such as \"x\"."
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    },
+                                    "reward": {
+                                      "anyOf": [
+                                        {
+                                          "type": "array",
+                                          "items": {
+                                            "anyOf": [
+                                              {
+                                                "type": [
+                                                  "string",
+                                                  "number",
+                                                  "boolean"
+                                                ],
+                                                "description": "Text such as \"x\"."
+                                              },
+                                              {
+                                                "$ref": "#/$defs/inherited"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    },
+                                    "amount": {
+                                      "anyOf": [
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "type": "integer",
+                                              "description": "A whole number such as 3."
+                                            },
+                                            {
+                                              "type": "string",
+                                              "description": "A range of decimal values, such as 3..6."
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ],
+                                      "default": 1
+                                    },
+                                    "name": {
+                                      "anyOf": [
+                                        {
+                                          "type": [
+                                            "string",
+                                            "number",
+                                            "boolean"
+                                          ],
+                                          "description": "Text such as \"x\"."
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    },
+                                    "lore": {
+                                      "anyOf": [
+                                        {
+                                          "type": "array",
+                                          "items": {
+                                            "anyOf": [
+                                              {
+                                                "type": [
+                                                  "string",
+                                                  "number",
+                                                  "boolean"
+                                                ],
+                                                "description": "Text such as \"x\"."
+                                              },
+                                              {
+                                                "$ref": "#/$defs/inherited"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    },
+                                    "enchant": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "patternProperties": {
+                                            "^.+[+!-]$": {}
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "description": "A whole number such as 3."
+                                              },
+                                              {
+                                                "$ref": "#/$defs/inherited"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    },
+                                    "icon": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "description": "An id such as minecraft:barrel or a bare plain.",
+                                          "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    },
+                                    "weight": {
+                                      "anyOf": [
+                                        {
+                                          "type": "number",
+                                          "description": "A decimal number such as 0.5."
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ],
+                                      "default": 1.0
+                                    },
+                                    "rarity": {
+                                      "anyOf": [
+                                        {
+                                          "type": [
+                                            "string",
+                                            "number",
+                                            "boolean"
+                                          ],
+                                          "description": "Text such as \"x\"."
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ],
+                                      "default": "common"
+                                    },
+                                    "unique": {
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean",
+                                          "description": "A boolean such as true."
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ],
+                                      "default": false
+                                    },
+                                    "max": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "description": "A whole number such as 3."
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    },
+                                    "when": {
+                                      "anyOf": [
+                                        {
+                                          "type": [
+                                            "string",
+                                            "number",
+                                            "boolean"
+                                          ],
+                                          "description": "Text such as \"x\"."
+                                        },
+                                        {
+                                          "$ref": "#/$defs/inherited"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "patternProperties": {
+                                    "^.+[+!-]$": {}
+                                  }
+                                },
+                                {
+                                  "$ref": "#/$defs/inherited"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "$ref": "#/$defs/inherited"
+                          }
+                        ]
+                      }
+                    },
+                    "patternProperties": {
+                      "^.+[+!-]$": {}
+                    }
+                  },
+                  {
+                    "$ref": "#/$defs/inherited"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        }
+      },
+      "patternProperties": {
+        "^.+[+!-]$": {}
+      }
+    },
+    "section-reveal-plan": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "stepwise",
+                "instant",
+                "scatter",
+                "personal"
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "stepwise"
+        },
+        "interval": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "A duration such as 30s, 20t or 1h30m."
+                },
+                {
+                  "type": "string",
+                  "description": "A range of duration values, such as 0.8s..2.5s."
+                },
+                {
+                  "type": "string",
+                  "description": "A distribution such as normal(1.0, 0.1), uniform(2, 5) or weighted{a: 3, b: 1}."
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "1s..2s"
+        },
+        "first_delay": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "A duration such as 30s, 20t or 1h30m."
+                },
+                {
+                  "type": "string",
+                  "description": "A range of duration values, such as 0.8s..2.5s."
+                },
+                {
+                  "type": "string",
+                  "description": "A distribution such as normal(1.0, 0.1), uniform(2, 5) or weighted{a: 3, b: 1}."
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "order": {
+          "anyOf": [
+            {
+              "enum": [
+                "random",
+                "rarity_asc",
+                "rarity_desc",
+                "as_rolled"
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "random"
+        },
+        "rare_last": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "A boolean such as true."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": false
+        },
+        "slots": {
+          "anyOf": [
+            {
+              "enum": [
+                "random",
+                "sequential",
+                "spread"
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "random"
+        },
+        "placeholders": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "enum": [
+                    "none",
+                    "gray_pane"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "description": "An id such as minecraft:barrel or a bare plain.",
+                  "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "none"
+        },
+        "waves": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "count": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "description": "A whole number such as 3."
+                                  },
+                                  {
+                                    "enum": [
+                                      "rest"
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/$defs/inherited"
+                              }
+                            ]
+                          }
+                        },
+                        "patternProperties": {
+                          "^.+[+!-]$": {}
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "pause": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "A duration such as 30s, 20t or 1h30m."
+                              },
+                              {
+                                "$ref": "#/$defs/inherited"
+                              }
+                            ]
+                          }
+                        },
+                        "patternProperties": {
+                          "^.+[+!-]$": {}
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/inherited"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "clock": {
+          "anyOf": [
+            {
+              "enum": [
+                "always",
+                "while_viewed",
+                "while_near"
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "always"
+        },
+        "near_radius": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "A whole number such as 3."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": 6
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ],
+              "description": "Text such as \"x\"."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "1"
+        },
+        "announce_rarities": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ],
+                    "description": "Text such as \"x\"."
+                  },
+                  {
+                    "$ref": "#/$defs/inherited"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": [
+            "rare",
+            "epic",
+            "legendary"
+          ]
+        },
+        "sounds": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "each": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "s": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "An id such as minecraft:barrel or a bare plain.",
+                              "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ]
+                        },
+                        "volume": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "description": "A decimal number such as 0.5."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": 1.0
+                        },
+                        "pitch": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "description": "A decimal number such as 0.5."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": 1.0
+                        }
+                      },
+                      "patternProperties": {
+                        "^.+[+!-]$": {}
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/inherited"
+                    }
+                  ]
+                },
+                "rare": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "s": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "An id such as minecraft:barrel or a bare plain.",
+                              "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ]
+                        },
+                        "volume": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "description": "A decimal number such as 0.5."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": 1.0
+                        },
+                        "pitch": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "description": "A decimal number such as 0.5."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": 1.0
+                        }
+                      },
+                      "patternProperties": {
+                        "^.+[+!-]$": {}
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/inherited"
+                    }
+                  ]
+                }
+              },
+              "patternProperties": {
+                "^.+[+!-]$": {}
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "scatter": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "spread": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "A whole number such as 3."
+                    },
+                    {
+                      "$ref": "#/$defs/inherited"
+                    }
+                  ],
+                  "default": 8
+                }
+              },
+              "patternProperties": {
+                "^.+[+!-]$": {}
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "personal": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "share": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "description": "A decimal number such as 0.5."
+                    },
+                    {
+                      "$ref": "#/$defs/inherited"
+                    }
+                  ],
+                  "default": 1.0
+                }
+              },
+              "patternProperties": {
+                "^.+[+!-]$": {}
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        }
+      },
+      "patternProperties": {
+        "^.+[+!-]$": {}
+      }
+    },
+    "section-location": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "anyOf": [
+            {
+              "enum": [
+                "random_area",
+                "pool",
+                "near_player",
+                "caller",
+                "region",
+                "pregenerated"
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "worlds": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ],
+                    "description": "Text such as \"x\"."
+                  },
+                  {
+                    "$ref": "#/$defs/inherited"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": [
+            "world"
+          ]
+        },
+        "center": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "A whole number such as 3."
+                    },
+                    {
+                      "$ref": "#/$defs/inherited"
+                    }
+                  ],
+                  "default": 0
+                },
+                "z": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "A whole number such as 3."
+                    },
+                    {
+                      "$ref": "#/$defs/inherited"
+                    }
+                  ],
+                  "default": 0
+                }
+              },
+              "patternProperties": {
+                "^.+[+!-]$": {}
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "radius": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "A whole number such as 3."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": 2000
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "A whole number such as 3."
+                    },
+                    {
+                      "$ref": "#/$defs/inherited"
+                    }
+                  ],
+                  "default": 0
+                },
+                "z": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "A whole number such as 3."
+                    },
+                    {
+                      "$ref": "#/$defs/inherited"
+                    }
+                  ],
+                  "default": 0
+                }
+              },
+              "patternProperties": {
+                "^.+[+!-]$": {}
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "A whole number such as 3."
+                    },
+                    {
+                      "$ref": "#/$defs/inherited"
+                    }
+                  ],
+                  "default": 0
+                },
+                "z": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "A whole number such as 3."
+                    },
+                    {
+                      "$ref": "#/$defs/inherited"
+                    }
+                  ],
+                  "default": 0
+                }
+              },
+              "patternProperties": {
+                "^.+[+!-]$": {}
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "pool": {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ],
+              "description": "Text such as \"x\"."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "pick": {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ],
+              "description": "Text such as \"x\"."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "weighted"
+        },
+        "select": {
+          "anyOf": [
+            {
+              "enum": [
+                "random"
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "random"
+        },
+        "ring": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "A range of decimal values, such as 3..6."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "200..600"
+        },
+        "permission": {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ],
+              "description": "Text such as \"x\"."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "offset": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "A range of decimal values, such as 3..6."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": "0..0"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ],
+              "description": "Text such as \"x\"."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "buffer": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "A whole number such as 3."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": 5
+        },
+        "source": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ],
+                  "description": "Text such as \"x\"."
+                },
+                {
+                  "$ref": "#/$defs/section-location"
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "attempts": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "A whole number such as 3."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": 30
+        },
+        "min_from_spawn": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "A whole number such as 3."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": 0
+        },
+        "separation": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "A whole number such as 3."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": 200
+        },
+        "players_min": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "A whole number such as 3."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": 0
+        },
+        "biomes": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ],
+                    "description": "Text such as \"x\"."
+                  },
+                  {
+                    "$ref": "#/$defs/inherited"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "biomes_exclude": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ],
+                    "description": "Text such as \"x\"."
+                  },
+                  {
+                    "$ref": "#/$defs/inherited"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": []
+        },
+        "flat": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "A whole number such as 3."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": 2
+        },
+        "avoid": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ],
+                    "description": "Text such as \"x\"."
+                  },
+                  {
+                    "$ref": "#/$defs/inherited"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": [
+            "water",
+            "lava",
+            "powder_snow",
+            "#minecraft:leaves"
+          ]
+        },
+        "require_sky": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "A boolean such as true."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        "avoid_claims": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "A boolean such as true."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ],
+          "default": true
+        }
+      },
+      "patternProperties": {
+        "^.+[+!-]$": {}
+      }
+    }
+  },
+  "type": "object",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ],
+          "description": "Text such as \"x\"."
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "abstract": {
+      "anyOf": [
+        {
+          "type": "boolean",
+          "description": "A boolean such as true."
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "extends": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ],
+              "description": "Text such as \"x\"."
+            },
+            {
+              "$ref": "#/$defs/inherited"
+            }
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ],
+                "description": "Text such as \"x\"."
+              },
+              {
+                "$ref": "#/$defs/inherited"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "params": {
+      "anyOf": [
+        {
+          "type": "object",
+          "patternProperties": {
+            "^.+[+!-]$": {}
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {},
+              {
+                "$ref": "#/$defs/inherited"
+              }
+            ]
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "config-version": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "description": "A whole number such as 3."
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ],
+          "description": "Text such as \"x\"."
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "tier": {
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ],
+          "description": "Text such as \"x\"."
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ],
+      "default": "common"
+    },
+    "color": {
+      "anyOf": [
+        {
+          "type": "string",
+          "description": "A color as #rrggbb, #aarrggbb or a name such as gold."
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ],
+      "default": "#ffffff"
+    },
+    "icon_url": {
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ],
+          "description": "Text such as \"x\"."
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "persist": {
+      "anyOf": [
+        {
+          "type": "boolean",
+          "description": "A boolean such as true."
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ],
+      "default": true
+    },
+    "loot": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ],
+              "description": "Text such as \"x\"."
+            },
+            {
+              "$ref": "#/$defs/section-loot-table"
+            }
+          ]
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "reveal": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ],
+              "description": "Text such as \"x\"."
+            },
+            {
+              "$ref": "#/$defs/section-reveal-plan"
+            }
+          ]
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "locations": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ],
+              "description": "Text such as \"x\"."
+            },
+            {
+              "$ref": "#/$defs/section-location"
+            }
+          ]
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "conditions": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ],
+                "description": "Text such as \"x\"."
+              },
+              {
+                "$ref": "#/$defs/inherited"
+              }
+            ]
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ],
+      "default": []
+    },
+    "limits": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "cooldown": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "A duration such as 30s, 20t or 1h30m."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "0s"
+            },
+            "max_active": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "A whole number such as 3."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ]
+            }
+          },
+          "patternProperties": {
+            "^.+[+!-]$": {}
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "announce": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "description": "A boolean such as true."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": true
+            },
+            "precise": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "description": "A boolean such as true."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": false
+            },
+            "area": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "A whole number such as 3."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": 300
+            },
+            "duration": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "A duration such as 30s, 20t or 1h30m."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ]
+            }
+          },
+          "patternProperties": {
+            "^.+[+!-]$": {}
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "carrier": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sky_fall",
+                    "appear"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "sky_fall"
+            },
+            "from_height": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "A whole number such as 3."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": 120
+            },
+            "speed": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "An amount per a duration, such as 6/s or 4/h."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "6/s"
+            },
+            "update_every": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "A duration such as 30s, 20t or 1h30m."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "4t"
+            },
+            "brake": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "distance": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "A whole number such as 3."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": 0
+                    },
+                    "factor": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "description": "A decimal number such as 0.5."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": 0.3
+                    }
+                  },
+                  "patternProperties": {
+                    "^.+[+!-]$": {}
+                  }
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ]
+            },
+            "visual": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "block_display",
+                            "item_display",
+                            "model"
+                          ]
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "block_display"
+                    },
+                    "block": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "An id such as minecraft:barrel or a bare plain.",
+                          "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "minecraft:barrel"
+                    },
+                    "item": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "An id such as minecraft:barrel or a bare plain.",
+                          "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ]
+                    },
+                    "model": {
+                      "anyOf": [
+                        {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ],
+                          "description": "Text such as \"x\"."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ]
+                    },
+                    "scale": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "description": "A decimal number such as 0.5."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": 1.0
+                    },
+                    "fallback": {
+                      "anyOf": [
+                        {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ],
+                          "description": "Text such as \"x\"."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ]
+                    }
+                  },
+                  "patternProperties": {
+                    "^.+[+!-]$": {}
+                  }
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ]
+            },
+            "parachute": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "none"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "item_display"
+                              ]
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": "item_display"
+                        },
+                        "item": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "An id such as minecraft:barrel or a bare plain.",
+                              "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ]
+                        },
+                        "offset_y": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "description": "A decimal number such as 0.5."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": 1.0
+                        },
+                        "scale": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "description": "A decimal number such as 0.5."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": 1.0
+                        }
+                      },
+                      "patternProperties": {
+                        "^.+[+!-]$": {}
+                      }
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "none"
+            },
+            "trail": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "none"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "particle": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "An id such as minecraft:barrel or a bare plain.",
+                              "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ]
+                        },
+                        "every": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "A duration such as 30s, 20t or 1h30m."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": "4t"
+                        },
+                        "count": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "description": "A whole number such as 3."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": 1
+                        },
+                        "view_distance": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "description": "A whole number such as 3."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": 64
+                        }
+                      },
+                      "patternProperties": {
+                        "^.+[+!-]$": {}
+                      }
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "none"
+            },
+            "beam": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "none"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "block": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "An id such as minecraft:barrel or a bare plain.",
+                              "pattern": "^[a-z0-9_.-]+(:[a-z0-9_./-]+)*$"
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": "minecraft:beacon"
+                        },
+                        "height": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "description": "A whole number such as 3."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": 64
+                        },
+                        "glow": {
+                          "anyOf": [
+                            {
+                              "type": "boolean",
+                              "description": "A boolean such as true."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": true
+                        },
+                        "while": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "scheduled",
+                                      "announced",
+                                      "falling",
+                                      "landed",
+                                      "opening",
+                                      "revealing",
+                                      "open",
+                                      "ended"
+                                    ]
+                                  },
+                                  {
+                                    "$ref": "#/$defs/inherited"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ]
+                        }
+                      },
+                      "patternProperties": {
+                        "^.+[+!-]$": {}
+                      }
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "none"
+            },
+            "hologram": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "none"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "anyOf": [
+                            {
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                              ],
+                              "description": "Text such as \"x\"."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ]
+                        },
+                        "offset_y": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "description": "A decimal number such as 0.5."
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ],
+                          "default": 1.0
+                        },
+                        "while": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "scheduled",
+                                      "announced",
+                                      "falling",
+                                      "landed",
+                                      "opening",
+                                      "revealing",
+                                      "open",
+                                      "ended"
+                                    ]
+                                  },
+                                  {
+                                    "$ref": "#/$defs/inherited"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$ref": "#/$defs/inherited"
+                            }
+                          ]
+                        }
+                      },
+                      "patternProperties": {
+                        "^.+[+!-]$": {}
+                      }
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "none"
+            }
+          },
+          "patternProperties": {
+            "^.+[+!-]$": {}
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "container": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "virtual",
+                    "furniture"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "virtual"
+            },
+            "rows": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "A whole number such as 3.",
+                  "minimum": 1,
+                  "maximum": 6
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": 3
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ],
+                  "description": "Text such as \"x\"."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "{drop.name}"
+            },
+            "take_clicks": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "left",
+                          "right",
+                          "shift",
+                          "number_keys",
+                          "swap_offhand"
+                        ]
+                      },
+                      {
+                        "$ref": "#/$defs/inherited"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": [
+                "left",
+                "right"
+              ]
+            },
+            "take_limit": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "per_second": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "A whole number such as 3."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": 3
+                    },
+                    "min_interval": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "A duration in milliseconds such as 120ms, 1.5s or 1s200ms."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "150ms"
+                    },
+                    "per_player": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "A whole number such as 3."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ]
+                    },
+                    "min_reaction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "A duration in milliseconds such as 120ms, 1.5s or 1s200ms."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "120ms"
+                    }
+                  },
+                  "patternProperties": {
+                    "^.+[+!-]$": {}
+                  }
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ]
+            }
+          },
+          "patternProperties": {
+            "^.+[+!-]$": {}
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "phases": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "announced": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "duration": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "A duration such as 30s, 20t or 1h30m."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "2m"
+                    }
+                  },
+                  "patternProperties": {
+                    "^.+[+!-]$": {}
+                  }
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ]
+            },
+            "landed": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "lock": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "A duration such as 30s, 20t or 1h30m."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "0s"
+                    },
+                    "max_wait": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "A duration such as 30s, 20t or 1h30m."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "10m"
+                    },
+                    "lock_until_guards_dead": {
+                      "anyOf": [
+                        {
+                          "type": "boolean",
+                          "description": "A boolean such as true."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": false
+                    }
+                  },
+                  "patternProperties": {
+                    "^.+[+!-]$": {}
+                  }
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ]
+            },
+            "opening": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "none",
+                            "hold",
+                            "clicks"
+                          ]
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "none"
+                    },
+                    "time": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "A duration such as 30s, 20t or 1h30m."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "8s"
+                    },
+                    "radius": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "A whole number such as 3."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": 4
+                    },
+                    "look_angle": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "description": "A decimal number such as 0.5."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": 35.0
+                    },
+                    "require": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "look",
+                                  "sneak"
+                                ]
+                              },
+                              {
+                                "$ref": "#/$defs/inherited"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": [
+                        "look"
+                      ]
+                    },
+                    "break_on": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "damage",
+                                  "leave",
+                                  "look_away",
+                                  "stand_up"
+                                ]
+                              },
+                              {
+                                "$ref": "#/$defs/inherited"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": [
+                        "damage",
+                        "leave"
+                      ]
+                    },
+                    "reset": {
+                      "anyOf": [
+                        {
+                          "type": "boolean",
+                          "description": "A boolean such as true."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": true
+                    },
+                    "contest": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "ignore",
+                            "pause"
+                          ]
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "ignore"
+                    },
+                    "count": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "A whole number such as 3."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": 10
+                    },
+                    "min_interval": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "A duration in milliseconds such as 120ms, 1.5s or 1s200ms."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "250ms"
+                    }
+                  },
+                  "patternProperties": {
+                    "^.+[+!-]$": {}
+                  }
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ]
+            },
+            "open": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "timeout": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "A duration such as 30s, 20t or 1h30m."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": "5m"
+                    }
+                  },
+                  "patternProperties": {
+                    "^.+[+!-]$": {}
+                  }
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ]
+            }
+          },
+          "patternProperties": {
+            "^.+[+!-]$": {}
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "despawn": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "idle": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "A duration such as 30s, 20t or 1h30m."
+                      },
+                      {
+                        "$ref": "#/$defs/inherited"
+                      }
+                    ]
+                  },
+                  "idle_radius": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "description": "A whole number such as 3."
+                      },
+                      {
+                        "$ref": "#/$defs/inherited"
+                      }
+                    ],
+                    "default": 32
+                  },
+                  "empty_for": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "A duration such as 30s, 20t or 1h30m."
+                      },
+                      {
+                        "$ref": "#/$defs/inherited"
+                      }
+                    ]
+                  },
+                  "max_age": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "A duration such as 30s, 20t or 1h30m."
+                      },
+                      {
+                        "$ref": "#/$defs/inherited"
+                      }
+                    ]
+                  },
+                  "when": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
+                        ],
+                        "description": "Text such as \"x\"."
+                      },
+                      {
+                        "$ref": "#/$defs/inherited"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
+                        ],
+                        "description": "Text such as \"x\"."
+                      },
+                      {
+                        "$ref": "#/$defs/inherited"
+                      }
+                    ]
+                  },
+                  "on_chunk_unload": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "keep",
+                          "discard"
+                        ]
+                      },
+                      {
+                        "$ref": "#/$defs/inherited"
+                      }
+                    ]
+                  }
+                },
+                "patternProperties": {
+                  "^.+[+!-]$": {}
+                }
+              },
+              {
+                "$ref": "#/$defs/inherited"
+              }
+            ]
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "leftover": {
+      "anyOf": [
+        {
+          "enum": [
+            "discard",
+            "drop_ground",
+            "carry_over"
+          ]
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ],
+      "default": "discard"
+    },
+    "on": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    }
+  },
+  "patternProperties": {
+    "^.+[+!-]$": {}
+  }
+}

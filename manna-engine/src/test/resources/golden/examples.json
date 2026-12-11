@@ -1,0 +1,1326 @@
+{
+  "config.yml": {
+    "config-version": 1,
+    "language": "en",
+    "timezone": "Europe/Moscow",
+    "storage": {
+      "file": "data.db",
+      "flush": "5s",
+      "audit_days": 30,
+      "type": "sqlite",
+      "pool": {
+        "size": 4
+      },
+      "table_prefix": "manna_"
+    },
+    "limits": {
+      "max_active": 100
+    },
+    "checks": {
+      "period": "20t",
+      "schedule_poll": "30s"
+    },
+    "perf": {
+      "soft-limit": "30ms"
+    },
+    "anomaly": {
+      "fast_ms": "180ms",
+      "fast_count": 3,
+      "denied_count": 5,
+      "rhythm_ms": "15ms"
+    },
+    "discord": {
+      "webhooks": {
+        "events": "env:MANNA_WEBHOOK_EVENTS",
+        "staff": "env:MANNA_WEBHOOK_STAFF"
+      },
+      "rate_limit": "5/s",
+      "stale_after": "30m",
+      "map_url": "https://map.example.com/#{world}:{x}:64:{z}:500:0:0:0:0:perspective"
+    },
+    "defaults": {
+      "anomaly_notify": "staff_anomaly"
+    },
+    "constants": {
+      "wilds_radius": 3000
+    }
+  },
+  "notify/countdown_bar.yml": {
+    "config-version": 1,
+    "type": "bossbar",
+    "text": "{drop.name} <gray>— {area}, in {phase.left}",
+    "color": "yellow",
+    "style": "notched_10",
+    "audience": "world"
+  },
+  "notify/daily_summary.yml": {
+    "config-version": 1,
+    "type": "discord_summary",
+    "webhook": "events",
+    "cron": "0 0 * * *",
+    "period": "day",
+    "embed": {
+      "title": "Daily summary",
+      "description": "Drops: {stats.spawned}, looted: {stats.looted}, expired: {stats.expired}",
+      "fields": [
+        {
+          "name": "Top takers",
+          "value": "{stats.top_takers}",
+          "inline": false
+        },
+        {
+          "name": "Rare finds",
+          "value": "{stats.rare_items}",
+          "inline": false
+        }
+      ],
+      "timestamp": "now"
+    }
+  },
+  "notify/drop_live.yml": {
+    "config-version": 1,
+    "type": "discord_embed",
+    "webhook": "events",
+    "username": "Manna",
+    "mention": {
+      "roles": [
+        "123456789012345678"
+      ],
+      "when": "drop.tier == 'legendary' && phase == 'announced'"
+    },
+    "embed": {
+      "title": "{drop.name}",
+      "color": "{drop.color}",
+      "description": "{phase.text}",
+      "url": "{discord.map_url}",
+      "thumbnail": "{drop.icon_url}",
+      "fields": [
+        {
+          "name": "Place",
+          "value": "{area}",
+          "inline": true
+        },
+        {
+          "name": "Status",
+          "value": "{phase.label} · {phase.left}",
+          "inline": true
+        },
+        {
+          "name": "Opened by",
+          "value": "{opener}",
+          "inline": true,
+          "when": "opener != ''"
+        },
+        {
+          "name": "Loot",
+          "value": "{takers.top3}",
+          "when": "phase == 'ended'",
+          "inline": false
+        }
+      ],
+      "footer": "Manna · {drop.id}",
+      "timestamp": "now"
+    }
+  },
+  "notify/staff_anomaly.yml": {
+    "config-version": 1,
+    "type": "discord_embed",
+    "webhook": "staff",
+    "username": "Manna · staff",
+    "embed": {
+      "title": "Suspicious loot taking",
+      "color": "#e53935",
+      "description": "{player} — {flag}",
+      "fields": [
+        {
+          "name": "Drop",
+          "value": "{drop.name} ({drop.id})",
+          "inline": true
+        },
+        {
+          "name": "Details",
+          "value": "{details}",
+          "inline": false
+        }
+      ],
+      "timestamp": "now"
+    }
+  },
+  "loot/common.yml": {
+    "config-version": 1,
+    "rolls": "4..6",
+    "pools": [
+      {
+        "weight": 70,
+        "entries": [
+          {
+            "item": "minecraft:bread",
+            "amount": "4..8",
+            "weight": 1.0,
+            "rarity": "common",
+            "unique": false
+          },
+          {
+            "item": "minecraft:cooked_beef",
+            "amount": "3..6",
+            "weight": 1.0,
+            "rarity": "common",
+            "unique": false
+          },
+          {
+            "item": "minecraft:iron_ingot",
+            "amount": "2..5",
+            "weight": 1.0,
+            "rarity": "common",
+            "unique": false
+          },
+          {
+            "item": "minecraft:arrow",
+            "amount": "16..32",
+            "weight": 1.0,
+            "rarity": "common",
+            "unique": false
+          }
+        ]
+      },
+      {
+        "weight": 30,
+        "entries": [
+          {
+            "item": "minecraft:golden_apple",
+            "amount": "1..2",
+            "rarity": "uncommon",
+            "weight": 1.0,
+            "unique": false
+          },
+          {
+            "item": "minecraft:experience_bottle",
+            "amount": "4..8",
+            "rarity": "uncommon",
+            "weight": 1.0,
+            "unique": false
+          }
+        ]
+      }
+    ],
+    "guaranteed": []
+  },
+  "loot/legendary.yml": {
+    "config-version": 1,
+    "rolls": "6..9",
+    "guaranteed": [
+      {
+        "item": "minecraft:enchanted_golden_apple",
+        "rarity": "legendary",
+        "amount": 1,
+        "weight": 1.0,
+        "unique": false
+      }
+    ],
+    "pools": [
+      {
+        "weight": 55,
+        "entries": [
+          {
+            "item": "minecraft:golden_apple",
+            "amount": "2..4",
+            "weight": 1.0,
+            "rarity": "common",
+            "unique": false
+          },
+          {
+            "item": "minecraft:diamond",
+            "amount": "3..6",
+            "rarity": "rare",
+            "weight": 1.0,
+            "unique": false
+          },
+          {
+            "item": "minecraft:netherite_scrap",
+            "amount": "1..2",
+            "rarity": "epic",
+            "max": 2,
+            "weight": 1.0,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "weight": 35,
+        "entries": [
+          {
+            "loot": "rare",
+            "amount": 1,
+            "weight": 1.0,
+            "rarity": "common",
+            "unique": false
+          },
+          {
+            "item": "minecraft:diamond_chestplate",
+            "name": "<gold>Courier's chestplate",
+            "enchant": {
+              "protection": 4
+            },
+            "rarity": "epic",
+            "unique": true,
+            "amount": 1,
+            "weight": 1.0
+          }
+        ]
+      },
+      {
+        "weight": 10,
+        "when": "online >= 30",
+        "entries": [
+          {
+            "item": "minecraft:elytra",
+            "rarity": "legendary",
+            "unique": true,
+            "amount": 1,
+            "weight": 1.0
+          },
+          {
+            "reward": [
+              "command{cmd=\"eco give {taker} 500\", as=console}"
+            ],
+            "icon": "minecraft:gold_ingot",
+            "name": "<yellow>500 coins",
+            "rarity": "rare",
+            "amount": 1,
+            "weight": 1.0,
+            "unique": false
+          }
+        ]
+      }
+    ]
+  },
+  "loot/rare.yml": {
+    "config-version": 1,
+    "rolls": "5..7",
+    "guaranteed": [
+      {
+        "item": "minecraft:golden_apple",
+        "amount": 2,
+        "weight": 1.0,
+        "rarity": "common",
+        "unique": false
+      }
+    ],
+    "pools": [
+      {
+        "weight": 60,
+        "entries": [
+          {
+            "loot": "common",
+            "amount": 1,
+            "weight": 1.0,
+            "rarity": "common",
+            "unique": false
+          }
+        ]
+      },
+      {
+        "weight": 35,
+        "entries": [
+          {
+            "item": "minecraft:diamond",
+            "amount": "1..3",
+            "rarity": "rare",
+            "weight": 1.0,
+            "unique": false
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "amount": "2..4",
+            "rarity": "uncommon",
+            "weight": 1.0,
+            "unique": false
+          },
+          {
+            "item": "minecraft:iron_sword",
+            "enchant": {
+              "sharpness": 3,
+              "unbreaking": 2
+            },
+            "rarity": "rare",
+            "amount": 1,
+            "weight": 1.0,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "weight": 5,
+        "entries": [
+          {
+            "item": "minecraft:totem_of_undying",
+            "rarity": "epic",
+            "unique": true,
+            "amount": 1,
+            "weight": 1.0
+          }
+        ]
+      }
+    ]
+  },
+  "reveals/steady.yml": {
+    "config-version": 1,
+    "mode": "stepwise",
+    "interval": "1s..2s",
+    "order": "random",
+    "slots": "random",
+    "placeholders": "none",
+    "clock": "always",
+    "sounds": {
+      "each": {
+        "s": "block.barrel.open",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    },
+    "rare_last": false,
+    "near_radius": 6,
+    "scale": "1",
+    "announce_rarities": [
+      "rare",
+      "epic",
+      "legendary"
+    ]
+  },
+  "reveals/tense.yml": {
+    "config-version": 1,
+    "mode": "stepwise",
+    "first_delay": "3s",
+    "interval": "1s..3s",
+    "order": "rarity_asc",
+    "rare_last": true,
+    "slots": "random",
+    "placeholders": "gray_pane",
+    "clock": "while_viewed",
+    "scale": "=1 + clamp(nearby - 1, 0, 6) * 0.1",
+    "waves": [
+      {
+        "count": 4
+      },
+      {
+        "pause": "15s"
+      },
+      {
+        "count": "rest"
+      }
+    ],
+    "announce_rarities": [
+      "epic",
+      "legendary"
+    ],
+    "sounds": {
+      "each": {
+        "s": "block.barrel.open",
+        "volume": 0.6,
+        "pitch": 1.2
+      },
+      "rare": {
+        "s": "ui.toast.challenge_complete",
+        "volume": 1.0,
+        "pitch": 1.0
+      }
+    },
+    "near_radius": 6
+  },
+  "locations/arena.yml": {
+    "config-version": 1,
+    "provider": "pool",
+    "worlds": [
+      "world"
+    ],
+    "pool": "arena",
+    "pick": "weighted",
+    "separation": 50,
+    "center": {
+      "x": 0,
+      "z": 0
+    },
+    "radius": 2000,
+    "min": {
+      "x": 0,
+      "z": 0
+    },
+    "max": {
+      "x": 0,
+      "z": 0
+    },
+    "select": "random",
+    "ring": "200..600",
+    "offset": "0..0",
+    "buffer": 5,
+    "attempts": 30,
+    "min_from_spawn": 0,
+    "players_min": 0,
+    "biomes_exclude": [],
+    "flat": 2,
+    "avoid": [
+      "water",
+      "lava",
+      "powder_snow",
+      "#minecraft:leaves"
+    ],
+    "avoid_claims": true
+  },
+  "locations/wilds.yml": {
+    "config-version": 1,
+    "provider": "random_area",
+    "worlds": [
+      "world"
+    ],
+    "center": {
+      "x": 0,
+      "z": 0
+    },
+    "radius": 3000,
+    "attempts": 30,
+    "min_from_spawn": 400,
+    "separation": 250,
+    "players_min": 24,
+    "biomes_exclude": [
+      "#minecraft:is_ocean",
+      "#minecraft:is_river"
+    ],
+    "flat": 2,
+    "avoid": [
+      "water",
+      "lava",
+      "powder_snow",
+      "#minecraft:leaves"
+    ],
+    "require_sky": true,
+    "avoid_claims": true,
+    "min": {
+      "x": 0,
+      "z": 0
+    },
+    "max": {
+      "x": 0,
+      "z": 0
+    },
+    "pick": "weighted",
+    "select": "random",
+    "ring": "200..600",
+    "offset": "0..0",
+    "buffer": 5
+  },
+  "drops/common.yml": {
+    "config-version": 1,
+    "color": "#d9d9d9",
+    "reveal": "steady",
+    "locations": "wilds",
+    "announce": {
+      "precise": false,
+      "area": 200,
+      "enabled": true
+    },
+    "carrier": {
+      "type": "sky_fall",
+      "from_height": 90,
+      "speed": "6/s",
+      "update_every": "4t",
+      "brake": {
+        "distance": 6,
+        "factor": 0.3
+      },
+      "visual": {
+        "type": "block_display",
+        "block": "minecraft:barrel",
+        "scale": 1.2
+      },
+      "parachute": {
+        "type": "item_display",
+        "item": "minecraft:white_banner",
+        "offset_y": 1.6,
+        "scale": 2.0
+      },
+      "trail": {
+        "particle": "campfire_signal_smoke",
+        "every": "4t",
+        "count": 2,
+        "view_distance": 160
+      },
+      "beam": {
+        "block": "minecraft:light_blue_stained_glass",
+        "height": 64,
+        "glow": true,
+        "while": [
+          "falling",
+          "landed",
+          "opening",
+          "revealing"
+        ]
+      },
+      "hologram": {
+        "text": "{drop.name}\n<gray>{phase.label} {phase.left}",
+        "offset_y": 1.6,
+        "while": [
+          "landed",
+          "opening",
+          "revealing",
+          "open"
+        ]
+      }
+    },
+    "container": {
+      "type": "virtual",
+      "rows": 3,
+      "title": "{drop.name}",
+      "take_clicks": [
+        "left",
+        "right"
+      ],
+      "take_limit": {
+        "per_second": 3,
+        "min_interval": "150ms",
+        "min_reaction": "120ms"
+      }
+    },
+    "phases": {
+      "announced": {
+        "duration": "2m"
+      },
+      "landed": {
+        "lock": "0s",
+        "max_wait": "10m",
+        "lock_until_guards_dead": false
+      },
+      "opening": {
+        "mode": "none",
+        "time": "8s",
+        "radius": 4,
+        "require": [
+          "look"
+        ],
+        "break_on": [
+          "damage",
+          "leave"
+        ],
+        "look_angle": 35.0,
+        "reset": true,
+        "contest": "ignore",
+        "count": 10,
+        "min_interval": "250ms"
+      },
+      "open": {
+        "timeout": "5m"
+      }
+    },
+    "despawn": [
+      {
+        "idle": "15m",
+        "idle_radius": 32
+      },
+      {
+        "empty_for": "20s",
+        "idle_radius": 32
+      },
+      {
+        "max_age": "1h",
+        "idle_radius": 32
+      },
+      {
+        "when": "online < 2",
+        "reason": "server_empty",
+        "idle_radius": 32
+      }
+    ],
+    "leftover": "discard",
+    "on": {
+      "announce": [
+        "broadcast{msg=manna.announce_precise} ?announce.precise",
+        "broadcast{msg=manna.announce} ?!announce.precise",
+        "bossbar{template=countdown_bar}",
+        "discord{embed=drop_live}"
+      ],
+      "countdown{at=30s}": [
+        "broadcast{msg=manna.countdown}"
+      ],
+      "fall_start": [
+        "discord{embed=drop_live, edit=true}"
+      ],
+      "land": [
+        "bossbar_remove{template=countdown_bar}",
+        "sound{s=entity.generic.explode, volume=2}",
+        "firework{color=\"#d9d9d9\", power=1}",
+        "title{title=manna.landed_title, subtitle=manna.landed_subtitle} @players{r=96}"
+      ],
+      "opened": [
+        "broadcast{msg=manna.opened}",
+        "discord{embed=drop_live, edit=true}"
+      ],
+      "reveal_rare": [
+        "broadcast{msg=manna.rare_item}",
+        "sound{s=ui.toast.challenge_complete, volume=1.5}"
+      ],
+      "end": [
+        "discord{embed=drop_live, edit=true}"
+      ]
+    },
+    "name": "<white>Common cargo",
+    "tier": "common",
+    "loot": "common",
+    "conditions": [
+      "online >= 3"
+    ],
+    "persist": true,
+    "limits": {
+      "cooldown": "0s"
+    }
+  },
+  "drops/legendary.yml": {
+    "config-version": 1,
+    "color": "#ff9f1a",
+    "reveal": "tense",
+    "locations": "wilds",
+    "announce": {
+      "precise": false,
+      "area": 300,
+      "enabled": true
+    },
+    "carrier": {
+      "type": "sky_fall",
+      "from_height": 120,
+      "speed": "6/s",
+      "update_every": "4t",
+      "brake": {
+        "distance": 6,
+        "factor": 0.3
+      },
+      "visual": {
+        "type": "block_display",
+        "block": "minecraft:barrel",
+        "scale": 1.2
+      },
+      "parachute": {
+        "type": "item_display",
+        "item": "minecraft:white_banner",
+        "offset_y": 1.6,
+        "scale": 2.0
+      },
+      "trail": {
+        "particle": "campfire_signal_smoke",
+        "every": "4t",
+        "count": 2,
+        "view_distance": 160
+      },
+      "beam": {
+        "block": "minecraft:light_blue_stained_glass",
+        "height": 64,
+        "glow": true,
+        "while": [
+          "falling",
+          "landed",
+          "opening",
+          "revealing"
+        ]
+      },
+      "hologram": {
+        "text": "{drop.name}\n<gray>{phase.label} {phase.left}",
+        "offset_y": 1.6,
+        "while": [
+          "landed",
+          "opening",
+          "revealing",
+          "open"
+        ]
+      }
+    },
+    "container": {
+      "type": "virtual",
+      "rows": 3,
+      "title": "{drop.name}",
+      "take_clicks": [
+        "left",
+        "right"
+      ],
+      "take_limit": {
+        "per_second": 3,
+        "min_interval": "150ms",
+        "min_reaction": "120ms",
+        "per_player": 4
+      }
+    },
+    "phases": {
+      "announced": {
+        "duration": "2m"
+      },
+      "landed": {
+        "lock": "90s",
+        "max_wait": "10m",
+        "lock_until_guards_dead": false
+      },
+      "opening": {
+        "mode": "hold",
+        "time": "12s",
+        "radius": 4,
+        "require": [
+          "look"
+        ],
+        "break_on": [
+          "damage",
+          "leave"
+        ],
+        "contest": "pause",
+        "look_angle": 35.0,
+        "reset": true,
+        "count": 10,
+        "min_interval": "250ms"
+      },
+      "open": {
+        "timeout": "5m"
+      }
+    },
+    "despawn": [
+      {
+        "idle": "15m",
+        "idle_radius": 32
+      },
+      {
+        "empty_for": "20s",
+        "idle_radius": 32
+      },
+      {
+        "max_age": "1h",
+        "idle_radius": 32
+      },
+      {
+        "when": "online < 2",
+        "reason": "server_empty",
+        "idle_radius": 32
+      }
+    ],
+    "leftover": "carry_over",
+    "on": {
+      "announce": [
+        "broadcast{msg=manna.announce_precise} ?announce.precise",
+        "broadcast{msg=manna.announce} ?!announce.precise",
+        "bossbar{template=countdown_bar}",
+        "discord{embed=drop_live}"
+      ],
+      "countdown{at=30s}": [
+        "broadcast{msg=manna.countdown}"
+      ],
+      "fall_start": [
+        "discord{embed=drop_live, edit=true}"
+      ],
+      "land": [
+        "bossbar_remove{template=countdown_bar}",
+        "sound{s=entity.generic.explode, volume=2}",
+        "firework{color=\"#ff9f1a\", power=1}",
+        "title{title=manna.landed_title, subtitle=manna.landed_subtitle} @players{r=96}",
+        "command{cmd=\"say Legendary cargo has landed: {area}\"}"
+      ],
+      "opened": [
+        "broadcast{msg=manna.opened}",
+        "discord{embed=drop_live, edit=true}"
+      ],
+      "reveal_rare": [
+        "broadcast{msg=manna.rare_item}",
+        "sound{s=ui.toast.challenge_complete, volume=1.5}"
+      ],
+      "end": [
+        "discord{embed=drop_live, edit=true}"
+      ]
+    },
+    "name": "<gold>Legendary cargo",
+    "tier": "legendary",
+    "icon_url": "https://example.com/icons/legendary.png",
+    "loot": "legendary",
+    "conditions": [
+      "online >= 15",
+      "tps >= 18",
+      "since_last('legendary') > 3h",
+      "!restart_soon(20m)"
+    ],
+    "limits": {
+      "max_active": 1,
+      "cooldown": "0s"
+    },
+    "persist": true
+  },
+  "drops/rare.yml": {
+    "config-version": 1,
+    "color": "#4fc3f7",
+    "reveal": "steady",
+    "locations": "wilds",
+    "announce": {
+      "precise": false,
+      "area": 300,
+      "enabled": true
+    },
+    "carrier": {
+      "type": "sky_fall",
+      "from_height": 120,
+      "speed": "6/s",
+      "update_every": "4t",
+      "brake": {
+        "distance": 6,
+        "factor": 0.3
+      },
+      "visual": {
+        "type": "block_display",
+        "block": "minecraft:barrel",
+        "scale": 1.2
+      },
+      "parachute": {
+        "type": "item_display",
+        "item": "minecraft:white_banner",
+        "offset_y": 1.6,
+        "scale": 2.0
+      },
+      "trail": {
+        "particle": "campfire_signal_smoke",
+        "every": "4t",
+        "count": 2,
+        "view_distance": 160
+      },
+      "beam": {
+        "block": "minecraft:light_blue_stained_glass",
+        "height": 64,
+        "glow": true,
+        "while": [
+          "falling",
+          "landed",
+          "opening",
+          "revealing"
+        ]
+      },
+      "hologram": {
+        "text": "{drop.name}\n<gray>{phase.label} {phase.left}",
+        "offset_y": 1.6,
+        "while": [
+          "landed",
+          "opening",
+          "revealing",
+          "open"
+        ]
+      }
+    },
+    "container": {
+      "type": "virtual",
+      "rows": 3,
+      "title": "{drop.name}",
+      "take_clicks": [
+        "left",
+        "right"
+      ],
+      "take_limit": {
+        "per_second": 3,
+        "min_interval": "150ms",
+        "min_reaction": "120ms"
+      }
+    },
+    "phases": {
+      "announced": {
+        "duration": "2m"
+      },
+      "landed": {
+        "lock": "45s",
+        "max_wait": "10m",
+        "lock_until_guards_dead": false
+      },
+      "opening": {
+        "mode": "hold",
+        "time": "8s",
+        "radius": 4,
+        "require": [
+          "look"
+        ],
+        "break_on": [
+          "damage",
+          "leave"
+        ],
+        "look_angle": 35.0,
+        "reset": true,
+        "contest": "ignore",
+        "count": 10,
+        "min_interval": "250ms"
+      },
+      "open": {
+        "timeout": "5m"
+      }
+    },
+    "despawn": [
+      {
+        "idle": "15m",
+        "idle_radius": 32
+      },
+      {
+        "empty_for": "20s",
+        "idle_radius": 32
+      },
+      {
+        "max_age": "1h",
+        "idle_radius": 32
+      },
+      {
+        "when": "online < 2",
+        "reason": "server_empty",
+        "idle_radius": 32
+      }
+    ],
+    "leftover": "discard",
+    "on": {
+      "announce": [
+        "broadcast{msg=manna.announce_precise} ?announce.precise",
+        "broadcast{msg=manna.announce} ?!announce.precise",
+        "bossbar{template=countdown_bar}",
+        "discord{embed=drop_live}"
+      ],
+      "countdown{at=30s}": [
+        "broadcast{msg=manna.countdown}"
+      ],
+      "fall_start": [
+        "discord{embed=drop_live, edit=true}"
+      ],
+      "land": [
+        "bossbar_remove{template=countdown_bar}",
+        "sound{s=entity.generic.explode, volume=2}",
+        "firework{color=\"#4fc3f7\", power=1}",
+        "title{title=manna.landed_title, subtitle=manna.landed_subtitle} @players{r=96}"
+      ],
+      "opened": [
+        "broadcast{msg=manna.opened}",
+        "discord{embed=drop_live, edit=true}"
+      ],
+      "reveal_rare": [
+        "broadcast{msg=manna.rare_item}",
+        "sound{s=ui.toast.challenge_complete, volume=1.5}"
+      ],
+      "end": [
+        "discord{embed=drop_live, edit=true}"
+      ]
+    },
+    "name": "<aqua>Rare cargo",
+    "tier": "rare",
+    "loot": "rare",
+    "conditions": [
+      "online >= 5",
+      "tps >= 18"
+    ],
+    "limits": {
+      "cooldown": "30m"
+    },
+    "persist": true
+  },
+  "drops/storm.yml": {
+    "config-version": 1,
+    "color": "#9c6ade",
+    "reveal": "steady",
+    "locations": "wilds",
+    "announce": {
+      "precise": false,
+      "area": 300,
+      "enabled": true
+    },
+    "carrier": {
+      "type": "appear",
+      "from_height": 120,
+      "speed": "6/s",
+      "update_every": "4t",
+      "brake": {
+        "distance": 6,
+        "factor": 0.3
+      },
+      "visual": {
+        "type": "block_display",
+        "block": "minecraft:barrel",
+        "scale": 1.2
+      },
+      "parachute": "none",
+      "trail": "none",
+      "beam": {
+        "block": "minecraft:light_blue_stained_glass",
+        "height": 64,
+        "glow": true,
+        "while": [
+          "falling",
+          "landed",
+          "opening",
+          "revealing"
+        ]
+      },
+      "hologram": {
+        "text": "{drop.name}\n<gray>{phase.label} {phase.left}",
+        "offset_y": 1.6,
+        "while": [
+          "landed",
+          "opening",
+          "revealing",
+          "open"
+        ]
+      }
+    },
+    "container": {
+      "type": "virtual",
+      "rows": 3,
+      "title": "{drop.name}",
+      "take_clicks": [
+        "left",
+        "right"
+      ],
+      "take_limit": {
+        "per_second": 3,
+        "min_interval": "150ms",
+        "min_reaction": "120ms"
+      }
+    },
+    "phases": {
+      "announced": {
+        "duration": "30s"
+      },
+      "landed": {
+        "lock": "20s",
+        "max_wait": "10m",
+        "lock_until_guards_dead": false
+      },
+      "opening": {
+        "mode": "hold",
+        "time": "8s",
+        "radius": 4,
+        "require": [
+          "look"
+        ],
+        "break_on": [
+          "damage",
+          "leave"
+        ],
+        "look_angle": 35.0,
+        "reset": true,
+        "contest": "ignore",
+        "count": 10,
+        "min_interval": "250ms"
+      },
+      "open": {
+        "timeout": "5m"
+      }
+    },
+    "despawn": [
+      {
+        "idle": "15m",
+        "idle_radius": 32
+      },
+      {
+        "empty_for": "20s",
+        "idle_radius": 32
+      },
+      {
+        "max_age": "1h",
+        "idle_radius": 32
+      },
+      {
+        "when": "online < 2",
+        "reason": "server_empty",
+        "idle_radius": 32
+      },
+      {
+        "when": "weather != 'thunder'",
+        "reason": "storm_over",
+        "idle_radius": 32
+      }
+    ],
+    "leftover": "discard",
+    "on": {
+      "announce": [
+        "broadcast{msg=manna.announce_precise} ?announce.precise",
+        "broadcast{msg=manna.announce} ?!announce.precise",
+        "bossbar{template=countdown_bar}",
+        "discord{embed=drop_live}"
+      ],
+      "countdown{at=30s}": [
+        "broadcast{msg=manna.countdown}"
+      ],
+      "fall_start": [
+        "discord{embed=drop_live, edit=true}"
+      ],
+      "land": [
+        "bossbar_remove{template=countdown_bar}",
+        "sound{s=entity.generic.explode, volume=2}",
+        "firework{color=\"#9c6ade\", power=1}",
+        "title{title=manna.landed_title, subtitle=manna.landed_subtitle} @players{r=96}",
+        "lightning{damage=false}"
+      ],
+      "opened": [
+        "broadcast{msg=manna.opened}",
+        "discord{embed=drop_live, edit=true}"
+      ],
+      "reveal_rare": [
+        "broadcast{msg=manna.rare_item}",
+        "sound{s=ui.toast.challenge_complete, volume=1.5}"
+      ],
+      "end": [
+        "discord{embed=drop_live, edit=true}"
+      ]
+    },
+    "name": "<dark_purple>Storm cargo",
+    "tier": "rare",
+    "loot": "rare",
+    "conditions": [
+      "weather == 'thunder'"
+    ],
+    "persist": true,
+    "limits": {
+      "cooldown": "0s"
+    }
+  },
+  "schedules/evening.yml": {
+    "config-version": 1,
+    "enabled": false,
+    "windows": [
+      "18:00-23:30"
+    ],
+    "every": "40m..70m",
+    "pick": {
+      "common": 50,
+      "rare": 30,
+      "storm": "=weather('world') == 'thunder' ? 40 : 0",
+      "legendary": "=online > 25 ? 10 : 0"
+    },
+    "limits": {
+      "active_total": 3,
+      "active_per_world": 2,
+      "cooldown_per_type": "20m"
+    },
+    "conditions": [
+      "online >= 3"
+    ],
+    "on_fail": "retry(5m, 3)",
+    "catch_up": "skip",
+    "priority": 0
+  },
+  "schedules/friday.yml": {
+    "config-version": 1,
+    "enabled": false,
+    "cron": "0 20 * * FRI",
+    "pick": {
+      "legendary": 1
+    },
+    "conditions": [
+      "online >= 10"
+    ],
+    "on_fail": "wait_until_true(30m)",
+    "priority": 10,
+    "limits": {},
+    "catch_up": "skip"
+  },
+  "flares/signal_flare.yml": {
+    "config-version": 1,
+    "item": "minecraft:firework_rocket",
+    "name": "<red>Signal flare",
+    "lore": [
+      "<gray>Right-click to call a rare cargo nearby"
+    ],
+    "drop": "rare",
+    "locations": {
+      "provider": "caller",
+      "offset": "20..40",
+      "worlds": [
+        "world"
+      ],
+      "center": {
+        "x": 0,
+        "z": 0
+      },
+      "radius": 2000,
+      "min": {
+        "x": 0,
+        "z": 0
+      },
+      "max": {
+        "x": 0,
+        "z": 0
+      },
+      "pick": "weighted",
+      "select": "random",
+      "ring": "200..600",
+      "buffer": 5,
+      "attempts": 30,
+      "min_from_spawn": 0,
+      "separation": 200,
+      "players_min": 0,
+      "biomes_exclude": [],
+      "flat": 2,
+      "avoid": [
+        "water",
+        "lava",
+        "powder_snow",
+        "#minecraft:leaves"
+      ],
+      "avoid_claims": true
+    },
+    "cooldown": "30m",
+    "worlds": [
+      "world"
+    ],
+    "conditions": [
+      "dimension == 'overworld'",
+      "players_near(64) <= 6"
+    ],
+    "on": {
+      "flare_used": [
+        "broadcast{msg=manna.flare_used}"
+      ],
+      "flare_denied": [
+        "message{msg=manna.flare_denied} @player"
+      ]
+    },
+    "announce": {
+      "enabled": true,
+      "precise": false,
+      "area": 300
+    }
+  },
+  "lang/en.yml": {
+    "config-version": 1,
+    "manna": {
+      "announce": "<yellow>{drop.name} <gray>falls soon: <white>{area}<gray>. {phase.left} left.",
+      "announce_precise": "<yellow>{drop.name} <gray>falls soon at <white>{x} {z}<gray> ({world}).",
+      "countdown": "<yellow>{drop.name} <gray>falls in 30 seconds.",
+      "landed_title": "{drop.name}",
+      "landed_subtitle": "<gray>landed nearby",
+      "opened": "<yellow>{opener} <gray>opened {drop.name}.",
+      "rare_item": "<gold>{drop.name} revealed: <white>{item.name} ×{item.amount}",
+      "flare_used": "<red>{player} <gray>called a cargo with a signal flare.",
+      "flare_denied": "<red>The flare did not work: {reason}."
+    },
+    "phase": {
+      "scheduled": {
+        "label": "Scheduled",
+        "discord": "Cargo scheduled."
+      },
+      "announced": {
+        "label": "Announced",
+        "discord": "Cargo falls soon."
+      },
+      "falling": {
+        "label": "Falling",
+        "discord": "Cargo is falling!"
+      },
+      "landed": {
+        "label": "Locked",
+        "discord": "Cargo landed, the lock is still closed."
+      },
+      "opening": {
+        "label": "Opening",
+        "discord": "Cargo is being opened."
+      },
+      "revealing": {
+        "label": "Revealing",
+        "discord": "Cargo is open, loot is appearing."
+      },
+      "open": {
+        "label": "Open",
+        "discord": "All loot revealed."
+      },
+      "ended": {
+        "label": "Finished",
+        "discord": "Drop finished: {reason}."
+      }
+    }
+  }
+}
