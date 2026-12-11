@@ -1,0 +1,65 @@
+package dev.roxandi.manna.core.runtime
+
+import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.TaskHandle
+import dev.roxandi.quill.core.Clock
+import java.util.logging.Level
+import java.util.logging.Logger
+
+/**
+ * The heartbeat of Manna on the main thread (ARCHITECTURE section 6). Each tick it wakes the drops whose deadline has
+ * come ([wake], required work), queues the periodic checks of this tick's slot ([check], optional work) and closes
+ * the tick in the [budget]; a drop that only waits costs nothing (R-PERF-03).
+ */
+internal class MannaRuntime(
+    private val scheduler: PaperDropScheduler,
+    private val clock: Clock,
+    private val budget: TickBudget,
+    private val logger: Logger,
+    val load: LoadMeter,
+    checkPeriodTicks: Int,
+    private val wake: (DropId) -> Unit,
+    private val check: (DropId) -> Unit,
+) {
+    val deadlines = DeadlineWheel<DropId>()
+    val checks = SpreadChecks<DropId>(checkPeriodTicks)
+
+    private var tick = 0L
+    private var heartbeat: TaskHandle? = null
+
+    fun start() {
+        if (heartbeat == null) heartbeat = scheduler.runEveryTick(::tick)
+    }
+
+    fun stop() {
+        heartbeat?.let(scheduler::cancel)
+        heartbeat = null
+    }
+
+    /** One tick; public to the module so a test can drive it without a scheduler. */
+    fun tick() {
+        deadlines.due(clock.nowMillis).forEach { id -> budget.measure(WAKE) { guarded(id, wake) } }
+        checks.dueAt(tick).forEach { id -> budget.defer(CHECK) { guarded(id, check) } }
+        if (tick % LoadMeter.SAMPLE_EVERY_TICKS == 0L) load.sample()
+        tick++
+        budget.endTick()
+    }
+
+    // One broken drop must not stop the others of the tick.
+    @Suppress("TooGenericExceptionCaught")
+    private fun guarded(
+        id: DropId,
+        work: (DropId) -> Unit,
+    ) {
+        try {
+            work(id)
+        } catch (failure: RuntimeException) {
+            logger.log(Level.SEVERE, "drop $id failed on tick $tick", failure)
+        }
+    }
+
+    private companion object {
+        const val WAKE = "wake"
+        const val CHECK = "check"
+    }
+}
