@@ -1,14 +1,18 @@
 package dev.roxandi.manna.engine.location
 
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletableFuture.completedFuture
+
 /**
  * Runs one search for a point (R-LOC-01…07) for one provider, one world and its state.
  *
- * The world answers through [TerrainView] futures; the sampler answers every query the server has already settled
- * without a wait, so a search started at a moment when the answers are at hand never blocks its caller. The search
- * itself is a loop over the attempts of the provider, and the first point that passes the checks of R-LOC-02 is the
- * answer.
+ * The world answers through [TerrainView] futures, and the search is a chain of them: every attempt waits for the
+ * answer of the check before the next candidate is drawn, and the caller gets a future that completes when the search
+ * ends. Nothing in the search waits on a thread: a query the server has not answered yet only keeps the future pending.
  *
- * @param players the players the world offers to `near_player`, read once when the search starts
+ * The counters and the pool path belong to this search, so two searches never share them.
+ *
+ * @param players the players the world offers to `near_player`, once the world has answered them
  */
 internal class Sampler(
     private val check: TerrainCheck,
@@ -16,12 +20,12 @@ internal class Sampler(
     private val request: SamplerRequest,
     private val context: SamplerContext,
     private val pool: PoolPath,
-    private val players: List<PlayerPosition>?,
+    private val players: CompletableFuture<List<PlayerPosition>?>,
 ) {
     private var counters = RejectionCounters()
 
     /** The point of the provider, or why there is none (R-LOC-03). */
-    fun run(): SamplingOutcome =
+    fun run(): CompletableFuture<SamplingOutcome> =
         when (request.provider) {
             LocationProvider.POOL -> poolOutcome()
             LocationProvider.CALLER -> callerOutcome()
@@ -30,56 +34,71 @@ internal class Sampler(
         }
 
     /** R-LOC-06: the caller with the offset of `caller`, or a failure when the caller gave no position. */
-    private fun callerOutcome(): SamplingOutcome {
-        val caller = context.caller ?: return fail(RejectionReason.NO_CALLER)
-        return attempts { offsetOf(caller) }
+    private fun callerOutcome(): CompletableFuture<SamplingOutcome> {
+        val caller = context.caller ?: return completedFuture(failure(RejectionReason.NO_CALLER))
+        return attempt(
+            {
+                val offset = pick.inRing(0, 0, request.offset)
+                Candidate(caller.world, caller.x + offset.x, caller.z + offset.z)
+            },
+            request.attempts,
+        )
     }
 
     /** R-LOC-05: the player of the select, then the ring around them. */
-    private fun nearPlayerOutcome(): SamplingOutcome {
-        val player = selectedPlayer() ?: return fail(RejectionReason.NO_PLAYER)
-        return attempts { nearPlayer(player) }
-    }
+    private fun nearPlayerOutcome(): CompletableFuture<SamplingOutcome> =
+        players.thenCompose { offered ->
+            if (offered == null && context.caller == null) {
+                return@thenCompose completedFuture(failure(RejectionReason.CHUNK))
+            }
+            val player =
+                selectedPlayer(offered)
+                    ?: return@thenCompose completedFuture(failure(RejectionReason.NO_PLAYER))
+            attempt(
+                {
+                    val ring = pick.inRing(player.position.x, player.position.z, request.ring)
+                    Candidate(context.world, ring.x, ring.z)
+                },
+                request.attempts,
+            )
+        }
 
-    /** The attempts of the provider, until one candidate passes the checks of R-LOC-02 (R-LOC-03). */
-    private fun attempts(draw: () -> Candidate): SamplingOutcome {
-        repeat(request.attempts) {
-            when (val answer: CheckResult = check.check(draw(), flat = true).join()) {
-                is CheckResult.Passed -> return SamplingOutcome.Found(answer.location)
-                is CheckResult.Rejected -> counters = counters.plus(answer.reason)
+    private fun attempt(
+        draw: () -> Candidate,
+        left: Int,
+    ): CompletableFuture<SamplingOutcome> {
+        if (left <= 0) return completedFuture(failure(null))
+        return check.check(draw(), flat = true).thenCompose { answer ->
+            if (answer is CheckResult.Rejected) {
+                counters = counters.plus(answer.reason)
+                attempt(draw, left - 1)
+            } else {
+                completedFuture(SamplingOutcome.Found((answer as CheckResult.Passed).location))
             }
         }
-        return fail(null)
     }
 
     /** R-LOC-03: a column of the circle or the rectangle of `random_area`. */
-    private fun areaOutcome(): SamplingOutcome =
-        attempts {
-            val column = pick.inArea(request.area)
-            Candidate(context.world, column.x, column.z)
-        }
-
-    private fun offsetOf(caller: Position): Candidate {
-        val offset = pick.inRing(0, 0, request.offset)
-        return Candidate(caller.world, caller.x + offset.x, caller.z + offset.z)
-    }
-
-    private fun nearPlayer(player: PlayerPosition): Candidate {
-        val ring = pick.inRing(player.position.x, player.position.z, request.ring)
-        return Candidate(context.world, ring.x, ring.z)
-    }
+    private fun areaOutcome(): CompletableFuture<SamplingOutcome> =
+        attempt(
+            {
+                val column = pick.inArea(request.area)
+                Candidate(context.world, column.x, column.z)
+            },
+            request.attempts,
+        )
 
     /**
      * The player of `near_player` (R-LOC-05). With `select: random` the caller is the player when there is one, so a
      * command runs around the player who typed it; otherwise the world offers the players.
      */
-    private fun selectedPlayer(): PlayerPosition? {
+    private fun selectedPlayer(offered: List<PlayerPosition>?): PlayerPosition? {
         val caller = context.caller
-        val offered = players?.takeIf { it.isNotEmpty() }
+        val players = offered?.takeIf { it.isNotEmpty() }
         return when {
             request.select == PlayerSelect.RANDOM && caller != null -> PlayerPosition("", caller)
-            offered == null -> null
-            else -> pickPlayer(offered)
+            players == null -> null
+            else -> pickPlayer(players)
         }
     }
 
@@ -92,23 +111,24 @@ internal class Sampler(
         return candidates[pick.between(0, candidates.lastIndex)]
     }
 
-    /** R-LOC-04: a point of the pool by `pick` without the relief checks; a rejected point is out, then the next. */
-    private fun poolOutcome(): SamplingOutcome {
-        var usable = pool.usable()
-        while (usable.isNotEmpty()) {
-            val (index, point) = pool.pick(usable)
-            val answer = check.check(Candidate(point.world, point.x, point.z), flat = false).join()
-            if (answer is CheckResult.Passed) {
+    /** R-LOC-04: the point of the pool by `pick` without the relief checks; a rejected point is out, then the next. */
+    private fun poolOutcome(): CompletableFuture<SamplingOutcome> = poolAttempt(pool.usable())
+
+    private fun poolAttempt(usable: List<PoolPoint>): CompletableFuture<SamplingOutcome> {
+        if (usable.isEmpty()) return completedFuture(failure(RejectionReason.POOL_EXHAUSTED))
+        val (index, point) = pool.pick(usable)
+        return check.check(Candidate(point.world, point.x, point.z), flat = false).thenCompose { answer ->
+            if (answer is CheckResult.Rejected) {
+                counters = counters.plus(answer.reason)
+                poolAttempt(usable.filterIndexed { at, _ -> at != index })
+            } else {
                 pool.use(point)
-                return SamplingOutcome.Found(answer.location.copy(y = point.y))
+                completedFuture(SamplingOutcome.Found((answer as CheckResult.Passed).location.copy(y = point.y)))
             }
-            counters = counters.plus((answer as CheckResult.Rejected).reason)
-            usable = usable.filterIndexed { at, _ -> at != index }
         }
-        return fail(RejectionReason.POOL_EXHAUSTED)
     }
 
-    private fun fail(reason: RejectionReason?): SamplingOutcome {
+    private fun failure(reason: RejectionReason?): SamplingOutcome {
         counters = reason?.let(counters::plus) ?: counters
         return SamplingOutcome.Failed(request.attempts, FailureReport.of(request.name, request.attempts, counters))
     }

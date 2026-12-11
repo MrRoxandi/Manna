@@ -1,8 +1,8 @@
 package dev.roxandi.manna.engine.location
 
-import dev.roxandi.manna.testkit.FakeTerrain
 import dev.roxandi.quill.testkit.SeededRandom
 import dev.roxandi.quill.testkit.VirtualClock
+import java.util.concurrent.CompletableFuture
 
 /**
  * A sampler over [terrain] with a fixed seed and a clock that only a test moves, and the columns the sampler drew.
@@ -32,10 +32,20 @@ internal class Harness(
         state: SamplerState = SamplerState(),
         pool: List<PoolPoint> = emptyList(),
     ): SamplingOutcome {
-        terrain.surfaces.clear()
-        val outcome = sampler.sample(request, SamplerContext(world, caller), state, pool).join()
+        val outcome = start(request, caller, state, pool).join()
         drawn += terrain.surfaces.toList()
         return outcome
+    }
+
+    /** Starts the search of [request] without waiting for it, for a world that has not answered yet. */
+    fun start(
+        request: SamplerRequest,
+        caller: Position? = null,
+        state: SamplerState = SamplerState(),
+        pool: List<PoolPoint> = emptyList(),
+    ): CompletableFuture<SamplingOutcome> {
+        terrain.surfaces.clear()
+        return sampler.sample(request, SamplerContext(world, caller), state, pool)
     }
 
     /** Forgets the columns drawn so far. */

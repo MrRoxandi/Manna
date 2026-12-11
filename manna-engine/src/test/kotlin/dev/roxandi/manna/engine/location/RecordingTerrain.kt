@@ -9,6 +9,10 @@ import java.util.concurrent.CompletableFuture
  *
  * A column without a height is a chunk that did not load: [FakeTerrain.height] stays null there, and the view answers
  * with a failed future so the sampler counts that candidate as [RejectionReason.CHUNK].
+ *
+ * A surface is answered at once unless [deferred] says otherwise: then it answers only when the test completes the
+ * future, the way `getChunkAtAsync` answers on a later tick. That is the pending answer the sampler has to wait for
+ * without blocking the caller.
  */
 class RecordingTerrain(
     private val fake: FakeTerrain = FakeTerrain(),
@@ -57,6 +61,15 @@ class RecordingTerrain(
     /** The queries that answer with a failed future, by the name they are recorded as in [asked]. */
     val failures: MutableSet<String> = HashSet()
 
+    /** Answers every surface with a future the test completes itself, instead of at once. */
+    var deferred: Boolean = false
+
+    /** The surfaces still pending when [deferred] is set, in the order they were asked. */
+    val pending: MutableList<CompletableFuture<Surface>> = ArrayList()
+
+    /** The permission and the worlds each `near_player` query asked with. */
+    val nearQueries: MutableList<Pair<String?, List<String>>> = ArrayList()
+
     /** Puts [block] under the column `x, z`. */
     fun fluidAt(
         x: Int,
@@ -90,18 +103,47 @@ class RecordingTerrain(
         asked += "surface"
         surfaces += x to z
         val top = heights[x to z] ?: fake.height(x, z) ?: height
-        return when (top) {
-            null -> {
+        return when {
+            "surface" in failures -> {
+                CompletableFuture.failedFuture(IllegalStateException("the surface query failed"))
+            }
+
+            deferred -> {
+                val future = CompletableFuture<Surface>()
+                pending += future
+                future
+            }
+
+            top == null -> {
                 CompletableFuture.failedFuture(IllegalStateException("the chunk of $x, $z is not loaded"))
             }
 
             else -> {
-                CompletableFuture.completedFuture(
-                    Surface(top, fluids[x to z] ?: "minecraft:grass_block", fake.biome(x, z) ?: biome),
-                )
+                CompletableFuture.completedFuture(answer(top, x, z))
             }
         }
     }
+
+    /** The height [surface] answers for `x, z` when a deferred future is completed. */
+    fun heightAt(
+        x: Int,
+        z: Int,
+    ): Int? = heights[x to z] ?: fake.height(x, z) ?: height
+
+    /** The surface [surface] answers for `x, z`. */
+    fun surfaceAt(
+        x: Int,
+        z: Int,
+    ): Surface {
+        val top = heightAt(x, z) ?: error("the chunk of $x, $z is not loaded")
+        return answer(top, x, z)
+    }
+
+    private fun answer(
+        top: Int,
+        x: Int,
+        z: Int,
+    ): Surface = Surface(top, fluids[x to z] ?: "minecraft:grass_block", fake.biome(x, z) ?: biome)
 
     override fun skyHeight(world: String): Int = sky
 
@@ -127,12 +169,14 @@ class RecordingTerrain(
 
     override fun playersNear(
         world: String,
-        permission: Long,
+        permission: String?,
+        worlds: List<String>,
     ): CompletableFuture<List<PlayerPosition>> =
         answered("near") {
-            players.filter {
-                it.permissions and permission ==
-                    permission
+            nearQueries += permission to worlds
+            players.filter { player ->
+                player.position.world in worlds &&
+                    (permission == null || permission in player.permissions)
             }
         }
 

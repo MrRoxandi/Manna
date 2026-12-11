@@ -14,8 +14,8 @@ public data class Position(
 public data class PlayerPosition(
     public val name: String,
     public val position: Position,
-    /** Bits of the permissions the provider filters on. */
-    public val permissions: Long = 0,
+    /** The permissions of the player, as a `permission` key of the provider names them. */
+    public val permissions: Set<String> = emptySet(),
     /** The key of `select: most_players_around`. */
     public val playersAround: Int = 0,
     /** The key of `select: fewest_recent_drops`. */
@@ -101,10 +101,14 @@ public interface TerrainView {
         radius: Int,
     ): CompletableFuture<Int>
 
-    /** The players of [world] that the `permission` mask of `near_player` lets through (R-LOC-05). */
+    /**
+     * The players that `near_player` may center on (R-LOC-05): [permission] must hold when it is not null, and a
+     * player of a world outside [worlds] is never offered.
+     */
     public fun playersNear(
         world: String,
-        permission: Long,
+        permission: String?,
+        worlds: List<String>,
     ): CompletableFuture<List<PlayerPosition>>
 }
 
