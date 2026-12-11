@@ -1,0 +1,11 @@
+config-version: 1
+# The profile of loadTest (TESTING section 8): a hundred drops with fast phases and no holds.
+language: en
+timezone: UTC
+storage:
+  file: loadtest.db
+  flush: 5s
+limits:
+  max_active: 120
+perf:
+  soft-limit: 30ms

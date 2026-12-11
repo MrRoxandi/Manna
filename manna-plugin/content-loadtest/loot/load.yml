@@ -1,0 +1,27 @@
+config-version: 1
+rolls: 12..18
+pools:
+  - weight: 30
+    entries:
+      - { item: minecraft:stone, amount: 1..2 }
+      - { item: minecraft:dirt, amount: 1..3 }
+      - { item: minecraft:oak_log, amount: 1..4 }
+      - { item: minecraft:iron_ingot, amount: 1..5 }
+      - { item: minecraft:bread, amount: 1..6 }
+      - { item: minecraft:arrow, amount: 1..7 }
+  - weight: 40
+    entries:
+      - { item: minecraft:stone, amount: 1..2 }
+      - { item: minecraft:dirt, amount: 1..3 }
+      - { item: minecraft:oak_log, amount: 1..4 }
+      - { item: minecraft:iron_ingot, amount: 1..5 }
+      - { item: minecraft:bread, amount: 1..6 }
+      - { item: minecraft:arrow, amount: 1..7 }
+  - weight: 50
+    entries:
+      - { item: minecraft:stone, amount: 1..2 }
+      - { item: minecraft:dirt, amount: 1..3 }
+      - { item: minecraft:oak_log, amount: 1..4 }
+      - { item: minecraft:iron_ingot, amount: 1..5 }
+      - { item: minecraft:bread, amount: 1..6 }
+      - { item: minecraft:arrow, amount: 1..7 }

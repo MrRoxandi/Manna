@@ -32,6 +32,10 @@ class BundledContentTest {
         data.resolve("config.yml").writeText("edited")
         BundledContent.copy(code, data).shouldBeEmpty()
         data.resolve("config.yml").readText() shouldBe "edited"
+
+        // A folder with its own config.yml is not a first start: a missing file stays missing.
+        data.resolve("drops/common.yml").toFile().delete()
+        BundledContent.copy(code, data).shouldBeEmpty()
     }
 
     @Test

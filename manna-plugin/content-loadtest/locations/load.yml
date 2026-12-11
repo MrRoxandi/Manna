@@ -1,0 +1,7 @@
+config-version: 1
+# loadTest places every drop itself; this area only satisfies the types.
+provider: random_area
+worlds: [world]
+center: { x: 0, z: 0 }
+radius: 300
+attempts: 5

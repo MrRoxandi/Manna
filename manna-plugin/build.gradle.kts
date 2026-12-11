@@ -82,7 +82,7 @@ val validateContent by tasks.registering(JavaExec::class) {
         layout.projectDirectory
             .dir("src/main/resources/content")
             .asFile
-    args(content.path, rootProject.file("docs/examples").path)
+    args(content.path, rootProject.file("docs/examples").path, file("content-loadtest").path)
 }
 
 tasks.named("check") {
@@ -92,4 +92,47 @@ tasks.named("check") {
 // The newest 1.21 by default; the supported range is 1.21.4+ and 26.x.
 tasks.runServer {
     minecraftVersion("1.21.11")
+}
+
+// TESTING section 8: a real Paper with the load profile; the driver in Manna writes the report and stops the server.
+val loadTest by tasks.registering(xyz.jpenilla.runpaper.task.RunServer::class) {
+    group = "verification"
+    description = "Runs 100 drops on a real Paper for three minutes; fails when a tick of Manna takes over 30 ms."
+    minecraftVersion("1.21.11")
+    pluginJars(tasks.shadowJar.flatMap { it.archiveFile })
+    val run = layout.buildDirectory.dir("loadtest-run")
+    val report = layout.buildDirectory.file("reports/loadtest/report.md")
+    val profile = file("content-loadtest")
+    runDirectory(run.get().asFile)
+    systemProperty("com.mojang.eula.agree", "true")
+    systemProperty("manna.loadtest", report.get().asFile.path)
+    args("--nogui")
+    doFirst {
+        val dir = run.get().asFile
+        dir.resolve("plugins/Manna").deleteRecursively()
+        dir.resolve("world").deleteRecursively()
+        profile.copyRecursively(dir.resolve("plugins/Manna"))
+        dir.resolve("eula.txt").writeText("eula=true\n")
+        dir.resolve("server.properties").writeText(
+            "level-type=minecraft\\:flat\nonline-mode=false\nspawn-protection=0\nview-distance=4\nsimulation-distance=4\n",
+        )
+        report.get().asFile.delete()
+    }
+    doLast {
+        val text =
+            report
+                .get()
+                .asFile
+                .takeIf { it.exists() }
+                ?.readText() ?: throw GradleException("no load test report")
+        val max =
+            Regex("max_ms=([0-9.]+)")
+                .find(text)
+                ?.groupValues
+                ?.get(1)
+                ?.toDouble()
+                ?: throw GradleException("no max in the report")
+        if (max > 30.0) throw GradleException("R-PERF-01: a tick of Manna took $max ms, over 30 ms")
+        println("loadTest: max $max ms per tick")
+    }
 }

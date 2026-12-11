@@ -1,0 +1,73 @@
+name: nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # TESTING section 8: 100 drops on a real Paper; a tick of Manna over 30 ms fails the run (R-PERF-01).
+  load-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Load test
+        run: ./gradlew :manna-plugin:loadTest --stacktrace
+
+      - name: Report
+        if: ${{ !cancelled() }}
+        run: cat manna-plugin/build/reports/loadtest/report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: loadtest-report
+          path: manna-plugin/build/reports/loadtest/
+          if-no-files-found: warn
+
+  # TESTING section 7: the benchmarks against the targets of manna-benchmarks/BASELINE.md.
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Benchmarks
+        run: ./gradlew :manna-benchmarks:jmh --stacktrace
+
+      - name: Compare with the targets
+        run: |
+          cat manna-benchmarks/build/results/jmh/results.txt >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import re, sys
+          targets = {"machineStep100": 1000, "lootRoll50x9": 50, "revealPlan27": 50,
+                     "scheduleConditions5": 10, "pointCandidate": 20}
+          failed = False
+          for line in open("manna-benchmarks/build/results/jmh/results.txt"):
+              match = re.search(r"MannaBenchmarks\.(\w+)\s+avgt\s+\d+\s+([\d.,]+)", line)
+              if match:
+                  name, score = match.group(1), float(match.group(2).replace(",", "."))
+                  if score > targets[name]:
+                      print(f"{name}: {score} us over the target of {targets[name]} us")
+                      failed = True
+          sys.exit(1 if failed else 0)
+          PY
