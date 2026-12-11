@@ -1,0 +1,28 @@
+seed 1
+  interval 1962 first null
+  slots [24, 22, 25, 6, 11, 3, 26, 0, 18, 21, 1, 20, 10, 17, 8, 15, 19, 2, 4, 14]
+  order [17, 7, 1, 14, 10, 15, 13, 5, 9, 19, 3, 12, 11, 0, 16, 18, 6, 4, 8, 2]
+  rare [legendary, common, common, uncommon, epic, rare, common, legendary, rare, common, rare, common, legendary, common, epic, common, common, epic, uncommon, uncommon]
+  moments [1962, 3924, 5886, 7848, 9810, 11772, 13734, 15696, 17658, 19620, 21582, 23544, 25506, 27468, 29430, 31392, 33354, 35316, 37278, 39240]
+  pauses 0 {}
+  step ticks [39, 39, 39, 39, 40, 39, 39, 39, 40, 39, 39, 39, 40, 39, 39, 39, 40, 39, 39, 39]
+
+
+seed 42
+  interval 1222 first null
+  slots [6, 0, 18, 19, 4, 15, 5, 23, 21, 13, 1, 26, 2, 20, 12, 22, 3, 17, 11, 25]
+  order [3, 9, 11, 14, 6, 13, 7, 19, 15, 2, 8, 0, 16, 18, 4, 5, 17, 1, 10, 12]
+  rare [rare, rare, legendary, uncommon, common, common, common, common, rare, uncommon, uncommon, common, epic, common, epic, legendary, legendary, common, epic, common]
+  moments [1222, 2444, 3666, 4888, 6110, 7332, 8554, 9776, 10998, 12220, 13442, 14664, 15886, 17108, 18330, 19552, 20774, 21996, 23218, 24440]
+  pauses 0 {}
+  step ticks [24, 24, 25, 24, 25, 24, 25, 24, 24, 25, 24, 25, 24, 25, 24, 25, 24, 24, 25, 24]
+
+
+seed 20260611
+  interval 1431 first null
+  slots [20, 13, 8, 23, 5, 4, 0, 10, 6, 9, 7, 12, 1, 2, 25, 17, 15, 16, 19, 14]
+  order [2, 18, 3, 15, 14, 17, 11, 0, 5, 13, 12, 7, 8, 16, 6, 4, 19, 10, 9, 1]
+  rare [uncommon, common, rare, rare, uncommon, legendary, legendary, common, legendary, common, common, common, uncommon, epic, common, epic, common, epic, rare, common]
+  moments [1431, 2862, 4293, 5724, 7155, 8586, 10017, 11448, 12879, 14310, 15741, 17172, 18603, 20034, 21465, 22896, 24327, 25758, 27189, 28620]
+  pauses 0 {}
+  step ticks [28, 29, 28, 29, 29, 28, 29, 28, 29, 29, 28, 29, 29, 28, 29, 28, 29, 29, 28, 29]
