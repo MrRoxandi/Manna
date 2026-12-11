@@ -129,6 +129,13 @@ All notable changes to Manna are documented here. The format follows
   (chunks load with `getChunkAtAsync`, the surface by `MOTION_BLOCKING_NO_LEAVES`), keep `separation` from the active
   drops and log `MN-LOC-001` with the counted reasons when there is no point. The points of the pools are stored in
   the `points` table and read at start.
+- `on:` handlers run in game: every event of a drop runs its handlers whose arguments match, with the targeters
+  `@here`, `@caller`, `@opener`, `@taker`, `@player`, `@viewers`, `@players{r}`, `@world` and `@all`, and the mechanics
+  `message`, `broadcast`, `actionbar`, `title`, `bossbar`, `bossbar_remove`, `sound`, `particles`, `firework`,
+  `lightning`, `explosion`, `effect`, `command` and `end`; delays wait on the server. Texts are keys of `lang/` in the
+  player's language or the server's, or MiniMessage; a missing key warns once (`MN-NTF-001`). `{area}` tells the side
+  and the distance of a square around the point, stable for the drop. Boss bars of `notify` templates follow their
+  `audience` and refresh every second. Players with notifications off get no broadcasts.
 
 ### Changed
 
