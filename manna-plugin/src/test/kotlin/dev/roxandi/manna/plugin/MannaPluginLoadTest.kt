@@ -26,11 +26,17 @@ class MannaPluginLoadTest {
 
     @Test
     fun `the plugin enables, publishes the service and withdraws it on disable`() {
-        val description = PluginDescriptionFile("Manna", "0.1.0", MannaPlugin::class.java.name)
-        val plugin = assertDoesNotThrow { MockBukkit.loadWith(MannaPlugin::class.java, description) }
+        val description = PluginDescriptionFile("Manna", "0.1.0", Mocked::class.java.name)
+        val plugin = assertDoesNotThrow { MockBukkit.loadWith(Mocked::class.java, description) }
+        plugin.commands().name shouldBe "manna"
         server.servicesManager.load(MannaService::class.java).shouldNotBeNull()
 
         assertDoesNotThrow { server.pluginManager.disablePlugin(plugin) }
         server.servicesManager.load(MannaService::class.java) shouldBe null
+    }
+
+    /** The mock server has no command lifecycle; the tree itself is checked instead. */
+    open class Mocked : MannaPlugin() {
+        override fun registerCommands() = Unit
     }
 }

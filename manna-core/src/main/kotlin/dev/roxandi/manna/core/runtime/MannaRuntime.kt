@@ -41,6 +41,9 @@ internal class MannaRuntime(
         heartbeat = null
     }
 
+    /** The work of the last minute, for `/manna debug perf`. */
+    fun report(): PerfReport = budget.report()
+
     /** One tick; public to the module so a test can drive it without a scheduler. */
     fun tick() {
         deadlines.due(clock.nowMillis).forEach { id -> budget.measure(WAKE) { guarded(id, wake) } }

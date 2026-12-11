@@ -1,0 +1,353 @@
+package dev.roxandi.manna.core.command
+
+import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.exceptions.CommandSyntaxException
+import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.action.DropActions
+import dev.roxandi.manna.core.runtime.LoadMeter
+import dev.roxandi.manna.core.runtime.MannaCore
+import dev.roxandi.manna.core.runtime.PointSource
+import dev.roxandi.manna.core.sqlite
+import dev.roxandi.manna.core.storage.DropPoint
+import dev.roxandi.manna.engine.content.MannaDiagnosticCode
+import dev.roxandi.manna.engine.domain.MannaSnapshot
+import dev.roxandi.quill.core.Diagnostic
+import dev.roxandi.quill.core.Severity
+import dev.roxandi.quill.core.SourcePos
+import dev.roxandi.quill.testkit.VirtualClock
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldStartWith
+import io.papermc.paper.command.brigadier.CommandSourceStack
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+import org.bukkit.Location
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Entity
+import org.bukkit.permissions.Permission
+import org.bukkit.permissions.PermissionDefault
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.entity.PlayerMock
+import org.mockbukkit.mockbukkit.plugin.PluginMock
+import org.mockbukkit.mockbukkit.world.WorldMock
+import java.nio.file.Path
+import java.time.Instant
+import java.util.concurrent.CompletableFuture
+
+@Tag("R-CMD-01")
+class MannaCommandsTest {
+    @TempDir
+    lateinit var dir: Path
+
+    private lateinit var server: ServerMock
+    private lateinit var plugin: PluginMock
+    private lateinit var world: WorldMock
+    private lateinit var admin: PlayerMock
+    private lateinit var player: PlayerMock
+    private val clock = VirtualClock()
+    private val point = DropPoint("world", 0.0, 64.0, 0.0)
+    private val dispatcher = CommandDispatcher<CommandSourceStack>()
+    private var running: MannaCore? = null
+    private var restart: Instant? = null
+    private var reloadDiagnostics = emptyList<Diagnostic>()
+    private var reloads = 0
+
+    private val free =
+        EXAMPLES_COMPILED.snapshot!!.let { base ->
+            base.copy(
+                drops = base.drops.mapValues { (_, type) -> type.copy(conditions = emptyList()) },
+                schedules = base.schedules.mapValues { (_, schedule) -> schedule.copy(enabled = true) },
+            )
+        }
+
+    private val host =
+        object : CommandHost {
+            override val core get() = running
+
+            override fun validate() = reloadDiagnostics
+
+            override fun reload(): List<Diagnostic> {
+                if (reloadDiagnostics.none { it.severity == Severity.ERROR }) reloads++
+                return reloadDiagnostics
+            }
+
+            override fun announceRestart(at: Instant?) {
+                restart = at
+            }
+        }
+
+    private class Source(
+        private val sender: CommandSender,
+        private val at: Location,
+    ) : CommandSourceStack {
+        override fun getLocation() = at
+
+        override fun getSender() = sender
+
+        override fun getExecutor(): Entity? = sender as? Entity
+
+        override fun withLocation(location: Location): CommandSourceStack = Source(sender, location)
+
+        override fun withExecutor(executor: Entity): CommandSourceStack = this
+    }
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+        plugin = MockBukkit.createMockPlugin("Manna")
+        world = server.addSimpleWorld("world")
+        admin = server.addPlayer("Admin").also { it.isOp = true }
+        player = server.addPlayer("Steve").also { it.isOp = false }
+        // R-CMD-02: as paper-plugin.yml declares it, every player may use the player commands.
+        server.pluginManager.addPermission(Permission(MannaCommands.PLAYER, PermissionDefault.TRUE))
+        admin.teleport(Location(world, 10.0, 70.0, 10.0))
+        dispatcher.root.addChild(MannaCommands(host).tree())
+    }
+
+    @AfterEach
+    fun tearDown() {
+        running?.stop()
+        MockBukkit.unmock()
+    }
+
+    private fun core(snapshot: MannaSnapshot = free): MannaCore =
+        MannaCore(
+            plugin = plugin,
+            snapshot = snapshot,
+            handlers = EXAMPLES_COMPILED.handlers,
+            database = sqlite(dir),
+            clock = clock,
+            restartAt = { restart },
+            points = PointSource { _, _ -> CompletableFuture.completedFuture(point) },
+            load = LoadMeter({ 20.0 }, { 5.0 }),
+        ).also {
+            it.start(emptyList(), emptyMap())
+            running = it
+        }
+
+    private fun said(sender: PlayerMock): List<String> =
+        generateSequence { sender.nextComponentMessage() }
+            .map { PlainTextComponentSerializer.plainText().serialize(it) }
+            .toList()
+
+    private fun run(
+        command: String,
+        sender: PlayerMock = admin,
+    ): List<String> {
+        dispatcher.execute(command, Source(sender, sender.location))
+        return said(sender)
+    }
+
+    private fun suggestions(
+        command: String,
+        sender: PlayerMock = admin,
+    ): List<String> {
+        val parse = dispatcher.parse(command, Source(sender, sender.location))
+        return dispatcher
+            .getCompletionSuggestions(parse)
+            .get()
+            .list
+            .map { it.text }
+    }
+
+    @Test
+    @Tag("R-CMD-02")
+    fun `a player without the permission sees no admin command, and every player has next and notify`() {
+        core()
+        assertThrows<CommandSyntaxException> { run("manna list", player) }
+        assertThrows<CommandSyntaxException> { run("manna start common", player) }
+        // The client sees only the branches it may use; the dispatcher itself suggests every literal.
+        val source = Source(player, player.location)
+        dispatcher.root
+            .getChild("manna")
+            .children
+            .filter { it.canUse(source) }
+            .map { it.name } shouldBe
+            listOf("next", "notify")
+
+        run("manna notify off", player) shouldBe listOf("notifications off")
+        DropActions.isMuted(player) shouldBe true
+        run("manna notify on", player) shouldBe listOf("notifications on")
+        DropActions.isMuted(player) shouldBe false
+    }
+
+    @Test
+    fun `the arguments suggest the types, the drops, the schedules and the tables`() {
+        val core = core()
+        suggestions("manna start ").shouldContainAll(free.drops.keys.toList())
+        suggestions("manna start leg") shouldBe listOf("legendary")
+        suggestions("manna schedule pause ").shouldContainAll(
+            core.schedules.states.keys
+                .toList(),
+        )
+        suggestions("manna loot roll ").shouldContainAll(free.loot.keys.toList())
+
+        run("manna start common here")
+        val id =
+            core.manager.drops
+                .single()
+                .id.value
+        suggestions("manna stop ") shouldBe listOf("all", id).sorted()
+        suggestions("manna info ") shouldBe listOf(id)
+    }
+
+    @Test
+    @Tag("R-CMD-03")
+    fun `start creates a drop here, at a point or near a player, and stop ends it`() {
+        val core = core()
+        run("manna start common here").joinToString(" | ") shouldContain "created"
+        core.manager.drops
+            .single()
+            .point shouldBe DropPoint("world", 10.0, 70.0, 10.0)
+
+        run("manna start common at 1 2 3 --now")
+        core.manager.drops.map { it.point } shouldContain DropPoint("world", 1.0, 2.0, 3.0)
+
+        player.teleport(Location(world, 50.0, 64.0, 50.0))
+        run("manna start common near Steve --force")
+        core.manager.drops.map { it.point } shouldContain DropPoint("world", 50.0, 64.0, 50.0)
+        run("manna start common near Nobody") shouldBe listOf("no player Nobody")
+        run("manna start nothing").joinToString(" | ") shouldContain "does not exist"
+        run("manna start common").joinToString(" | ") shouldContain "created"
+
+        run("manna list").size shouldBe 4
+        val id =
+            core.manager.drops
+                .first()
+                .id.value
+        run("manna info $id").first() shouldStartWith id
+        run("manna info nothing") shouldBe listOf("no drop nothing")
+        run("manna tp $id")
+        run("manna stop $id --keep-loot") shouldBe listOf("stopped 1")
+        run("manna stop all") shouldBe listOf("stopped 3")
+        run("manna stop nothing") shouldBe listOf("no drop nothing")
+        run("manna list") shouldBe listOf("no active drops")
+    }
+
+    @Test
+    @Tag("R-CMD-03")
+    fun `start --force skips the conditions of the type but never max_active`() {
+        val strict = EXAMPLES_COMPILED.snapshot!!.let { it.copy(config = it.config.copy(maxActive = 1)) }
+        val core = core(strict)
+        run("manna start storm here").joinToString(" | ") shouldContain "no drop"
+        run("manna start storm here --force").joinToString(" | ") shouldContain "created"
+        run("manna start storm here --force").joinToString(" | ") shouldContain "no drop"
+        core.manager.size shouldBe 1
+    }
+
+    @Test
+    @Tag("R-SCH-08")
+    fun `schedules pause, resume, skip and tell the next moment`() {
+        val core = core()
+        val id =
+            core.schedules.states.keys
+                .first()
+        run("manna schedule pause $id") shouldBe listOf("$id: pause")
+        core.schedules.states
+            .getValue(id)
+            .paused shouldBe true
+        run("manna schedule list").first { it.startsWith(id) } shouldContain "paused"
+        run("manna schedule next $id").first() shouldContain "paused"
+        run("manna schedule resume $id") shouldBe listOf("$id: resume")
+        run("manna schedule skip $id") shouldBe listOf("$id: skip")
+        run("manna schedule next $id").last() shouldContain "active drops 0"
+        run("manna schedule next nothing") shouldBe listOf("no schedule nothing")
+        run("manna schedule pause nothing") shouldBe listOf("no schedule nothing")
+        run("manna next", player).first() shouldContain " at "
+    }
+
+    @Test
+    @Tag("R-LOC-04")
+    fun `points are added at the sender, listed, shown and removed`() {
+        val core = core()
+        run("manna points list") shouldBe listOf("no pools")
+        run("manna points add arena a1") shouldBe listOf("arena/a1 added")
+        run("manna points add arena a2")
+        core.poolPoints.size shouldBe 2
+        run("manna points list") shouldBe listOf("arena: 2")
+        run("manna points show arena").first() shouldBe "a1 world 10 70 10"
+        run("manna points show nothing") shouldBe listOf("no points")
+        run("manna points remove arena a1") shouldBe listOf("arena/a1 removed")
+        run("manna points remove arena a1") shouldBe listOf("no point arena/a1")
+        core.store.flush().get()
+        core.store
+            .read { it.loadPoints() }
+            .get()
+            .map { it.id } shouldBe listOf("a2")
+    }
+
+    @Test
+    fun `loot roll sums a table and tells a missing one`() {
+        core()
+        val table = free.loot.keys.first()
+        run("manna loot roll $table 5").first() shouldBe "5 rolls of $table"
+        run("manna loot roll $table").first() shouldBe "1 rolls of $table"
+        run("manna loot roll nothing") shouldBe listOf("no table nothing")
+    }
+
+    @Test
+    @Tag("R-CMD-04")
+    fun `validate and reload report the diagnostics, and a reload with errors changes nothing`() {
+        core()
+        run("manna validate") shouldBe listOf("valid")
+        run("manna reload") shouldBe listOf("reloaded")
+        reloads shouldBe 1
+        reloadDiagnostics =
+            listOf(Diagnostic(MannaDiagnosticCode.STORAGE_MIGRATION, "broken", SourcePos("x.yml", 1, 1)))
+        run("manna reload").joinToString(" | ") shouldContain "broken"
+        reloads shouldBe 1
+    }
+
+    @Test
+    @Tag("R-COND-04")
+    fun `restart-at takes a clock time or a duration, and cancel clears it`() {
+        core()
+        run("manna restart-at 30m").joinToString(" | ") shouldContain "restart announced"
+        restart shouldBe Instant.ofEpochMilli(clock.nowMillis).plusSeconds(1800)
+        run("manna restart-at 1h 30m")
+        restart shouldBe Instant.ofEpochMilli(clock.nowMillis).plusSeconds(5400)
+        run("manna restart-at 23:59").joinToString(" | ") shouldContain "restart announced"
+        run("manna restart-at 0:00").joinToString(" | ") shouldContain "restart announced"
+        run("manna restart-at 25:00") shouldBe listOf("not a time: 25:00")
+        run("manna restart-at soon") shouldBe listOf("not a time: soon")
+        run("manna restart-at cancel") shouldBe listOf("no restart announced")
+        restart shouldBe null
+    }
+
+    @Test
+    @Tag("R-DROP-11")
+    fun `log shows the audit, debug traces the steps and perf reports the tick`() {
+        val core = core()
+        run("manna start common here")
+        val drop = core.manager.drops.single()
+        val id = drop.id.value
+        run("manna debug $id") shouldBe listOf("tracing $id")
+        core.manager.stop(drop.id, "test")
+        said(admin).first() shouldStartWith id
+        run("manna debug $id") shouldBe listOf("not tracing $id")
+        run("manna debug perf").first() shouldContain "ticks"
+
+        core.store.flush().get()
+        dispatcher.execute("manna log $id", Source(admin, admin.location))
+        core.store.read { }.get()
+        said(admin).isNotEmpty() shouldBe true
+    }
+
+    @Test
+    fun `without a running core every command says so`() {
+        run("manna list") shouldBe listOf("no active drops")
+        run("manna stop all") shouldBe listOf("Manna is not running")
+        run("manna debug perf") shouldBe listOf("Manna is not running")
+        run("manna schedule next x") shouldBe listOf("Manna is not running")
+        run("manna next") shouldBe listOf("no drop is scheduled")
+        run("manna notify on") shouldBe listOf("notifications on")
+    }
+}

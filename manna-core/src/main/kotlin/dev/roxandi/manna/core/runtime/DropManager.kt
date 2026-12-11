@@ -55,6 +55,9 @@ internal class ActiveDrop(
     /** Who took each loot index and when (R-PROT-06). */
     val takenBy: MutableMap<Int, Taken> = HashMap()
 
+    /** `/manna stop --keep-loot`: the rest carries over whatever the type says (DSL section 16). */
+    var keepLoot: Boolean = false
+
     /** Puts the rolled [prepared] loot in the drop and its machine. */
     fun prepare(prepared: PreparedLoot) {
         loot = prepared
@@ -153,6 +156,7 @@ internal class DropManager(
         type: DropType,
         point: DropPoint,
         caller: String,
+        skipAnnounce: Boolean = false,
     ): CreateResult {
         val now = clock.nowMillis
         refusal(type, now)?.let { return CreateResult.Refused(it) }
@@ -163,7 +167,10 @@ internal class DropManager(
             ActiveDrop(
                 id = id,
                 type = type,
-                context = catalog.context(type),
+                context =
+                    catalog.context(type).let {
+                        if (skipAnnounce) it.copy(rules = it.rules.copy(announceEnabled = false)) else it
+                    },
                 typeHash = catalog.hash(type),
                 point = point,
                 seed = seed,
@@ -188,11 +195,18 @@ internal class DropManager(
         input: DropInput,
     ): StepResult? = active[id]?.let { step(it, input) }
 
-    /** Ends [id] with [reason], as `/manna stop` does. */
+    /** Ends [id] with [reason], as `/manna stop` does; [keepLoot] carries the rest over. */
     fun stop(
         id: DropId,
         reason: String? = null,
-    ): StepResult? = input(id, DropInput.Command(stop = true, reason = reason, at = clock.nowMillis))
+        keepLoot: Boolean = false,
+    ): StepResult? {
+        active[id]?.keepLoot = keepLoot
+        return input(id, DropInput.Command(stop = true, reason = reason, at = clock.nowMillis))
+    }
+
+    /** Sees every step of every drop: `/manna debug <id>`. */
+    var trace: ((ActiveDrop, DropInput, StepResult) -> Unit)? = null
 
     /**
      * Brings back the drops stored before a restart (R-PERS-02, R-PERS-03). A drop whose type is gone from the config
@@ -310,6 +324,7 @@ internal class DropManager(
         val result = rollIfLanding(drop, input)
         drop.state = result.state
         applier.apply(drop, result.intents)
+        trace?.invoke(drop, input, result)
         val now = input.at
         if (result.state.isEnded) {
             finish(drop, now)
@@ -389,7 +404,7 @@ internal class DropManager(
                 .orEmpty()
                 .filter { it.index !in drop.takenBy }
         if (left.isEmpty()) return
-        when (drop.type.leftover) {
+        when (if (drop.keepLoot) Leftover.CARRY_OVER else drop.type.leftover) {
             Leftover.DISCARD -> {
                 left.forEach { drop.takenBy[it.index] = Taken(GONE_DISCARDED, now) }
             }
