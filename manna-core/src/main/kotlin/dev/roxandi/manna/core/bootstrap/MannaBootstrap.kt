@@ -1,6 +1,9 @@
 package dev.roxandi.manna.core.bootstrap
 
+import com.mojang.brigadier.tree.LiteralCommandNode
 import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.core.command.CommandHost
+import dev.roxandi.manna.core.command.MannaCommands
 import dev.roxandi.manna.core.runtime.MannaCore
 import dev.roxandi.manna.core.runtime.serverClock
 import dev.roxandi.manna.core.storage.MannaDatabase
@@ -13,9 +16,12 @@ import dev.roxandi.manna.engine.content.MannaDiagnosticCode
 import dev.roxandi.manna.engine.domain.MannaConfig
 import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.schedule.ScheduleState
+import dev.roxandi.quill.core.Diagnostic
 import dev.roxandi.quill.core.Severity
+import io.papermc.paper.command.brigadier.CommandSourceStack
 import org.bukkit.plugin.ServicePriority
 import org.bukkit.plugin.java.JavaPlugin
+import java.time.Instant
 import java.util.logging.Level
 
 /**
@@ -32,8 +38,15 @@ public class MannaBootstrap(
 
     /** Runs the enable steps in the order of ARCHITECTURE 3.2.1-3.2.5; a failed migration disables the plugin. */
     public fun enable() {
+        start(MannaContentCompiler().compile(plugin.dataFolder.toPath()))
+    }
+
+    /** The `/manna` tree (DSL section 16); the plugin registers it with the commands of Paper. */
+    public fun commands(): LiteralCommandNode<CommandSourceStack> = MannaCommands(commands).tree()
+
+    private fun start(result: MannaCompileResult) {
         // 3.2.2: compile the content into a snapshot; errors keep the plugin running with no types.
-        val snapshot = compileContent()
+        val snapshot = compileContent(result)
         // 3.2.3: open the database and run the schema migrations.
         val opened = openStorage(snapshot.config) ?: return
         // 3.2.4 and 3.2.5: restore the drops and the schedules, then start the runtime.
@@ -61,8 +74,28 @@ public class MannaBootstrap(
         unregisterService()
     }
 
-    private fun compileContent(): MannaSnapshot {
-        val result = MannaContentCompiler().compile(plugin.dataFolder.toPath())
+    private val commands =
+        object : CommandHost {
+            override val core: MannaCore? get() = this@MannaBootstrap.core
+
+            override fun validate(): List<Diagnostic> =
+                MannaContentCompiler().compile(plugin.dataFolder.toPath()).diagnostics
+
+            // R-CMD-04: content with errors keeps the running snapshot; else the core restarts on the new one.
+            override fun reload(): List<Diagnostic> {
+                val result = MannaContentCompiler().compile(plugin.dataFolder.toPath())
+                if (result.hasErrors()) return result.diagnostics
+                disable()
+                start(result)
+                return result.diagnostics
+            }
+
+            override fun announceRestart(at: Instant?) {
+                services.announceRestart(at)
+            }
+        }
+
+    private fun compileContent(result: MannaCompileResult): MannaSnapshot {
         compiled = result
         result.diagnostics.forEach { diagnostic ->
             val level = if (diagnostic.severity == Severity.ERROR) Level.SEVERE else Level.WARNING

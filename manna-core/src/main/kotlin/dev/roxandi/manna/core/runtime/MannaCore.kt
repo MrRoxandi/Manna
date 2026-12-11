@@ -67,10 +67,10 @@ internal fun interface PointSource {
 @Suppress("LongParameterList")
 internal class MannaCore(
     private val plugin: Plugin,
-    private val snapshot: MannaSnapshot,
+    val snapshot: MannaSnapshot,
     private val handlers: Map<String, HandlerSet>,
     database: MannaDatabase,
-    private val clock: Clock,
+    internal val clock: Clock,
     restartAt: () -> Instant?,
     points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
@@ -134,6 +134,8 @@ internal class MannaCore(
             visuals = carriers::visuals,
         )
 
+    internal val loot = LootPreparer(snapshot.loot)
+
     val manager: DropManager =
         DropManager(
             clock = clock,
@@ -149,7 +151,7 @@ internal class MannaCore(
             },
             maxActive = config.maxActive,
             logger = logger,
-            preparer = LootPreparer(snapshot.loot),
+            preparer = loot,
             checks = runtime.checks,
             hooks =
                 object : DropHooks {
@@ -307,18 +309,31 @@ internal class MannaCore(
     }
 
     /** Creates a drop for a firing; without a point the firing is lost and logged. */
-    fun spawn(request: SpawnRequest) {
+    fun spawn(request: SpawnRequest) = start(request)
+
+    /**
+     * Creates a drop of a type at [at], or at a point of its provider (R-CMD-03); [force] skips the conditions of the
+     * type, never `max_active`. [reply] hears the outcome.
+     */
+    fun start(
+        request: SpawnRequest,
+        at: DropPoint? = null,
+        force: Boolean = false,
+        now: Boolean = false,
+        reply: (String) -> Unit = logger::info,
+    ) {
         val type = snapshot.drops[request.typeId]
         if (type == null) {
-            logger.warning("${request.caller}: type ${request.typeId} does not exist")
+            reply("${request.caller}: type ${request.typeId} does not exist")
             return
         }
-        points.pick(type, request.caller).whenComplete { point, failure ->
+        val search = at?.let { CompletableFuture.completedFuture<DropPoint?>(it) } ?: points.pick(type, request.caller)
+        search.whenComplete { point, failure ->
             onMain {
                 when {
                     failure != null -> logger.log(Level.WARNING, "${request.caller}: the point search failed", failure)
-                    point == null -> logger.warning("${request.caller}: no point for ${type.id}")
-                    else -> create(type, point, request.caller)
+                    point == null -> reply("${request.caller}: no point for ${type.id}")
+                    else -> create(type, point, request.caller, force, now, reply)
                 }
             }
         }
@@ -334,17 +349,20 @@ internal class MannaCore(
         type: DropType,
         point: DropPoint,
         caller: String,
+        force: Boolean,
+        now: Boolean,
+        reply: (String) -> Unit,
     ) {
         val context = ConditionContext(collect(), spawnFacts(point, caller))
         val result =
-            if (conditions.all(ConditionKind.SPAWN, type.conditions, context)) {
-                manager.create(type, point, caller)
+            if (force || conditions.all(ConditionKind.SPAWN, type.conditions, context)) {
+                manager.create(type, point, caller, now)
             } else {
                 CreateResult.Refused("its conditions do not hold at $point")
             }
         when (result) {
-            is CreateResult.Created -> logger.info("$caller: drop ${result.drop.id} of ${type.id} created")
-            is CreateResult.Refused -> logger.info("$caller: no drop of ${type.id}, ${result.reason}")
+            is CreateResult.Created -> reply("$caller: drop ${result.drop.id} of ${type.id} created")
+            is CreateResult.Refused -> reply("$caller: no drop of ${type.id}, ${result.reason}")
         }
     }
 

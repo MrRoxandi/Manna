@@ -136,6 +136,12 @@ All notable changes to Manna are documented here. The format follows
   player's language or the server's, or MiniMessage; a missing key warns once (`MN-NTF-001`). `{area}` tells the side
   and the distance of a square around the point, stable for the drop. Boss bars of `notify` templates follow their
   `audience` and refresh every second. Players with notifications off get no broadcasts.
+- `/manna` commands on Brigadier with suggestions of types, drops, schedules, pools and tables: `start` (`here`,
+  `at x y z [world]`, `near <player>`, `--now`, `--force`; `max_active` always holds), `stop <id|all> [--keep-loot]`,
+  `list`, `info`, `tp`, `schedule list|pause|resume|skip|next`, `points add|remove|list|show`, `loot roll`,
+  `validate`, `reload` (content with errors keeps the running one), `restart-at`, `log`, `debug <id>`, `debug perf`,
+  `next` and `notify on|off`. Permissions are declared in `paper-plugin.yml`: `manna.admin.*` for operators,
+  `manna.player` and `manna.flare.*` for everybody.
 
 ### Changed
 

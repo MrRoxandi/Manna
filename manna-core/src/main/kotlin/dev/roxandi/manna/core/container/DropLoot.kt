@@ -92,6 +92,12 @@ internal class LootPreparer(
         test: (String) -> Boolean = { false },
     ): List<LootItem> = roller(test).roll(type.loot, SeededRandom(seed).fork(LootRoller.LOOT_KEY)).map(LootItem::of)
 
+    /** Rolls the table [id] alone, as `/manna loot roll` does; null without such a table. */
+    fun rollTable(
+        id: String,
+        seed: Long,
+    ): List<LootItem>? = tables[id]?.let { table -> roller { false }.roll(table, SeededRandom(seed)).map(LootItem::of) }
+
     /** The plan of [items], the same for the same seed before and after a restart. */
     fun plan(
         type: DropType,

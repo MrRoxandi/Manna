@@ -7,3 +7,36 @@ description: Air drops that fall, land and reveal their loot gradually.
 authors:
   - Roxandi
 website: https://github.com/MrRoxandi/Manna
+permissions:
+  manna.admin:
+    description: Every command of an administrator.
+    default: op
+    children:
+      manna.admin.start: true
+      manna.admin.stop: true
+      manna.admin.list: true
+      manna.admin.schedule: true
+      manna.admin.points: true
+      manna.admin.loot: true
+      manna.admin.flare: true
+      manna.admin.reload: true
+      manna.admin.restart: true
+      manna.admin.log: true
+      manna.admin.debug: true
+  manna.admin.start: { default: op }
+  manna.admin.stop: { default: op }
+  manna.admin.list: { default: op }
+  manna.admin.schedule: { default: op }
+  manna.admin.points: { default: op }
+  manna.admin.loot: { default: op }
+  manna.admin.flare: { default: op }
+  manna.admin.reload: { default: op }
+  manna.admin.restart: { default: op }
+  manna.admin.log: { default: op }
+  manna.admin.debug: { default: op }
+  manna.player:
+    description: "/manna next and /manna notify."
+    default: true
+  manna.flare.*:
+    description: Every flare.
+    default: true
