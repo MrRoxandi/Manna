@@ -5,13 +5,18 @@ package dev.roxandi.manna.engine.content
 
 import dev.roxandi.manna.engine.domain.MannaConfig
 import dev.roxandi.manna.engine.domain.NotifyType
+import dev.roxandi.manna.engine.schedule.ScheduleScope
 import dev.roxandi.quill.core.CompiledObject
 import dev.roxandi.quill.core.ContentSnapshot
+import dev.roxandi.quill.core.DiagnosticCode
 import dev.roxandi.quill.core.DiagnosticSink
 import dev.roxandi.quill.core.MapNode
 import dev.roxandi.quill.core.RawNode
 import dev.roxandi.quill.core.ScalarNode
 import dev.roxandi.quill.core.SourcePos
+import dev.roxandi.quill.core.SystemClock
+import dev.roxandi.quill.expr.DurationUnit
+import dev.roxandi.quill.expr.ExpressionCompiler
 
 /**
  * The checks of Manna that the schema cannot express: references between categories, nested loot cycles, schedule
@@ -88,6 +93,12 @@ internal class MannaLint(
             report(MannaDiagnosticCode.SCHEDULE_TRIGGER, message, tree.pos, "keep exactly one of them")
         }
         val pick = reader.map(tree["pick"]) ?: return
+        checkPickWeights(pick)
+        checkExpressions(tree)
+        flushExpressions()
+    }
+
+    private fun checkPickWeights(pick: MapNode) {
         val weights = pick.entries.values.mapNotNull { reader.numberOrNull(it.value) }
         if (weights.size == pick.entries.size && weights.all { it == 0.0 }) {
             report(
@@ -96,6 +107,20 @@ internal class MannaLint(
                 pick.pos,
                 "the schedule can never choose a type",
             )
+        }
+    }
+
+    // R-COND-02: the conditions and the weights of a schedule read the schedule context only.
+    private fun checkExpressions(tree: MapNode) {
+        val compiler = ExpressionCompiler(ScheduleScope.always(), SystemClock(), DurationUnit.MILLIS) {}
+        reader.list(tree["conditions"]).forEach { node ->
+            val text = reader.text(node) ?: return@forEach
+            compiler.condition(text, node.pos, expressionProblems)
+        }
+        reader.map(tree["pick"])?.entries?.values?.forEach { node ->
+            val text = reader.text(node.value) ?: return@forEach
+            val formula = if (text.trim().startsWith("=")) text.trim().drop(1) else text
+            compiler.formula(formula, node.value.pos, expressionProblems)
         }
     }
 
@@ -215,6 +240,20 @@ internal class MannaLint(
         hint: String? = null,
     ) {
         sink.report(problem(code, message, pos, hint))
+    }
+
+    // A condition outside the schedule context is MN-COND-001 (R-COND-02); any other problem of Quill keeps its code.
+    private val expressionProblems: DiagnosticSink = DiagnosticSink()
+
+    // The problems of an expression sink go to the content sink, an unknown name as MN-COND-001.
+    private fun flushExpressions() {
+        expressionProblems.diagnostics.forEach { diagnostic ->
+            if (diagnostic.code == DiagnosticCode.EXPR_UNKNOWN_NAME) {
+                report(MannaDiagnosticCode.CONDITION_CONTEXT, diagnostic.message, diagnostic.pos, diagnostic.hint)
+            } else {
+                sink.report(diagnostic)
+            }
+        }
     }
 
     private companion object {
