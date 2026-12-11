@@ -1,12 +1,15 @@
 package dev.roxandi.manna.core.container
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.core.audit.Anomalies
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.DropText
 import dev.roxandi.manna.core.runtime.IntentApplier
 import dev.roxandi.manna.core.storage.AuditRow
 import dev.roxandi.manna.core.storage.Taken
 import dev.roxandi.manna.engine.domain.ContainerKind
+import dev.roxandi.manna.engine.limit.AnomalyDetector
+import dev.roxandi.manna.engine.limit.AnomalySettings
 import dev.roxandi.manna.engine.limit.TakeDecision
 import dev.roxandi.manna.engine.limit.TakeLimit
 import dev.roxandi.manna.engine.limit.TakeLimiter
@@ -56,6 +59,14 @@ internal interface ContainerHost {
 
     fun audit(row: AuditRow)
 
+    /** Raises `anomaly{flag}` of [drop] (R-AUD-03). */
+    fun anomaly(
+        drop: DropId,
+        player: String,
+        flag: String,
+        details: String,
+    )
+
     /** Runs [task] after [ticks] ticks, in the region of [location]. */
     fun later(
         location: Location,
@@ -83,11 +94,16 @@ internal class VirtualContainers(
     private val server: Server,
     private val host: ContainerHost,
     private val clock: Clock,
+    anomalySettings: AnomalySettings = AnomalySettings(),
     private val rewards: RewardRunner,
 ) : IntentApplier,
     Listener {
     private val holders = HashMap<DropId, DropHolder>()
     private val limiters = HashMap<DropId, TakeLimiter>()
+    private val anomalies =
+        Anomalies(AnomalyDetector(anomalySettings), host::audit) { drop, player, flag, details ->
+            host.anomaly(drop, player, flag, details)
+        }
 
     fun inventory(id: DropId): Inventory? = holders[id]?.contents
 
@@ -217,9 +233,14 @@ internal class VirtualContainers(
         val limiter = limiters.getOrPut(drop.id) { TakeLimiter(limit(drop)) }
         val decision = limiter.check(player.name, now, shown)
         val refused = (decision as? TakeDecision.Deny)?.reason?.key
+        if (refused != null) {
+            host.audit(AuditRow(drop.id.value, player.name, "deny", "slot $slot: $refused", now))
+            anomalies.denied(drop.id, player.name, now)
+        }
         val result = host.input(drop.id, DropInput.TakeAttempt(player.name, slot, kind, now, refused)) ?: return
         if (result.intents.any { it is Intent.AllowTake && it.player == player.name && it.slot == slot }) {
             limiter.record(player.name, now)
+            anomalies.take(drop.id, player.name, now - shown, now)
         }
     }
 
@@ -311,6 +332,7 @@ internal class VirtualContainers(
 
     private fun close(id: DropId) {
         limiters -= id
+        anomalies.forget(id)
         val holder = holders.remove(id) ?: return
         holder.contents.viewers
             .toList()

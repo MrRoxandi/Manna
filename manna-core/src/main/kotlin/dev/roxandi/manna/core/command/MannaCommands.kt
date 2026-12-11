@@ -61,8 +61,21 @@ internal class MannaCommands(
             ).then(
                 literal("reload").requires(perm(RELOAD)).executes { reply(it, diagnostics(host.reload(), "reloaded")) },
             ).then(admin.restartAt())
-            .then(literal("log").requires(perm(LOG)).then(dropId().executes(::log)))
-            .then(admin.debug())
+            .then(
+                literal("log")
+                    .requires(perm(LOG))
+                    .then(
+                        literal("player").then(
+                            word("player")
+                                .executes { logPlayer(it, DEFAULT_LOG_DAYS) }
+                                .then(
+                                    integer(
+                                        "days",
+                                    ).executes { logPlayer(it, IntegerArgumentType.getInteger(it, "days")) },
+                                ),
+                        ),
+                    ).then(dropId().executes(::log)),
+            ).then(admin.debug())
             .then(literal("next").requires(perm(PLAYER)).executes { reply(it, inspect.next()) })
             .then(
                 literal("notify")
@@ -74,6 +87,14 @@ internal class MannaCommands(
     // The audit is read on the storage thread; the sender may be told from there.
     private fun log(context: CommandContext<CommandSourceStack>): Int {
         inspect.log(arg(context, ID)).thenAccept { reply(context, it) }
+        return 1
+    }
+
+    private fun logPlayer(
+        context: CommandContext<CommandSourceStack>,
+        days: Int,
+    ): Int {
+        inspect.player(arg(context, "player"), days).thenAccept { reply(context, it) }
         return 1
     }
 
@@ -102,6 +123,7 @@ internal class MannaCommands(
         const val RELOAD = "manna.admin.reload"
         const val RESTART = "manna.admin.restart"
         const val LOG = "manna.admin.log"
+        const val DEFAULT_LOG_DAYS = 7
         const val DEBUG = "manna.admin.debug"
         const val PLAYER = "manna.player"
         const val ID = "id"

@@ -58,6 +58,7 @@ class VirtualContainersTest {
     private val results = mutableListOf<StepResult>()
     private val audit = mutableListOf<AuditRow>()
     private val later = mutableListOf<() -> Unit>()
+    private val anomalies = mutableListOf<String>()
     private val rewards = mutableListOf<Pair<String, List<String>>>()
     private val catalog = SnapshotCatalog(EXAMPLES_COMPILED.snapshot!!, EXAMPLES_COMPILED.handlers)
 
@@ -80,6 +81,15 @@ class VirtualContainersTest {
 
             override fun audit(row: AuditRow) {
                 audit += row
+            }
+
+            override fun anomaly(
+                drop: DropId,
+                player: String,
+                flag: String,
+                details: String,
+            ) {
+                anomalies += "$player $flag"
             }
 
             override fun later(
@@ -248,6 +258,24 @@ class VirtualContainersTest {
         clock.advance(200.milliseconds)
         click(alex, 1)
         alex.count(Material.BREAD) shouldBe 8
+    }
+
+    @Test
+    @Tag("R-AUD-01")
+    @Tag("R-AUD-02")
+    @Tag("R-AUD-03")
+    @Tag("S-06")
+    fun `refusals are audited and the fifth one raises rate_limited once`() {
+        opened()
+        click(alex, 0)
+        repeat(8) {
+            clock.advance(20.milliseconds)
+            click(alex, 1)
+        }
+
+        (audit.count { it.action == "deny" && it.player == "Alex" } >= 5) shouldBe true
+        audit.filter { it.action == "anomaly" }.map { it.flags } shouldBe listOf("rate_limited")
+        anomalies shouldBe listOf("Alex rate_limited")
     }
 
     @Test

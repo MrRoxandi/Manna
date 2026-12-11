@@ -8,6 +8,7 @@ import dev.roxandi.manna.core.runtime.LoadMeter
 import dev.roxandi.manna.core.runtime.MannaCore
 import dev.roxandi.manna.core.runtime.PointSource
 import dev.roxandi.manna.core.sqlite
+import dev.roxandi.manna.core.storage.AuditRow
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.engine.content.MannaDiagnosticCode
 import dev.roxandi.manna.engine.domain.MannaSnapshot
@@ -339,6 +340,44 @@ class MannaCommandsTest {
         dispatcher.execute("manna log $id", Source(admin, admin.location))
         core.store.read { }.get()
         said(admin).isNotEmpty() shouldBe true
+    }
+
+    @Test
+    @Tag("R-AUD-04")
+    @Tag("R-AUD-01")
+    fun `log player shows the takes and flags of a player within the days and the purge drops the old ones`() {
+        val core = core()
+        val now = core.clock.nowMillis
+        val day = 86_400_000L
+        core.store.audit(
+            listOf(
+                AuditRow("d1", "Alex", "take", "minecraft:bread x3", now - 1_000),
+                AuditRow("d1", "Alex", "anomaly", "3 fast takes", now - 500, "fast_reaction"),
+                AuditRow("d0", "alex", "take", "minecraft:stone x1", now - 10 * day),
+                AuditRow("d1", "Steve", "take", "minecraft:gold_ingot x1", now - 900),
+            ),
+        )
+        core.store.flush().get()
+
+        dispatcher.execute("manna log player Alex", Source(admin, admin.location))
+        core.store.read { }.get()
+        val week = said(admin)
+        week.size shouldBe 2
+        week.last() shouldContain "[fast_reaction]"
+
+        dispatcher.execute("manna log player ALEX 30", Source(admin, admin.location))
+        core.store.read { }.get()
+        said(admin).size shouldBe 3
+
+        dispatcher.execute("manna log player Nobody", Source(admin, admin.location))
+        core.store.read { }.get()
+        said(admin) shouldBe listOf("no log for Nobody in 7 days")
+
+        core.store.read { it.purgeAudit(now - 5 * day) }.get() shouldBe 1
+        core.store
+            .read { it.auditOfPlayer("alex", Long.MIN_VALUE) }
+            .get()
+            .size shouldBe 2
     }
 
     @Test

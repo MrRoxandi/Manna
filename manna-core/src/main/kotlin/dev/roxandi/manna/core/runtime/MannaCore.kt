@@ -31,7 +31,9 @@ import dev.roxandi.manna.core.storage.StoredPoint
 import dev.roxandi.manna.engine.content.MannaCategories
 import dev.roxandi.manna.engine.domain.DropType
 import dev.roxandi.manna.engine.domain.MannaSnapshot
+import dev.roxandi.manna.engine.limit.AnomalySettings
 import dev.roxandi.manna.engine.machine.DropInput
+import dev.roxandi.manna.engine.machine.Intent
 import dev.roxandi.manna.engine.machine.StepResult
 import dev.roxandi.manna.engine.schedule.PickWeight
 import dev.roxandi.manna.engine.schedule.ScheduleDef
@@ -106,6 +108,18 @@ internal class MannaCore(
 
                     override fun audit(row: AuditRow) = store.audit(listOf(row))
 
+                    override fun anomaly(
+                        drop: DropId,
+                        player: String,
+                        flag: String,
+                        details: String,
+                    ) {
+                        manager.find(drop)?.let {
+                            val vars = mapOf("player" to player, "flag" to flag, "details" to details)
+                            actions.fire(it, Intent.FireEvent("anomaly", vars, emptyMap()))
+                        }
+                    }
+
                     override fun later(
                         location: Location,
                         ticks: Long,
@@ -116,6 +130,10 @@ internal class MannaCore(
                 },
             clock = clock,
             rewards = rewards,
+            anomalySettings =
+                config.anomaly.let {
+                    AnomalySettings(it.fastCount, it.fast.toMillis(), it.deniedCount, it.rhythm.toMillis())
+                },
         )
 
     val runtime: MannaRuntime =
@@ -429,6 +447,11 @@ internal class MannaCore(
         carriers.tick(tick)
         openings.tick()
         if (tick % flushTicks == 0L) store.flush()
+        if (tick % PURGE_EVERY_TICKS == 0L) {
+            // R-AUD-01: the audit keeps `storage.audit_days` days.
+            val before = clock.nowMillis - config.storage.auditDays * MILLIS_PER_DAY
+            store.write("audit purge") { it.purgeAudit(before) }
+        }
         if (tick % SCHEDULE_EVERY_TICKS == 0L) {
             schedules.tick()
             bossbars.tick()
@@ -440,6 +463,8 @@ internal class MannaCore(
         const val HALF = 0.5
 
         /** Schedules are checked once a second; their moments are whole seconds at best. */
+        const val PURGE_EVERY_TICKS = 72_000L
+        const val MILLIS_PER_DAY = 86_400_000L
         const val SCHEDULE_EVERY_TICKS = 1_000L / MILLIS_PER_TICK
     }
 }
