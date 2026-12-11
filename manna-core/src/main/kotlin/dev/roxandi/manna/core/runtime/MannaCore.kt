@@ -15,6 +15,7 @@ import dev.roxandi.manna.core.container.LootPreparer
 import dev.roxandi.manna.core.container.RewardRunner
 import dev.roxandi.manna.core.container.VirtualContainers
 import dev.roxandi.manna.core.discord.DiscordNotifier
+import dev.roxandi.manna.core.discord.Summaries
 import dev.roxandi.manna.core.location.PaperTerrainView
 import dev.roxandi.manna.core.location.PointService
 import dev.roxandi.manna.core.opening.OpeningHost
@@ -117,6 +118,7 @@ internal class MannaCore(
                         manager.find(drop)?.let {
                             val vars = mapOf("player" to player, "flag" to flag, "details" to details)
                             actions.fire(it, Intent.FireEvent("anomaly", vars, emptyMap()))
+                            config.anomalyNotify?.let { id -> actions.notify(it, id, vars) }
                         }
                     }
 
@@ -239,6 +241,8 @@ internal class MannaCore(
             { rows -> store.write("discord") { it.saveDiscord(rows) } },
             logger::warning,
         )
+
+    internal val summaries = Summaries(snapshot.notify.values, clock, store, discord)
 
     internal val actions =
         DropActions(
@@ -454,6 +458,7 @@ internal class MannaCore(
         }
         if (tick % SCHEDULE_EVERY_TICKS == 0L) {
             schedules.tick()
+            summaries.tick()
             bossbars.tick()
         }
     }

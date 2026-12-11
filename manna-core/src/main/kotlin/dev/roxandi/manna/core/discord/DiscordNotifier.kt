@@ -32,6 +32,7 @@ import java.util.concurrent.Executors
  * edits it. What waits at the stop is written down and sent again at the start when it is younger than
  * `discord.stale_after` (R-DSC-07).
  */
+@Suppress("TooManyFunctions") // one function for each part of the template that is rendered
 internal class DiscordNotifier(
     private val templates: Map<String, NotifyTemplate>,
     private val settings: DiscordSettings,
@@ -58,7 +59,10 @@ internal class DiscordNotifier(
             warn("MN-DSC-001: no Discord template $id with a known webhook")
             return
         }
-        val message = DiscordJson.fit(render(template, values)) { warn("MN-DSC-003: $id: $it") }
+        val message =
+            DiscordJson.fit(
+                render(template, values::fill) { test(it, values) },
+            ) { warn("MN-DSC-003: $id: $it") }
         val key = key(drop.id.value, name)
         queue.submit(
             WebhookJob(name, url, key, DiscordJson.write(message), edit, { ids[key] }) { outcome ->
@@ -68,6 +72,23 @@ internal class DiscordNotifier(
                 }
             },
         )
+    }
+
+    /** Sends the summary template [id] with the `{stats.*}` of [stats] (R-DSC-09); it is a new message every time. */
+    fun summary(
+        id: String,
+        stats: Map<String, String>,
+    ) {
+        val template = templates[id]?.takeIf { it.type == NotifyType.DISCORD_SUMMARY }
+        val name = template?.webhook
+        val url = name?.let { settings.webhooks[it]?.reveal() }
+        if (template == null || name == null || url == null) {
+            warn("MN-DSC-001: no Discord summary $id with a known webhook")
+            return
+        }
+        val fill = { text: String -> STATS.replace(text) { stats[it.groupValues[1]] ?: it.value } }
+        val message = DiscordJson.fit(render(template, fill) { false }) { warn("MN-DSC-003: $id: $it") }
+        queue.submit(WebhookJob(name, url, key("summary:$id", name), DiscordJson.write(message), false))
     }
 
     /** The live messages of the drops that were alive, and what did not get sent before the stop. */
@@ -115,66 +136,62 @@ internal class DiscordNotifier(
 
     private fun render(
         template: NotifyTemplate,
-        values: ActionValues,
+        fill: (String) -> String,
+        test: (String) -> Boolean,
     ): DiscordMessage {
         val tree = template.tree
-        val embed = tree["embed"] as? MapNode
         val mention = tree["mention"] as? MapNode
-        val ping =
-            mention?.let { text(it["when"]) }?.let { test(it, values) } ?: (mention != null && mention["when"] == null)
+        val condition = mention?.let { text(it["when"]) }
+        val ping = if (condition != null) test(condition) else mention != null
         return DiscordMessage(
-            content = text(tree["content"])?.let { plain(values, it) },
-            username = text(tree["username"])?.let { plain(values, it) },
-            avatarUrl = text(tree["avatar_url"])?.let { plain(values, it) },
-            embed = embed?.let { embed(it, values) },
+            content = text(tree["content"])?.let { plain(fill, it) },
+            username = text(tree["username"])?.let { plain(fill, it) },
+            avatarUrl = text(tree["avatar_url"])?.let { plain(fill, it) },
+            embed = (tree["embed"] as? MapNode)?.let { embed(it, fill, test) },
             mentionRoles = if (ping) roles(mention) else emptyList(),
         )
     }
 
     private fun embed(
         node: MapNode,
-        values: ActionValues,
+        fill: (String) -> String,
+        test: (String) -> Boolean,
     ): Embed {
-        val fill = { key: String -> text(node[key])?.let { plain(values, it) }?.takeIf { it.isNotEmpty() } }
+        val part = { key: String -> text(node[key])?.let { plain(fill, it) }?.takeIf { it.isNotEmpty() } }
+        val now = text(node["timestamp"]) == "now"
         return Embed(
-            title = fill("title"),
-            description = fill("description"),
-            color = fill("color")?.let(::color),
-            url = fill("url"),
-            thumbnail = fill("thumbnail"),
-            image = fill("image"),
-            fields = ((node["fields"] as? ListNode)?.items.orEmpty()).mapNotNull { field(it, values) },
-            footer = fill("footer"),
-            timestamp =
-                if (text(node["timestamp"]) ==
-                    "now"
-                ) {
-                    Instant.ofEpochMilli(clock.nowMillis).toString()
-                } else {
-                    null
-                },
+            title = part("title"),
+            description = part("description"),
+            color = part("color")?.let(::color),
+            url = part("url"),
+            thumbnail = part("thumbnail"),
+            image = part("image"),
+            fields = ((node["fields"] as? ListNode)?.items.orEmpty()).mapNotNull { field(it, fill, test) },
+            footer = part("footer"),
+            timestamp = if (now) Instant.ofEpochMilli(clock.nowMillis).toString() else null,
         )
     }
 
     private fun field(
         node: RawNode,
-        values: ActionValues,
+        fill: (String) -> String,
+        test: (String) -> Boolean,
     ): EmbedField? {
         val map = node as? MapNode
         val condition = map?.let { text(it["when"]) }
-        if (map == null || (condition != null && !test(condition, values))) return null
+        if (map == null || (condition != null && !test(condition))) return null
         return EmbedField(
-            plain(values, text(map["name"]).orEmpty()),
-            plain(values, text(map["value"]).orEmpty()),
+            plain(fill, text(map["name"]).orEmpty()),
+            plain(fill, text(map["value"]).orEmpty()),
             text(map["inline"]) == "true",
         )
     }
 
     // Names of the content carry MiniMessage tags for the game; Discord shows plain text.
     private fun plain(
-        values: ActionValues,
+        fill: (String) -> String,
         text: String,
-    ): String = MiniMessage.miniMessage().stripTags(values.fill(text))
+    ): String = MiniMessage.miniMessage().stripTags(fill(text))
 
     private fun roles(mention: MapNode?): List<String> =
         ((mention?.get("roles") as? ListNode)?.items.orEmpty()).mapNotNull { text(it) }
@@ -186,6 +203,7 @@ internal class DiscordNotifier(
     internal companion object {
         const val SEPARATOR = "|"
         private const val HEX = 16
+        private val STATS = Regex("""\{stats\.([a-z_]+)}""")
         private const val MILLIS = 1000.0
 
         fun defaultQueue(
