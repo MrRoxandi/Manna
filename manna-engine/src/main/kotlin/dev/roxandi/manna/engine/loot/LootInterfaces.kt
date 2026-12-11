@@ -36,7 +36,7 @@ public fun interface MaxStackSize {
 }
 
 /**
- * A reference to everything a reward entryneeds to run its actions and to draw its icon (DSL section 4, R-LOOT-06):
+ * A reference to everything a reward entry needs to run its actions and to draw its icon (DSL section 4, R-LOOT-06):
  * the actions as written and the id of the icon item.
  */
 public data class RewardRef(
@@ -44,10 +44,13 @@ public data class RewardRef(
     public val icon: String?,
 )
 
-/** The entries a nested Manna table rolls (R-LOOT-05). */
+/** The entries of a Manna table nested at a place of another table (R-LOOT-05). */
 public fun interface NestedLootTables {
-    /** The table with [id]; the content pipeline has already rejected cycles (MN-REF-002). */
-    public fun table(id: String): LootTable
+    /**
+     * The table at [path], such as `legendary#2` for a pool of the table `legendary`; the content pipeline has already
+     * rejected cycles (MN-REF-002).
+     */
+    public fun table(path: String): LootTable
 }
 
 /**
@@ -122,12 +125,6 @@ public data class RolledItem(
     public companion object {
         /** A `reward:` entry when it is rolled; the amount has no meaning. */
         public val REWARD: RolledItem = RolledItem(null, 1)
-
-        /** The items of a `table:` entry. */
-        public fun table(
-            itemId: String,
-            amount: Int,
-        ): RolledItem = RolledItem(itemId, amount)
     }
 }
 
@@ -137,7 +134,7 @@ public data class RolledEntry(
     public val index: Int,
     /** The table entry this item came from: its `index`, its `when`, `unique` and `max` count per this index. */
     public val entryIndex: Int,
-    /** The id of the pool, `guaranteed`, or the path of a nested one such as `legendary/loot:extra#1`. */
+    /** The id of the pool, `guaranteed`, or the path of a nested one such as `legendary#2` or `legendary#2/extra#0`. */
     public val pool: String,
     public val origin: LootOrigin,
     public val itemId: String?,

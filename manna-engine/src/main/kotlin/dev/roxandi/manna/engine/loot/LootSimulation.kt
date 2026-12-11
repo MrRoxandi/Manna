@@ -19,7 +19,7 @@ public data class LootFrequency(
 /** The result of a simulation of [samples] rolls (R-LOOT-09): the same roll as in the game, counted. */
 public data class LootReport(
     public val samples: Int,
-    /** The average number of rolled entries of one roll. */
+    /** The average number of lines of one roll, after a stack is split (R-LOOT-08). */
     public val averageEntries: Double,
     /** The average number of items of one roll, after splitting (R-LOOT-08). */
     public val averageItems: Double,

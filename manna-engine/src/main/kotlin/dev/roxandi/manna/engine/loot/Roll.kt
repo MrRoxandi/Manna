@@ -116,8 +116,9 @@ internal class Roll(
 }
 
 /**
- * Where a roll is: the id of the outermost table, then one segment per nested table. A level below [LootRoller.MAX_DEPTH]
- * means a table that contains itself, which the content pipeline rejects (MN-REF-002).
+ * Where a roll is: the id of the outermost table, then the path of each table nested in a pool, such as
+ * `legendary#2` or `legendary#2/extra#0`. A level below [LootRoller.MAX_DEPTH] means a table that contains itself,
+ * which the content pipeline rejects (MN-REF-002).
  */
 internal class TablePath(
     initial: String,
@@ -130,15 +131,16 @@ internal class TablePath(
         pool: String,
         nested: LootTable,
     ): String {
-        val depth = current.count { it == SEPARATOR } + 1
+        val depth = current.count { it == '#' } + 1
         require(depth < LootRoller.MAX_DEPTH) {
-            "loot tables nest deeper than ${LootRoller.MAX_DEPTH}: $current/$pool/loot:${nested.id.orEmpty()}"
+            "loot tables nest deeper than ${LootRoller.MAX_DEPTH}: $pool/loot:${nested.id.orEmpty()}"
         }
-        return if (current == ANONYMOUS_TABLE) ANONYMOUS_TABLE else "$current/$pool"
+        return pool
     }
 
     private companion object {
-        const val SEPARATOR = '/'
+        /** The separator between a table path and the position of its pool. */
+        const val SEPARATOR = '#'
     }
 }
 
@@ -210,7 +212,7 @@ internal class Gathered(
 
 /**
  * Turns the entries of a roll into the lines of the reveal plan: an amount above the maximum stack becomes several
- * entries, each no larger than the stack, with the remainder in the last one (R-LOOT-08). A reward keeps its reference
+ * entries, each no larger than the stack, with the remainder on one of them (R-LOOT-08). A reward keeps its reference
  * and is never split.
  */
 internal class RolledLines(
@@ -245,7 +247,7 @@ internal class RolledLines(
             rarity = it.entry.rarity,
         )
 
-    /** The parts of [amount], no larger than [stack], with the remainder in one of the last. */
+    /** The parts of [amount], no larger than [stack], with the remainder on one of them. */
     private fun split(
         amount: Int,
         stack: Int,
@@ -256,9 +258,9 @@ internal class RolledLines(
         while (left > 0) {
             parts += minOf(stack, left)
             left -= stack
-            // A split puts the remainder in a random one of its parts, so that the first of them is not always full.
+            // The remainder goes to a random place among the parts, so the first line is not always full.
             if (left in 1 until stack && spread.pick(0..1) == 1) {
-                parts += left
+                parts.add(spread.pick(0..parts.size), left)
                 left = 0
             }
         }
