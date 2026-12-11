@@ -3,6 +3,7 @@ package dev.roxandi.manna.engine.reveal
 import dev.roxandi.manna.engine.domain.RevealClock
 import dev.roxandi.manna.engine.domain.RevealOrder
 import dev.roxandi.manna.engine.domain.SlotOrder
+import dev.roxandi.manna.engine.limit.DenyReason
 import dev.roxandi.quill.core.value.Distribution
 import dev.roxandi.quill.testkit.SeededRandom
 import io.kotest.assertions.throwables.shouldThrow
@@ -20,6 +21,16 @@ class RevealCoverageTest {
         uniform shouldBe 1L
         val normal = sampleInterval(IntervalSpec.Distributed(Distribution.Normal(5.0, 0.0)), SeededRandom(1))
         normal shouldBe 5L
+        val badDeviation = sampleInterval(IntervalSpec.Distributed(Distribution.Normal(7.0, -1.0)), SeededRandom(1))
+        badDeviation shouldBe 7L
+        val reversed = sampleInterval(IntervalSpec.Distributed(Distribution.Uniform(10.0, 5.0)), SeededRandom(1))
+        (reversed in 5L..10L) shouldBe true
+        val weightedValue =
+            sampleInterval(
+                IntervalSpec.Distributed(Distribution.Weighted(mapOf("3" to 1.0))),
+                SeededRandom(1),
+            )
+        weightedValue shouldBe 3L
         shouldThrow<IllegalStateException> {
             sampleInterval(
                 IntervalSpec.Distributed(Distribution.Weighted(mapOf("bad" to 1.0))),
@@ -148,6 +159,8 @@ class RevealCoverageTest {
         RevealStep(emptyList(), emptyList(), emptyList(), emptyMap()).isEmpty shouldBe true
         RevealStep(listOf(RevealItem(0)), emptyList(), emptyList(), emptyMap()).isEmpty shouldBe false
         RevealStep(emptyList(), emptyList(), emptyList(), mapOf("p" to emptySet())).isEmpty shouldBe false
+        RevealStep(emptyList(), emptyList(), listOf(Refused("p", 0, DenyReason.REACTION)), emptyMap()).isEmpty shouldBe
+            false
         runner.advance(1L, RevealSnapshot(1, 1, SeededRandom(1))).shouldBeEmpty()
         plan.withWindow(0 until 9).window shouldBe (0 until 9)
     }
