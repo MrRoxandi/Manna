@@ -1,0 +1,75 @@
+config-version: 1
+abstract: true
+params:
+  lock: 60s
+  fall_from: 120
+  reveal: steady
+  color: "#c8a24a"
+
+color: ${color}
+reveal: ${reveal}
+locations: wilds
+
+announce:
+  precise: false
+  area: 300
+
+carrier:
+  type: sky_fall
+  from_height: ${fall_from}
+  speed: 6/s
+  update_every: 4t
+  brake: { distance: 6, factor: 0.3 }
+  visual: { type: block_display, block: minecraft:barrel, scale: 1.2 }
+  parachute: { type: item_display, item: minecraft:white_banner, offset_y: 1.6, scale: 2.0 }
+  trail: { particle: campfire_signal_smoke, every: 4t, count: 2, view_distance: 160 }
+  beam: { block: minecraft:light_blue_stained_glass, height: 64, glow: true, while: [falling, landed, opening, revealing] }
+  hologram:
+    text: "{drop.name}\n<gray>{phase.label} {phase.left}"
+    offset_y: 1.6
+    while: [landed, opening, revealing, open]
+
+container:
+  type: virtual
+  rows: 3
+  title: "{drop.name}"
+  take_clicks: [left, right]
+  take_limit: { per_second: 3, min_interval: 150ms, min_reaction: 120ms }
+
+phases:
+  announced: { duration: 2m }
+  landed: { lock: "${lock}", max_wait: 10m }
+  opening:
+    mode: hold
+    time: 8s
+    radius: 4
+    require: [look]
+    break_on: [damage, leave]
+  open: { timeout: 5m }
+
+despawn:
+  - idle: 15m
+  - empty_for: 20s
+  - max_age: 1h
+  - when: "online < 2"
+    reason: server_empty
+
+leftover: discard
+
+on:
+  announce:
+    - broadcast{msg=manna.announce_precise} ?announce.precise
+    - broadcast{msg=manna.announce} ?!announce.precise
+    - bossbar{template=countdown_bar}
+  countdown{at=30s}:
+    - broadcast{msg=manna.countdown}
+  land:
+    - bossbar_remove{template=countdown_bar}
+    - sound{s=entity.generic.explode, volume=2}
+    - firework{color="${color}", power=1}
+    - title{title=manna.landed_title, subtitle=manna.landed_subtitle} @players{r=96}
+  opened:
+    - broadcast{msg=manna.opened}
+  reveal_rare:
+    - broadcast{msg=manna.rare_item}
+    - sound{s=ui.toast.challenge_complete, volume=1.5}

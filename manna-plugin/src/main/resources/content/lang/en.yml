@@ -1,0 +1,20 @@
+config-version: 1
+manna:
+  announce: "<yellow>{drop.name} <gray>falls soon: <white>{area}<gray>. {phase.left} left."
+  announce_precise: "<yellow>{drop.name} <gray>falls soon at <white>{x} {z}<gray> ({world})."
+  countdown: "<yellow>{drop.name} <gray>falls in 30 seconds."
+  landed_title: "{drop.name}"
+  landed_subtitle: "<gray>landed nearby"
+  opened: "<yellow>{opener} <gray>opened {drop.name}."
+  rare_item: "<gold>{drop.name} revealed: <white>{item.name} ×{item.amount}"
+  flare_used: "<red>{player} <gray>called a cargo with a signal flare."
+  flare_denied: "<red>The flare did not work: {reason}."
+phase:
+  scheduled: { label: "Scheduled" }
+  announced: { label: "Announced" }
+  falling: { label: "Falling" }
+  landed: { label: "Locked" }
+  opening: { label: "Opening" }
+  revealing: { label: "Revealing" }
+  open: { label: "Open" }
+  ended: { label: "Finished" }

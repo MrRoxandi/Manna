@@ -1,0 +1,11 @@
+config-version: 1
+extends: [templates/sky_crate]
+name: "<aqua>Rare cargo"
+tier: rare
+params: { lock: 45s, color: "#4fc3f7" }
+loot: rare
+conditions:
+  - "online >= 5"
+  - "tps >= 18"
+limits:
+  cooldown: 30m

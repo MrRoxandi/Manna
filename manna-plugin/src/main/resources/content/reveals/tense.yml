@@ -1,0 +1,18 @@
+config-version: 1
+mode: stepwise
+first_delay: 3s
+interval: 1s..3s
+order: rarity_asc
+rare_last: true
+slots: random
+placeholders: gray_pane
+clock: while_viewed
+scale: "=1 + clamp(nearby - 1, 0, 6) * 0.1"   # more players nearby means a bit faster
+waves:
+  - count: 4
+  - pause: 15s
+  - count: rest
+announce_rarities: [epic, legendary]
+sounds:
+  each: { s: block.barrel.open, volume: 0.6, pitch: 1.2 }
+  rare: { s: ui.toast.challenge_complete, volume: 1.0, pitch: 1.0 }

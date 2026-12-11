@@ -1,0 +1,42 @@
+config-version: 1
+
+# The language of the messages: lang/<language>.yml. A player whose client uses another language that has a file
+# gets that one.
+language: en
+# The time zone of the schedule windows and of the daily counters. Leave it out to use the zone of the server.
+timezone: UTC
+
+storage:
+  # The SQLite file inside plugins/Manna.
+  file: data.db
+  # How often the changes of the drops are written in one batch.
+  flush: 5s
+  # How long the log of each drop (/manna log) is kept.
+  audit_days: 30
+
+limits:
+  # No more drops than this at once, whatever starts them, /manna start --force included.
+  max_active: 100
+
+checks:
+  # How often the despawn rules and the players around a drop are checked.
+  period: 20t
+  # How often a schedule waiting with wait_until_true checks its conditions again.
+  schedule_poll: 30s
+
+perf:
+  # Past this much work in one tick, Manna moves what can wait to the next tick and warns (MN-PERF-001).
+  soft-limit: 30ms
+
+anomaly:
+  # A player taking items faster than fast_ms, fast_count times in a row, is noted in the log.
+  fast_ms: 180ms
+  fast_count: 3
+  # A player denied this many takes in a row is noted in the log.
+  denied_count: 5
+  # Takes this close to an even rhythm look automated and are noted in the log.
+  rhythm_ms: 15ms
+
+constants:
+  # The radius around the spawn where the wilds provider looks for points; read as ${wilds_radius}.
+  wilds_radius: 3000
