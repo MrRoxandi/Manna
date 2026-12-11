@@ -52,6 +52,15 @@ internal class DropStore(
         }
     }
 
+    /** Runs [work] on the storage thread after what waits; for writes that are not drops. */
+    fun write(
+        what: String,
+        work: (MannaDatabase) -> Unit,
+    ): CompletableFuture<Unit> {
+        flush()
+        return submit(what) { work(database) }
+    }
+
     fun saveSchedules(states: Map<String, ScheduleState>): CompletableFuture<Unit> =
         submit("schedules") { database.saveSchedules(states) }
 

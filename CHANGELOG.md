@@ -110,6 +110,12 @@ All notable changes to Manna are documented here. The format follows
   Drags, double clicks, drops, placing and moving items in are refused. Items carry `manna:origin` until taken; one
   seen outside its container is removed and journaled as `dupe_suspect`. Rewards are icons that never reach the
   inventory, and placeholders fill the empty slots of the plan.
+- Despawn: every `checks.period` a drop learns the players near it and its `despawn` rules are checked in order
+  (`idle` within `idle_radius`, `empty_for`, `max_age`; `when` waits for the server conditions); before the landing
+  only `when` and `max_age` count. With `on_chunk_unload: despawn` the chunk is not held and its unload ends the drop.
+- `leftover`: what nobody took is discarded, thrown on the ground at the crate without the Manna mark, or carried to
+  the next drop of the type, once and across restarts. The day's spawned, looted, expired and taken counts of each
+  type go to `stats_daily`.
 
 ### Changed
 

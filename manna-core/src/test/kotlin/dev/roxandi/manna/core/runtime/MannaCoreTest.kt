@@ -2,11 +2,15 @@ package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.container.LootItems
 import dev.roxandi.manna.core.sqlite
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.core.storage.MannaDatabase
 import dev.roxandi.manna.core.storage.StoredDrop
+import dev.roxandi.manna.engine.domain.DespawnRule
+import dev.roxandi.manna.engine.domain.DropType
 import dev.roxandi.manna.engine.domain.Interval
+import dev.roxandi.manna.engine.domain.Leftover
 import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.domain.PickWeight
 import dev.roxandi.manna.engine.domain.ScheduleDef
@@ -23,6 +27,9 @@ import dev.roxandi.quill.testkit.VirtualClock
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.bukkit.Location
+import org.bukkit.entity.Item
+import org.bukkit.event.world.ChunkUnloadEvent
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
@@ -260,6 +267,146 @@ class MannaCoreTest {
         core.manager.size shouldBe 1
     }
 
+    /** Wakes [drop] until it has landed. */
+    private fun land(
+        core: MannaCore,
+        drop: ActiveDrop,
+    ) {
+        repeat(LANDING_WAKES) {
+            if (drop.state.phase >= DropPhase.LANDED) return
+            clock.advance(1.minutes)
+            core.manager.wake(drop.id)
+        }
+        error("drop ${drop.id} did not land")
+    }
+
+    private fun typed(
+        id: String,
+        change: (DropType) -> DropType,
+    ): MannaSnapshot {
+        val base = EXAMPLES_COMPILED.snapshot!!
+        return base.copy(drops = base.drops + (id to change(base.drops.getValue(id))))
+    }
+
+    @Test
+    @Tag("R-DESP-03")
+    @Tag("S-08")
+    fun `S-08 the rest of a carry_over drop joins the next drop of its type once, across a restart`() {
+        val first = core()
+        first.start(emptyList(), emptyMap())
+        first.spawn(request("legendary"))
+        val ended = first.manager.drops.single()
+        land(first, ended)
+        val left = ended.loot.shouldNotBeNull().items
+        first.manager.stop(ended.id)
+        restart(first)
+
+        val second = core()
+        second.start(emptyList(), emptyMap(), second.store.read { it.loadCarried() }.get())
+        second.spawn(request("legendary"))
+        val next = second.manager.drops.single()
+        land(second, next)
+        val items = next.loot.shouldNotBeNull().items
+        items.takeLast(left.size).map { it.itemId to it.amount } shouldBe left.map { it.itemId to it.amount }
+        items.map { it.index } shouldBe items.indices.toList()
+        next.context.lootTotal shouldBe items.size
+        restart(second)
+
+        val third = core()
+        third.store
+            .read { it.loadCarried() }
+            .get()["legendary"]
+            .orEmpty() shouldBe emptyList()
+    }
+
+    @Test
+    @Tag("R-DESP-03")
+    @Tag("R-DESP-05")
+    fun `a discarded rest never comes back and the day counts the drop`() {
+        val core = core()
+        core.start(emptyList(), emptyMap())
+        core.spawn(request())
+        val drop = core.manager.drops.single()
+        land(core, drop)
+        core.manager.stop(drop.id)
+
+        drop.takenBy.values
+            .map { it.player }
+            .toSet() shouldBe setOf(DropManager.GONE_DISCARDED)
+        core.store.flush().get()
+        core.store.read { it.loadCarried() }.get() shouldBe emptyMap()
+        val day =
+            core.store
+                .read { it.stats() }
+                .get()
+                .single()
+        day.typeId shouldBe "common"
+        day.spawned shouldBe 1
+        day.looted shouldBe 0
+        day.itemsTaken shouldBe 0
+    }
+
+    @Test
+    @Tag("R-DESP-03")
+    fun `drop_ground throws the rest at the crate without the mark`() {
+        val world = server.addSimpleWorld("world")
+        val core = core(typed("common") { it.copy(leftover = Leftover.DROP_GROUND) })
+        core.start(emptyList(), emptyMap())
+        core.spawn(request())
+        val drop = core.manager.drops.single()
+        land(core, drop)
+        core.manager.stop(drop.id)
+
+        val thrown = world.entities.filterIsInstance<Item>()
+        thrown.size shouldBe drop.loot!!.items.count { it.reward == null }
+        thrown.forEach { LootItems.origin(it.itemStack) shouldBe null }
+    }
+
+    @Test
+    @Tag("R-DESP-02")
+    fun `idle ends a landed drop no one came near`() {
+        val world = server.addSimpleWorld("world")
+        val core = core()
+        core.start(emptyList(), emptyMap())
+        core.spawn(request())
+        val drop = core.manager.drops.single()
+        land(core, drop)
+        val steve = server.addPlayer("Steve")
+        steve.teleport(Location(world, 0.0, 64.0, 0.0))
+
+        core.checks.check(drop.id)
+        clock.advance(16.minutes)
+        core.checks.check(drop.id)
+        drop.state.isEnded shouldBe false
+
+        steve.teleport(Location(world, 500.0, 64.0, 0.0))
+        clock.advance(16.minutes)
+        core.checks.check(drop.id)
+        drop.state.endReason?.key shouldBe "despawn:idle"
+        core.manager.find(drop.id) shouldBe null
+        core.checks.check(drop.id)
+    }
+
+    @Test
+    @Tag("R-DESP-02")
+    fun `with on_chunk_unload the unload of its chunk ends the drop`() {
+        val world = server.addSimpleWorld("world")
+        val core =
+            core(
+                typed("common") { type ->
+                    type.copy(despawn = type.despawn + DespawnRule(null, 0, null, null, null, null, "despawn"))
+                },
+            )
+        core.start(emptyList(), emptyMap())
+        core.spawn(request())
+        val drop = core.manager.drops.single()
+
+        core.checks.onChunkUnload(ChunkUnloadEvent(world.getChunkAt(5, 5)))
+        drop.state.isEnded shouldBe false
+        core.checks.onChunkUnload(ChunkUnloadEvent(world.getChunkAt(0, 0)))
+        drop.state.endReason?.key shouldBe "despawn:on_chunk_unload"
+    }
+
     private fun withSchedules(
         maxActive: Int,
         vararg ids: String,
@@ -283,5 +430,9 @@ class MannaCoreTest {
                 )
             }
         return base.copy(config = base.config.copy(maxActive = maxActive), schedules = schedules)
+    }
+
+    private companion object {
+        const val LANDING_WAKES = 30
     }
 }

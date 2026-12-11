@@ -5,12 +5,17 @@ import dev.roxandi.manna.core.carrier.CarrierWorld
 import dev.roxandi.manna.core.carrier.Carriers
 import dev.roxandi.manna.core.carrier.PaperCarrierWorld
 import dev.roxandi.manna.core.container.ContainerHost
+import dev.roxandi.manna.core.container.LootItem
+import dev.roxandi.manna.core.container.LootItems
 import dev.roxandi.manna.core.container.LootPreparer
 import dev.roxandi.manna.core.container.RewardRunner
 import dev.roxandi.manna.core.container.VirtualContainers
 import dev.roxandi.manna.core.storage.AuditRow
+import dev.roxandi.manna.core.storage.Carried
+import dev.roxandi.manna.core.storage.DailyStats
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.core.storage.DropStore
+import dev.roxandi.manna.core.storage.LootMark
 import dev.roxandi.manna.core.storage.MannaDatabase
 import dev.roxandi.manna.core.storage.StoredDrop
 import dev.roxandi.manna.engine.domain.DropType
@@ -105,7 +110,7 @@ internal class MannaCore(
                     .toInt()
                     .coerceAtLeast(1),
             wake = { manager.wake(it) },
-            check = {},
+            check = { checks.check(it) },
             onTick = ::periodic,
             visuals = carriers::visuals,
         )
@@ -124,7 +129,29 @@ internal class MannaCore(
             maxActive = config.maxActive,
             logger = logger,
             preparer = LootPreparer(snapshot.loot),
+            checks = runtime.checks,
+            hooks =
+                object : DropHooks {
+                    override fun ground(
+                        drop: ActiveDrop,
+                        items: List<LootItem>,
+                    ) {
+                        val world = plugin.server.getWorld(drop.point.world) ?: return
+                        val at = Location(world, drop.point.x + HALF, drop.point.y + HALF, drop.point.z + HALF)
+                        items.forEach { world.dropItem(at, LootItems.released(LootItems.stack(drop.id.value, it))) }
+                    }
+
+                    override fun marks(marks: List<LootMark>) {
+                        store.write("loot marks") { it.markLoot(marks) }
+                    }
+
+                    override fun stats(stats: DailyStats) {
+                        store.write("stats") { it.addStats(listOf(stats)) }
+                    }
+                },
         )
+
+    internal val checks = DropChecks(plugin.server, manager, clock)
 
     private val facts = FactsCollector(plugin.server, clock, serverRandom(), load, restartAt)
 
@@ -147,11 +174,14 @@ internal class MannaCore(
     fun start(
         drops: List<StoredDrop>,
         scheduleStates: Map<String, ScheduleState>,
+        carried: Map<String, List<Carried>> = emptyMap(),
     ) {
         manager.restore(drops)
+        manager.carry(carried)
         carriers.restore(manager.drops)
         plugin.server.pluginManager.registerEvents(carriers, plugin)
         plugin.server.pluginManager.registerEvents(containers, plugin)
+        plugin.server.pluginManager.registerEvents(checks, plugin)
         schedules.start(scheduleStates)
         runtime.start()
     }
@@ -192,6 +222,7 @@ internal class MannaCore(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val HALF = 0.5
 
         /** Schedules are checked once a second; their moments are whole seconds at best. */
         const val SCHEDULE_EVERY_TICKS = 1_000L / MILLIS_PER_TICK
