@@ -7,7 +7,7 @@ import dev.roxandi.quill.core.value.QRange
  *
  * @throws IllegalArgumentException when the provider is one this version does not sample
  */
-internal fun samplerRequestOf(definition: dev.roxandi.manna.engine.domain.LocationDef): SamplerRequest {
+public fun samplerRequestOf(definition: dev.roxandi.manna.engine.domain.LocationDef): SamplerRequest {
     val provider =
         LocationProvider.of(definition.provider)
             ?: throw IllegalArgumentException("the provider ${definition.provider} has no sampler")

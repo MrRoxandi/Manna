@@ -39,6 +39,7 @@ import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.plugin.PluginMock
 import java.nio.file.Path
+import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration.Companion.minutes
 
 class MannaCoreTest {
@@ -72,7 +73,7 @@ class MannaCoreTest {
     private fun core(
         snapshot: MannaSnapshot = free,
         database: MannaDatabase = sqlite(dir),
-        points: PointSource = PointSource { _, _ -> point },
+        points: PointSource = PointSource { _, _ -> CompletableFuture.completedFuture(point) },
     ): MannaCore =
         MannaCore(
             plugin = plugin,
@@ -279,7 +280,7 @@ class MannaCoreTest {
 
     @Test
     fun `a firing without a point or without the type creates nothing`() {
-        val core = core(points = { _, _ -> null })
+        val core = core(points = { _, _ -> CompletableFuture.completedFuture(null) })
         core.start(emptyList(), emptyMap())
 
         core.spawn(request())

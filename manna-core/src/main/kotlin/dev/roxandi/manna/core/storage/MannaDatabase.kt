@@ -17,6 +17,7 @@ import org.jetbrains.exposed.v1.core.statements.api.ExposedBlob
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.batchUpsert
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
@@ -46,6 +47,18 @@ internal data class Carried(
     val item: LootItem?,
 )
 
+/** A point of a `pool`, placed by an admin (R-LOC-04). */
+internal data class StoredPoint(
+    val pool: String,
+    val id: String,
+    val world: String,
+    val x: Double,
+    val y: Double,
+    val z: Double,
+    val weight: Double = 1.0,
+    val cooldownUntil: Long? = null,
+)
+
 /** The counts of one type on one day (R-DESP-05). */
 internal data class DailyStats(
     val day: String,
@@ -60,6 +73,7 @@ internal data class DailyStats(
  * The database of Manna: every call is blocking and must run off the main thread (ARCHITECTURE section 8); the
  * [DropStore] gives it its own thread.
  */
+@Suppress("TooManyFunctions") // one entry point per table and operation
 internal class MannaDatabase(
     val database: Database,
     val tables: MannaTables,
@@ -271,6 +285,48 @@ internal class MannaDatabase(
                 )
             }
         }
+    }
+
+    fun loadPoints(): List<StoredPoint> {
+        val table = tables.points
+        return transaction(database) {
+            table.selectAll().map {
+                StoredPoint(
+                    it[table.pool],
+                    it[table.id],
+                    it[table.world],
+                    it[table.x],
+                    it[table.y],
+                    it[table.z],
+                    it[table.weight],
+                    it[table.cooldownUntil],
+                )
+            }
+        }
+    }
+
+    fun savePoint(point: StoredPoint) {
+        val table = tables.points
+        transaction(database) {
+            table.upsert {
+                it[pool] = point.pool
+                it[id] = point.id
+                it[world] = point.world
+                it[x] = point.x
+                it[y] = point.y
+                it[z] = point.z
+                it[weight] = point.weight
+                it[cooldownUntil] = point.cooldownUntil
+            }
+        }
+    }
+
+    fun removePoint(
+        pool: String,
+        id: String,
+    ): Boolean {
+        val table = tables.points
+        return transaction(database) { table.deleteWhere { (table.pool eq pool) and (table.id eq id) } > 0 }
     }
 
     /** Stores the part of each schedule state that must outlive a restart (R-SCH-08, R-SCH-09). */

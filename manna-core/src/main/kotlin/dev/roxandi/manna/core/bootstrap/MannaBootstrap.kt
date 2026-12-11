@@ -47,7 +47,8 @@ public class MannaBootstrap(
                 restartAt = { services.restartAt },
             )
         val (drops, schedules) = restoreState(core)
-        core.start(drops, schedules, core.store.read { it.loadCarried() }.get())
+        val (carried, pools) = core.store.read { it.loadCarried() to it.loadPoints() }.get()
+        core.start(drops, schedules, carried, pools)
         this.core = core
         registerService()
     }
