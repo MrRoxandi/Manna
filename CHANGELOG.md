@@ -142,6 +142,10 @@ All notable changes to Manna are documented here. The format follows
   `validate`, `reload` (content with errors keeps the running one), `restart-at`, `log`, `debug <id>`, `debug perf`,
   `next` and `notify on|off`. Permissions are declared in `paper-plugin.yml`: `manna.admin.*` for operators,
   `manna.player` and `manna.flare.*` for everybody.
+- Bundled content: the `sky_crate` template, the `common`, `rare`, `legendary` and `storm` types, their loot tables,
+  the `steady` and `tense` reveal plans, the `evening` schedule (off until enabled), the `wilds` points, the countdown
+  boss bar, `lang/en.yml` and a commented `config.yml`. The first start copies them into `plugins/Manna/`; files
+  that already exist are never overwritten.
 
 ### Changed
 

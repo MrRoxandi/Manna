@@ -21,6 +21,7 @@ import dev.roxandi.quill.core.Severity
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import org.bukkit.plugin.ServicePriority
 import org.bukkit.plugin.java.JavaPlugin
+import java.nio.file.Path
 import java.time.Instant
 import java.util.logging.Level
 
@@ -38,6 +39,12 @@ public class MannaBootstrap(
 
     /** Runs the enable steps in the order of ARCHITECTURE 3.2.1-3.2.5; a failed migration disables the plugin. */
     public fun enable() {
+        // 3.2.1: the bundled content fills the files the data folder does not have yet.
+        val code =
+            plugin.javaClass.protectionDomain.codeSource
+                ?.location
+                ?.let { Path.of(it.toURI()) }
+        BundledContent.copy(code, plugin.dataFolder.toPath()).forEach { plugin.logger.info("created $it") }
         start(MannaContentCompiler().compile(plugin.dataFolder.toPath()))
     }
 
