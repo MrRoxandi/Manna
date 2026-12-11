@@ -28,6 +28,9 @@ internal class Lang(
         return value
     }
 
+    /** The text of [key] in the server language, or null: for the optional texts that need no warning. */
+    fun find(key: String): String? = texts[language]?.get(key)
+
     fun label(
         phase: DropPhase,
         locale: Locale? = null,

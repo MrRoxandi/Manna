@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.action
 
+import dev.roxandi.manna.core.discord.DiscordNotifier
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.IntentApplier
 import dev.roxandi.manna.engine.machine.DropPhase
@@ -63,8 +64,10 @@ internal class DropActions(
     private val host: ActionRuntimeHost,
     private val lang: Lang,
     private val bars: Bossbars,
+    private val discord: DiscordNotifier,
     private val clock: Clock,
     private val logger: Logger,
+    private val mapUrl: String? = null,
 ) : IntentApplier {
     private val runtime = ActionRuntime { logger.warning(it.message) }
     private val skipped = ConcurrentHashMap.newKeySet<String>()
@@ -114,12 +117,25 @@ internal class DropActions(
             "world" to point.world,
             "area" to area(drop),
             "phase.label" to lang.label(drop.state.phase),
+            "phase.text" to lang.find("phase.${drop.state.phase.key}.discord").orEmpty(),
+            "takers.top3" to takers(drop),
+            "discord.map_url" to DiscordNotifier.mapUrl(mapUrl, drop),
             "phase.left" to (left?.let(::clockText) ?: ""),
             "loot.total" to drop.context.lootTotal,
             "loot.left" to (drop.context.lootTotal - drop.takenBy.size).coerceAtLeast(0),
             "now" to clock.nowMillis,
         )
     }
+
+    // The three players that took the most, as `Name 4`, one to a line.
+    private fun takers(drop: ActiveDrop): String =
+        drop.takenBy.values
+            .groupingBy { it.player }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .take(TOP_TAKERS)
+            .joinToString("\n") { "${it.key} ${it.value}" }
 
     /**
      * `{area}` (R-NTF-02): the point itself when `announce.precise`, else the side of the world and the distance from
@@ -184,6 +200,7 @@ internal class DropActions(
                 "effect" -> Effects(here()).effect(players(targets, EFFECT_RADIUS), args)
                 "command" -> command(args)
                 "end" -> host.end(drop, args["reason"] as? String)
+                "discord" -> (args["embed"] as? String)?.let { discord.send(drop, it, args["edit"] == true, values) }
                 in Effects.MECHANICS -> Effects(here()).run(mechanic, args, locations(targets))
                 else -> if (skipped.add(mechanic)) logger.warning("the mechanic $mechanic does not run in this version")
             }
@@ -312,6 +329,7 @@ internal class DropActions(
 
         private val TEXTS = setOf("message", "broadcast", "actionbar", "title")
         private const val AREA_KEY = 3L
+        private const val TOP_TAKERS = 3
         private const val RGB = 0xFFFFFF
         private const val ROUND = 100.0
         private const val FULL_TURN = 360.0

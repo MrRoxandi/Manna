@@ -162,5 +162,13 @@ All notable changes to Manna are documented here. The format follows
   one-source checking and the defaults of absent sections.
 - MockBukkit is pinned to 4.40.0, the build compiled against Paper API 1.21.4. Newer builds refuse to start
   against the compile target and need a newer Paper API on the test classpath.
+- Discord webhooks: the `discord{embed=<template>[, edit=true]}` mechanic renders a `discord_embed` template and sends it,
+  the next call with `edit=true` changes the live message of the drop. Requests go through one queue for each webhook
+  on a separate thread: edits of one message merge into the last, the rate limit of Discord (headers and 429) and
+  `discord.rate_limit` are kept, a broken connection or a 5xx is retried three times (2 s, 4 s, 8 s), a 4xx is dropped
+  with `MN-DSC-002`. Webhook addresses are masked in every log line, texts are cut to the limits of Discord
+  (`MN-DSC-003`), `allowed_mentions` pings only the roles of `mention.roles` and never `@everyone`. The live message id
+  and the payload that waited at the stop are stored in `discord_messages`; after a restart the payload is sent again if
+  it is younger than `discord.stale_after`. New substitutions: `{discord.map_url}`, `{phase.text}`, `{takers.top3}`.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main
