@@ -28,9 +28,9 @@ import java.util.concurrent.Executors
 
 /**
  * The Discord side of `discord{embed, edit}` (R-DSC-02, R-DSC-03): renders the `discord_embed` template of a drop
- * on its values, queues it for the webhook and keeps the id of the live message of each drop, so the next call edits it. What
- * waits at the stop is written down and sent again at the start when it is younger than `discord.stale_after`
- * (R-DSC-07).
+ * on its values, queues it for the webhook and keeps the id of the live message of each drop, so the next call
+ * edits it. What waits at the stop is written down and sent again at the start when it is younger than
+ * `discord.stale_after` (R-DSC-07).
  */
 internal class DiscordNotifier(
     private val templates: Map<String, NotifyTemplate>,
