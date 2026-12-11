@@ -203,6 +203,27 @@ internal class MannaDatabase(
         return transaction(database) { table.deleteWhere { table.at less before } }
     }
 
+    /** The takes of the audit since [since], for the summaries (R-DSC-09). */
+    fun auditTakes(since: Long): List<AuditRow> {
+        val table = tables.audit
+        return transaction(database) {
+            table
+                .selectAll()
+                .where { (table.action eq "take") and (table.at greaterEq since) }
+                .orderBy(table.at)
+                .map {
+                    AuditRow(
+                        it[table.dropId],
+                        it[table.player],
+                        it[table.action],
+                        it[table.itemSummary],
+                        it[table.at],
+                        it[table.flags],
+                    )
+                }
+        }
+    }
+
     /** The audit lines of [player] since [since], oldest first (R-AUD-04). */
     fun auditOfPlayer(
         player: String,

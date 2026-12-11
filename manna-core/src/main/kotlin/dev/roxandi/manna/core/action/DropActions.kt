@@ -59,6 +59,7 @@ internal interface ActionRuntimeHost {
  * machine (`lock`, `unlock`, `reveal_now`, `add_loot`, `extend`, `set`) and those of the bridges and of Discord are not
  * run yet and warn once.
  */
+@Suppress("TooManyFunctions") // one function for each kind of step of the handlers
 internal class DropActions(
     private val server: Server,
     private val host: ActionRuntimeHost,
@@ -90,6 +91,16 @@ internal class DropActions(
         val context = ActionContext(event.event, values)
         val run = Run(drop, values)
         handlers.forEach { runtime.run(it.actions, context, run) }
+    }
+
+    /** Sends the Discord template [id] for the event of [drop] that has [vars], as `defaults.anomaly_notify` asks. */
+    fun notify(
+        drop: ActiveDrop,
+        id: String,
+        vars: Map<String, Any>,
+    ) {
+        val values = ActionValues(drop, vars, host.conditions(drop)) { substitutions(drop) }
+        discord.send(drop, id, false, values)
     }
 
     // An argument of the handler, such as `{at=30s}` or `{r=16}`, must equal the one of the event.

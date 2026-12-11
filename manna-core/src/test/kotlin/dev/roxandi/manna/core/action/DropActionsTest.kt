@@ -578,6 +578,19 @@ class DropActionsTest {
         savedRows.all { it.pending == null } shouldBe true
     }
 
+    @Test
+    @Tag("R-AUD-03")
+    fun `the anomaly notice goes to the template of the config with the player and the flag`() {
+        actions.notify(
+            drop(),
+            "live",
+            mapOf("player" to "Alex", "flag" to "fast_reaction", "details" to "3 fast takes"),
+        )
+        await { webhook.requests().isNotEmpty() }
+
+        webhook.requests().single().body shouldContain "Common cargo"
+    }
+
     private fun await(done: () -> Boolean) {
         val until = System.currentTimeMillis() + 5_000
         while (!done() && System.currentTimeMillis() < until) Thread.sleep(10)

@@ -175,5 +175,10 @@ All notable changes to Manna are documented here. The format follows
   once for a player and a drop, firing the `anomaly{flag}` event; nobody is punished. Lines older than
   `storage.audit_days` are deleted every hour. `/manna log player <name> [days]` shows the takes and flags of a player
   (7 days by default).
+- Discord summaries and staff notices: a `discord_summary` template with a `cron` and a `period` (`day` or `week`) is
+  sent at each moment of the cron with the counts of the drops by type, how they ended, the five players who took the
+  most and the items that were found once (`{stats.spawned}`, `{stats.looted}`, `{stats.expired}`, `{stats.items}`,
+  `{stats.reasons}`, `{stats.by_type}`, `{stats.top_takers}`, `{stats.rare_items}`). When `defaults.anomaly_notify` names
+  a `discord_embed` template, every anomaly flag sends it with `{player}`, `{flag}` and `{details}`.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main
