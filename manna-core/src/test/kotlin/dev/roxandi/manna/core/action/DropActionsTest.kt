@@ -2,6 +2,7 @@ package dev.roxandi.manna.core.action
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.discord.DiscordNotifier
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.ConditionContext
 import dev.roxandi.manna.core.runtime.FactsCollector
@@ -9,19 +10,28 @@ import dev.roxandi.manna.core.runtime.LoadMeter
 import dev.roxandi.manna.core.runtime.SnapshotCatalog
 import dev.roxandi.manna.core.runtime.SpawnFacts
 import dev.roxandi.manna.core.runtime.serverRandom
+import dev.roxandi.manna.core.storage.DiscordRow
 import dev.roxandi.manna.core.storage.DropPoint
+import dev.roxandi.manna.discord.HttpWebhookTransport
+import dev.roxandi.manna.discord.WebhookQueue
 import dev.roxandi.manna.engine.actions.MannaActions
 import dev.roxandi.manna.engine.content.MannaCategories
 import dev.roxandi.manna.engine.content.MannaSchemas
+import dev.roxandi.manna.engine.domain.DiscordSettings
 import dev.roxandi.manna.engine.domain.DropType
+import dev.roxandi.manna.engine.domain.NotifyTemplate
+import dev.roxandi.manna.engine.domain.NotifyType
+import dev.roxandi.manna.engine.domain.Secret
 import dev.roxandi.manna.engine.machine.DropPhase
 import dev.roxandi.manna.engine.machine.DropState
 import dev.roxandi.manna.engine.machine.Intent
+import dev.roxandi.manna.testkit.FakeWebhookServer
 import dev.roxandi.quill.actions.HandlerSet
 import dev.roxandi.quill.core.DiagnosticSink
 import dev.roxandi.quill.core.MapNode
 import dev.roxandi.quill.core.YamlLoader
 import dev.roxandi.quill.core.value.QDuration
+import dev.roxandi.quill.core.value.Rate
 import dev.roxandi.quill.testkit.VirtualClock
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -43,6 +53,7 @@ import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
 import org.mockbukkit.mockbukkit.world.WorldMock
+import java.util.concurrent.Executors
 
 class DropActionsTest {
     private lateinit var server: ServerMock
@@ -60,6 +71,9 @@ class DropActionsTest {
         Lang(snapshot.trees[MannaCategories.LANG].orEmpty(), "en") { warnings += it }
     private lateinit var bars: Bossbars
     private lateinit var actions: DropActions
+    private lateinit var webhook: FakeWebhookServer
+    private lateinit var discord: DiscordNotifier
+    private val savedRows = mutableListOf<DiscordRow>()
 
     @BeforeEach
     fun setUp() {
@@ -68,6 +82,8 @@ class DropActionsTest {
         near = server.addPlayer("Steve").also { it.teleport(Location(world, 5.0, 64.0, 0.0)) }
         far = server.addPlayer("Alex").also { it.teleport(Location(world, 500.0, 64.0, 0.0)) }
         bars = Bossbars(server, snapshot.notify, lang)
+        webhook = FakeWebhookServer()
+        discord = notifier(listOf(DiscordRow("x", "x", null, null)).let { emptyList() })
         val logger =
             java.util.logging.Logger
                 .getAnonymousLogger()
@@ -107,13 +123,45 @@ class DropActionsTest {
                 },
                 lang,
                 bars,
+                discord,
                 clock,
                 logger,
+                "https://map.example.com/#{world}:{x}:{z}",
             )
+    }
+
+    private fun notifier(unused: List<Unit>): DiscordNotifier {
+        val tree = YamlLoader.load("live.yml", LIVE).root as MapNode
+        val template = NotifyTemplate("live", NotifyType.DISCORD_EMBED, "events", null, null, tree)
+        val settings =
+            DiscordSettings(
+                mapOf("events" to Secret(webhook.url())),
+                Rate(1000.0, QDuration(20)),
+                QDuration(20 * 60 * 30),
+                null,
+            )
+        val queue =
+            WebhookQueue(HttpWebhookTransport(), Executors.newSingleThreadScheduledExecutor(), 1, listOf(20, 20, 20))
+        return DiscordNotifier(
+            mapOf(
+                "live" to template,
+            ),
+            settings,
+            clock,
+            { text, context -> true },
+            { savedRows += it },
+            {
+                warnings +=
+                    it
+            },
+            queue,
+        )
     }
 
     @AfterEach
     fun tearDown() {
+        discord.stop()
+        webhook.close()
         MockBukkit.unmock()
     }
 
@@ -473,5 +521,77 @@ class DropActionsTest {
         lang.label(DropPhase.OPEN, java.util.Locale.forLanguageTag("ru")) shouldBe "Open"
         lang.label(DropPhase.LANDED) shouldBe "landed"
         warnings.shouldBeEmpty()
+    }
+
+    @Test
+    @Tag("R-DSC-02")
+    @Tag("R-DSC-03")
+    @Tag("S-13")
+    fun `the discord mechanic sends the template and the next call edits the live message`() {
+        on(
+            """
+            opened:
+              - discord{embed=live}
+            end:
+              - discord{embed=live, edit=true}
+            """,
+        )
+        val drop = drop()
+        fire("opened", mapOf("opener" to "Alex"), drop = drop)
+        await { savedRows.isNotEmpty() }
+        fire("end", drop = drop)
+        await { webhook.requests().size == 2 }
+
+        val sent = webhook.requests()
+        sent[0].method shouldBe "POST"
+        sent[0].body shouldContain """"title":"Common cargo""""
+        sent[0].body shouldContain """"url":"https://map.example.com/#world:0:0""""
+        sent[0].body shouldContain """"allowed_mentions":{"parse":[],"roles":[]}"""
+        sent[1].method shouldBe "PATCH"
+        sent[1].path shouldBe "/webhook/messages/1"
+        savedRows.last().messageId shouldBe "1"
+    }
+
+    @Test
+    @Tag("MN-DSC-001")
+    fun `an unknown template warns and sends nothing`() {
+        on(
+            """
+            opened:
+              - discord{embed=nowhere}
+            """,
+        )
+        fire("opened")
+        warnings.single() shouldContain "MN-DSC-001"
+        webhook.requests().shouldBeEmpty()
+    }
+
+    @Test
+    @Tag("R-DSC-07")
+    fun `a payload that waited at the stop is sent again when it is young and dropped when it is stale`() {
+        val young = "${clock.nowMillis - 1000}\n" + """{"content":"young"}"""
+        val stale = "${clock.nowMillis - 31 * 60_000}\n" + """{"content":"stale"}"""
+        discord.restore(listOf(DiscordRow("a", "events", null, young), DiscordRow("b", "events", "5", stale)))
+        await { webhook.requests().isNotEmpty() }
+
+        webhook.requests().map { it.body } shouldBe listOf("""{"content":"young"}""")
+        savedRows.all { it.pending == null } shouldBe true
+    }
+
+    private fun await(done: () -> Boolean) {
+        val until = System.currentTimeMillis() + 5_000
+        while (!done() && System.currentTimeMillis() < until) Thread.sleep(10)
+    }
+
+    private companion object {
+        val LIVE =
+            """
+            type: discord_embed
+            webhook: events
+            embed:
+              title: "{drop.name}"
+              url: "{discord.map_url}"
+              description: "{phase.text}"
+            """.trimIndent()
     }
 }

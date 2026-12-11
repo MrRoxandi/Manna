@@ -14,6 +14,7 @@ import dev.roxandi.manna.core.container.LootItems
 import dev.roxandi.manna.core.container.LootPreparer
 import dev.roxandi.manna.core.container.RewardRunner
 import dev.roxandi.manna.core.container.VirtualContainers
+import dev.roxandi.manna.core.discord.DiscordNotifier
 import dev.roxandi.manna.core.location.PaperTerrainView
 import dev.roxandi.manna.core.location.PointService
 import dev.roxandi.manna.core.opening.OpeningHost
@@ -211,6 +212,16 @@ internal class MannaCore(
 
     internal val bossbars = Bossbars(plugin.server, snapshot.notify, lang)
 
+    internal val discord =
+        DiscordNotifier(
+            snapshot.notify,
+            snapshot.config.discord,
+            clock,
+            { text, context -> conditions.test(ConditionKind.DROP, text, context) },
+            { rows -> store.write("discord") { it.saveDiscord(rows) } },
+            logger::warning,
+        )
+
     internal val actions =
         DropActions(
             plugin.server,
@@ -242,8 +253,10 @@ internal class MannaCore(
             },
             lang,
             bossbars,
+            discord,
             clock,
             logger,
+            snapshot.config.discord.mapUrl,
         )
 
     /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */
@@ -287,6 +300,7 @@ internal class MannaCore(
         pinned: Map<String, ActiveDrop> = emptyMap(),
     ) {
         poolPoints += pools
+        discord.restore(store.read { it.loadDiscord() }.get())
         manager.restore(drops, pinned)
         manager.carry(carried)
         carriers.restore(manager.drops)
@@ -307,6 +321,7 @@ internal class MannaCore(
         bossbars.clear()
         carriers.clear()
         store.saveSchedules(schedules.states)
+        discord.stop()
         store.close(timeoutMillis)
     }
 

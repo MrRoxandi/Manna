@@ -47,6 +47,15 @@ internal data class Carried(
     val item: LootItem?,
 )
 
+/** The live message of a drop on a webhook and the payload that waits to be sent (R-DSC-03, R-DSC-07). */
+internal data class DiscordRow(
+    val dropId: String,
+    val webhook: String,
+    val messageId: String?,
+    /** The moment the payload was written, a line break and the JSON of the message; null when nothing waits. */
+    val pending: String?,
+)
+
 /** A point of a `pool`, placed by an admin (R-LOC-04). */
 internal data class StoredPoint(
     val pool: String,
@@ -283,6 +292,28 @@ internal class MannaDatabase(
                     it[table.expired],
                     it[table.itemsTaken],
                 )
+            }
+        }
+    }
+
+    fun saveDiscord(rows: Collection<DiscordRow>) {
+        if (rows.isEmpty()) return
+        val table = tables.discordMessages
+        transaction(database) {
+            table.batchUpsert(rows, shouldReturnGeneratedValues = false) { row ->
+                this[table.dropId] = row.dropId
+                this[table.webhook] = row.webhook
+                this[table.messageId] = row.messageId
+                this[table.pendingPayload] = row.pending
+            }
+        }
+    }
+
+    fun loadDiscord(): List<DiscordRow> {
+        val table = tables.discordMessages
+        return transaction(database) {
+            table.selectAll().map {
+                DiscordRow(it[table.dropId], it[table.webhook], it[table.messageId], it[table.pendingPayload])
             }
         }
     }
