@@ -94,6 +94,13 @@ All notable changes to Manna are documented here. The format follows
   `persist: false` ends with `server_stop` and is never written.
 - Enabled schedules run on the server; their next moment, last moment, pause and retries are stored and caught up
   after a restart. A schedule with conditions does not fire yet: conditions are evaluated on the server later.
+- Carriers on display entities: a `sky_fall` crate falls from `from_height` (kept two blocks under the top of the
+  world) at `speed`, slowed over the last `brake.distance` blocks, moved by an interpolated teleport every
+  `update_every`; `appear` stands on the ground at once. The crate is a block or item display, with an item display
+  parachute while it falls, a glowing beam and a text hologram in the phases of their `while`, a particle trail and an
+  `Interaction` after the landing. Every entity is marked `manna:drop`, not saved with the chunk and cannot be hurt; a
+  marked entity without an active drop is removed when its chunk loads. The chunk of a drop stays loaded from the fall
+  to the cleanup.
 
 ### Changed
 

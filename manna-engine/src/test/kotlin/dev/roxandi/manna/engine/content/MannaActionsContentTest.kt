@@ -36,11 +36,13 @@ class MannaActionsContentTest {
     @Test
     @Tag("R-DROP-04")
     @Tag("R-TIME-01")
+    @Tag("R-CAR-02")
     fun `compiled rules follow the falling time and the opening mode`() {
         val type = checkNotNull(compileExamples().snapshot).drops.getValue("legendary")
         val rules = MachineRules.of(type)
 
-        rules.fall shouldBe 20_000
+        // 114 blocks at 6/s, then the brake: 6 blocks at 6/s x 0.3 (R-CAR-02).
+        rules.fall shouldBe 22_333
         rules.lock shouldBe 90_000
         rules.opening.mode shouldBe OpeningMode.HOLD
         rules.chunkUnloadDespawns shouldBe false

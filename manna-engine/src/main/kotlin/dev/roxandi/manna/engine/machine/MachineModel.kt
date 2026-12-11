@@ -1,11 +1,11 @@
 package dev.roxandi.manna.engine.machine
 
 import dev.roxandi.manna.engine.actions.MannaActions
+import dev.roxandi.manna.engine.carrier.FallPath
 import dev.roxandi.manna.engine.domain.CarrierKind
 import dev.roxandi.manna.engine.domain.DropType
 import dev.roxandi.manna.engine.domain.OpeningMode
 import dev.roxandi.quill.actions.HandlerSet
-import dev.roxandi.quill.core.value.Rate
 
 /** The phases of R-DROP-01, in their fixed order. */
 public enum class DropPhase(
@@ -81,14 +81,14 @@ public data class MachineRules(
     public val chunkUnloadDespawns: Boolean,
 ) {
     public companion object {
-        /** The rules of a compiled type; the falling time follows `from_height / speed` (R-DROP-04). */
+        /** The rules of a compiled type; the falling time follows `from_height / speed` and the brake (R-DROP-04). */
         public fun of(type: DropType): MachineRules {
             val phases = type.phases
             return MachineRules(
                 announceEnabled = type.announce.enabled,
                 announced = phases.announced.millis,
                 carrier = type.carrier.type,
-                fall = falling(type.carrier.fromHeight, type.carrier.speed),
+                fall = FallPath.of(type.carrier).millis,
                 lock = phases.landed.lock.millis,
                 maxWait = phases.landed.maxWait.millis,
                 opening =
@@ -108,15 +108,6 @@ public data class MachineRules(
                 persist = type.persist,
                 chunkUnloadDespawns = type.despawn.any { it.onChunkUnload.equals("despawn", ignoreCase = true) },
             )
-        }
-
-        private fun falling(
-            fromHeight: Int,
-            speed: Rate,
-        ): Long {
-            if (fromHeight <= 0 || speed.amount <= 0.0) return 0
-            val millis = fromHeight.toDouble() * speed.per.millis / speed.amount
-            return millis.toLong().coerceAtLeast(0)
         }
     }
 }

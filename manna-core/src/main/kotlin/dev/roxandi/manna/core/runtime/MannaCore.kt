@@ -1,5 +1,9 @@
 package dev.roxandi.manna.core.runtime
 
+import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.core.carrier.CarrierWorld
+import dev.roxandi.manna.core.carrier.Carriers
+import dev.roxandi.manna.core.carrier.PaperCarrierWorld
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.core.storage.DropStore
 import dev.roxandi.manna.core.storage.MannaDatabase
@@ -30,7 +34,7 @@ internal fun interface PointSource {
  */
 @Suppress("LongParameterList")
 internal class MannaCore(
-    plugin: Plugin,
+    private val plugin: Plugin,
     private val snapshot: MannaSnapshot,
     handlers: Map<String, HandlerSet>,
     database: MannaDatabase,
@@ -39,11 +43,15 @@ internal class MannaCore(
     private val points: PointSource = PointSource { _, _ -> null },
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
     load: LoadMeter = LoadMeter.of(plugin.server),
+    carrierWorld: CarrierWorld = PaperCarrierWorld(plugin),
 ) {
     private val logger = plugin.logger
     private val config = snapshot.config
     val store = DropStore(database, logger)
     private val flushTicks = (config.storage.flush.ticks).coerceAtLeast(1)
+
+    val carriers =
+        Carriers(plugin.server, carrierWorld, clock, logger, isActive = { manager.find(DropId(it)) != null })
 
     val runtime: MannaRuntime =
         MannaRuntime(
@@ -59,6 +67,7 @@ internal class MannaCore(
             wake = { manager.wake(it) },
             check = {},
             onTick = ::periodic,
+            visuals = carriers::visuals,
         )
 
     val manager: DropManager =
@@ -67,7 +76,10 @@ internal class MannaCore(
             deadlines = runtime.deadlines,
             store = store,
             catalog = SnapshotCatalog(snapshot, handlers),
-            applier = applier,
+            applier = { drop, intents ->
+                carriers.apply(drop, intents)
+                applier.apply(drop, intents)
+            },
             maxActive = config.maxActive,
             logger = logger,
         )
@@ -95,6 +107,8 @@ internal class MannaCore(
         scheduleStates: Map<String, ScheduleState>,
     ) {
         manager.restore(drops)
+        carriers.restore(manager.drops)
+        plugin.server.pluginManager.registerEvents(carriers, plugin)
         schedules.start(scheduleStates)
         runtime.start()
     }
@@ -103,6 +117,7 @@ internal class MannaCore(
     fun stop(timeoutMillis: Long = STOP_TIMEOUT_MILLIS) {
         runtime.stop()
         manager.stopAll()
+        carriers.clear()
         store.saveSchedules(schedules.states)
         store.close(timeoutMillis)
     }
@@ -126,6 +141,7 @@ internal class MannaCore(
     }
 
     private fun periodic(tick: Long) {
+        carriers.tick(tick)
         if (tick % flushTicks == 0L) store.flush()
         if (tick % SCHEDULE_EVERY_TICKS == 0L) schedules.tick()
     }
