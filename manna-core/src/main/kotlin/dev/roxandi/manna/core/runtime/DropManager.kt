@@ -1,10 +1,13 @@
 package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.core.container.LootPreparer
+import dev.roxandi.manna.core.container.PreparedLoot
 import dev.roxandi.manna.core.storage.AuditRow
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.core.storage.DropStore
 import dev.roxandi.manna.core.storage.StoredDrop
+import dev.roxandi.manna.core.storage.Taken
 import dev.roxandi.manna.engine.content.MannaDiagnosticCode
 import dev.roxandi.manna.engine.domain.DropType
 import dev.roxandi.manna.engine.machine.DropInput
@@ -26,7 +29,7 @@ import java.util.logging.Logger
 internal class ActiveDrop(
     val id: DropId,
     val type: DropType,
-    val context: MachineContext,
+    context: MachineContext,
     val typeHash: Long,
     val point: DropPoint,
     val seed: Long,
@@ -35,6 +38,23 @@ internal class ActiveDrop(
 ) {
     var state: DropState = state
         internal set
+
+    /** The machine's view of the type, with the loot total and the reveal steps once the loot is rolled. */
+    var context: MachineContext = context
+        internal set
+
+    /** The rolled loot and its plan, null until the drop lands (R-LOOT-01). */
+    var loot: PreparedLoot? = null
+        private set
+
+    /** Who took each loot index and when (R-PROT-06). */
+    val takenBy: MutableMap<Int, Taken> = HashMap()
+
+    /** Puts the rolled [prepared] loot in the drop and its machine. */
+    fun prepare(prepared: PreparedLoot) {
+        loot = prepared
+        context = context.copy(lootTotal = prepared.items.size, revealSteps = prepared.steps)
+    }
 
     fun stored(savedAt: Long): StoredDrop =
         StoredDrop(
@@ -46,6 +66,8 @@ internal class ActiveDrop(
             caller = caller,
             savedAt = savedAt,
             endedAt = if (state.isEnded) savedAt else null,
+            loot = loot?.items,
+            takenBy = HashMap(takenBy),
         )
 }
 
@@ -83,6 +105,7 @@ internal class DropManager(
     private val applier: IntentApplier,
     private val maxActive: Int,
     private val logger: Logger,
+    private val preparer: LootPreparer = LootPreparer(emptyMap()),
 ) {
     private val active = LinkedHashMap<DropId, ActiveDrop>()
     private val lastEnded = HashMap<String, Long>()
@@ -171,6 +194,8 @@ internal class DropManager(
                     caller = saved.caller,
                     state = DropRestore.restore(saved.state, saved.savedAt, now, context.rules),
                 )
+            saved.loot?.let { drop.prepare(preparer.plan(type, drop.seed, it)) }
+            drop.takenBy += saved.takenBy
             active[drop.id] = drop
             // The first tick wakes it, and the machine says when it wants the next wake (countdowns included).
             deadlines.schedule(drop.id, now)
@@ -243,7 +268,7 @@ internal class DropManager(
         input: DropInput,
     ): StepResult {
         val before = drop.state.phase
-        val result = DropMachine.step(drop.state, input, drop.context)
+        val result = rollIfLanding(drop, input)
         drop.state = result.state
         applier.apply(drop, result.intents)
         val now = input.at
@@ -259,6 +284,19 @@ internal class DropManager(
             if (urgent) store.saveNow(drop.stored(now)) else store.save(drop.stored(now))
         }
         return result
+    }
+
+    // R-LOOT-01: the loot is rolled when the drop lands, so `land` sees its total; the machine is pure, so a step that
+    // lands is run again with the rolled loot.
+    private fun rollIfLanding(
+        drop: ActiveDrop,
+        input: DropInput,
+    ): StepResult {
+        val result = DropMachine.step(drop.state, input, drop.context)
+        val lands = drop.state.phase < DropPhase.LANDED && result.state.phase in DropPhase.LANDED..DropPhase.OPEN
+        if (drop.loot != null || !lands) return result
+        drop.prepare(preparer.plan(drop.type, drop.seed, preparer.roll(drop.type, drop.seed)))
+        return DropMachine.step(drop.state, input, drop.context)
     }
 
     private fun finish(

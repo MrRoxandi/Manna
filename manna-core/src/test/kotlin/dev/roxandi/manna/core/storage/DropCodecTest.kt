@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.storage
 
+import dev.roxandi.manna.core.container.LootItem
 import dev.roxandi.manna.engine.machine.DropPhase
 import dev.roxandi.manna.engine.machine.DropState
 import dev.roxandi.manna.engine.machine.EndReason
@@ -57,7 +58,12 @@ class DropCodecTest {
                 countdownsFired = Arb.set(Arb.long(0, 600_000), 0..4).bind(),
                 failedConditions = Arb.set(text, 0..3).bind(),
                 revealed = Arb.int(0, 54).bind(),
-                revealedSlots = Arb.list(revealed, 0..6).bind().associateBy { it.step.slot },
+                revealedSlots =
+                    Arb
+                        .list(revealed, 0..6)
+                        .bind()
+                        .distinctBy { it.step.itemIndex }
+                        .associateBy { it.step.slot },
                 revealDue = Arb.list(moment, 0..6).bind(),
                 nextStep = Arb.int(0, 54).bind(),
                 taken = Arb.int(0, 54).bind(),
@@ -81,7 +87,7 @@ class DropCodecTest {
                         state.createdAt,
                         state.endReason?.key,
                         DropCodec.deadlines(drop),
-                        DropCodec.lootRows(state),
+                        DropCodec.lootRows(drop),
                     )
 
                 read shouldBe state.copy(holds = emptyMap())
@@ -118,7 +124,61 @@ class DropCodecTest {
 
         row shouldBe row.copy(item = byteArrayOf(1, 2))
         (row == row.copy(slot = 4)) shouldBe false
+        (row == row.copy(takenBy = "Steve")) shouldBe false
         (row.equals("row")) shouldBe false
         row.hashCode() shouldBe row.copy(item = byteArrayOf(1, 2)).hashCode()
+    }
+
+    @Test
+    @Tag("R-LOOT-01")
+    @Tag("R-PERS-02")
+    fun `rolled loot comes back whole, and a taken item never returns to its slot`() {
+        val items =
+            listOf(
+                LootItem(
+                    0,
+                    "minecraft:diamond",
+                    3,
+                    "rare",
+                    name = "<aqua>Gem",
+                    lore = listOf("a"),
+                    enchant =
+                        mapOf("unbreaking" to 2),
+                ),
+                LootItem(1, "minecraft:bread", 8, "common"),
+                LootItem(2, null, 1, "rare", reward = listOf("command{cmd=x}"), icon = "minecraft:gold_ingot"),
+            )
+        val shown = { index: Int, slot: Int -> RevealedItem(RevealStep(1_000, slot, index, "x", 1, "rare"), 500) }
+        val state = DropState("d", phase = DropPhase.OPEN, revealedSlots = mapOf(4 to shown(0, 4)))
+        val drop =
+            StoredDrop(
+                state = state,
+                typeId = "t",
+                typeHash = 0,
+                point = DropPoint("w", 0.0, 0.0, 0.0),
+                seed = 0,
+                caller = "c",
+                savedAt = 0,
+                loot = items,
+                takenBy = mapOf(1 to Taken("Steve", 900)),
+            )
+
+        val rows = DropCodec.lootRows(drop)
+        rows.map { it.index } shouldBe listOf(0, 1, 2)
+        rows[1].takenBy shouldBe "Steve"
+        rows[2].revealedAt shouldBe null
+
+        val (loot, taken) = DropCodec.loot(rows)
+        loot shouldBe items
+        taken shouldBe mapOf(1 to Taken("Steve", 900))
+        // A row taken while it was in a slot stays out of the slots.
+        val stale = rows[1].copy(revealedAt = 700, slot = 5)
+        val (read, _) = DropCodec.state("d", "open", 0, 0, null, "{}", listOf(rows[0], stale, rows[2]))
+        read.revealedSlots.keys shouldBe setOf(4)
+    }
+
+    @Test
+    fun `a drop that has not landed has no loot`() {
+        DropCodec.loot(emptyList()) shouldBe (null to emptyMap())
     }
 }

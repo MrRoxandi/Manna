@@ -4,12 +4,19 @@ import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.carrier.CarrierWorld
 import dev.roxandi.manna.core.carrier.Carriers
 import dev.roxandi.manna.core.carrier.PaperCarrierWorld
+import dev.roxandi.manna.core.container.ContainerHost
+import dev.roxandi.manna.core.container.LootPreparer
+import dev.roxandi.manna.core.container.RewardRunner
+import dev.roxandi.manna.core.container.VirtualContainers
+import dev.roxandi.manna.core.storage.AuditRow
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.core.storage.DropStore
 import dev.roxandi.manna.core.storage.MannaDatabase
 import dev.roxandi.manna.core.storage.StoredDrop
 import dev.roxandi.manna.engine.domain.DropType
 import dev.roxandi.manna.engine.domain.MannaSnapshot
+import dev.roxandi.manna.engine.machine.DropInput
+import dev.roxandi.manna.engine.machine.StepResult
 import dev.roxandi.manna.engine.schedule.ScheduleEngine
 import dev.roxandi.manna.engine.schedule.ScheduleState
 import dev.roxandi.manna.engine.schedule.SpawnRequest
@@ -17,6 +24,7 @@ import dev.roxandi.manna.engine.schedule.toEngine
 import dev.roxandi.quill.actions.HandlerSet
 import dev.roxandi.quill.core.Clock
 import dev.roxandi.quill.core.MILLIS_PER_TICK
+import org.bukkit.Location
 import org.bukkit.plugin.Plugin
 import java.time.Instant
 
@@ -44,6 +52,10 @@ internal class MannaCore(
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
     load: LoadMeter = LoadMeter.of(plugin.server),
     carrierWorld: CarrierWorld = PaperCarrierWorld(plugin),
+    rewards: RewardRunner =
+        RewardRunner { drop, taker, actions ->
+            plugin.logger.info("drop ${drop.id}: ${taker.name} took a reward; its actions run with P1-08: $actions")
+        },
 ) {
     private val logger = plugin.logger
     private val config = snapshot.config
@@ -53,9 +65,37 @@ internal class MannaCore(
     val carriers =
         Carriers(plugin.server, carrierWorld, clock, logger, isActive = { manager.find(DropId(it)) != null })
 
+    private val scheduler = PaperDropScheduler(plugin)
+
+    val containers =
+        VirtualContainers(
+            server = plugin.server,
+            host =
+                object : ContainerHost {
+                    override fun drop(id: DropId): ActiveDrop? = manager.find(id)
+
+                    override fun input(
+                        id: DropId,
+                        input: DropInput,
+                    ): StepResult? = manager.input(id, input)
+
+                    override fun audit(row: AuditRow) = store.audit(listOf(row))
+
+                    override fun later(
+                        location: Location,
+                        ticks: Long,
+                        task: () -> Unit,
+                    ) {
+                        scheduler.runAtLater(location, ticks, task)
+                    }
+                },
+            clock = clock,
+            rewards = rewards,
+        )
+
     val runtime: MannaRuntime =
         MannaRuntime(
-            scheduler = PaperDropScheduler(plugin),
+            scheduler = scheduler,
             clock = clock,
             budget = TickBudget(config.softLimit, clock, logger::warning),
             logger = logger,
@@ -78,10 +118,12 @@ internal class MannaCore(
             catalog = SnapshotCatalog(snapshot, handlers),
             applier = { drop, intents ->
                 carriers.apply(drop, intents)
+                containers.apply(drop, intents)
                 applier.apply(drop, intents)
             },
             maxActive = config.maxActive,
             logger = logger,
+            preparer = LootPreparer(snapshot.loot),
         )
 
     private val facts = FactsCollector(plugin.server, clock, serverRandom(), load, restartAt)
@@ -109,6 +151,7 @@ internal class MannaCore(
         manager.restore(drops)
         carriers.restore(manager.drops)
         plugin.server.pluginManager.registerEvents(carriers, plugin)
+        plugin.server.pluginManager.registerEvents(containers, plugin)
         schedules.start(scheduleStates)
         runtime.start()
     }
@@ -117,6 +160,7 @@ internal class MannaCore(
     fun stop(timeoutMillis: Long = STOP_TIMEOUT_MILLIS) {
         runtime.stop()
         manager.stopAll()
+        containers.clear()
         carriers.clear()
         store.saveSchedules(schedules.states)
         store.close(timeoutMillis)

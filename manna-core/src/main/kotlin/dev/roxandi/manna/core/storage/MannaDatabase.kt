@@ -57,7 +57,7 @@ internal class MannaDatabase(
                 this[table.endedAt] = drop.endedAt
                 this[table.endReason] = drop.state.endReason?.key
             }
-            val rows = drops.flatMap { drop -> DropCodec.lootRows(drop.state).map { drop.state.id to it } }
+            val rows = drops.flatMap { drop -> DropCodec.lootRows(drop).map { drop.state.id to it } }
             loot.batchUpsert(rows, shouldReturnGeneratedValues = false) { (dropId, row) ->
                 this[loot.dropId] = dropId
                 this[loot.index] = row.index
@@ -65,6 +65,8 @@ internal class MannaDatabase(
                 this[loot.rarity] = row.rarity
                 this[loot.revealedAt] = row.revealedAt
                 this[loot.slot] = row.slot
+                this[loot.takenBy] = row.takenBy
+                this[loot.takenAt] = row.takenAt
             }
         }
     }
@@ -88,8 +90,10 @@ internal class MannaDatabase(
                                 index = row[loot.index],
                                 item = row[loot.item].bytes,
                                 rarity = row[loot.rarity],
-                                revealedAt = row[loot.revealedAt] ?: 0,
-                                slot = row[loot.slot] ?: 0,
+                                revealedAt = row[loot.revealedAt],
+                                slot = row[loot.slot],
+                                takenBy = row[loot.takenBy],
+                                takenAt = row[loot.takenAt],
                             )
                         }
                 }
@@ -105,6 +109,7 @@ internal class MannaDatabase(
                         deadlines = row[table.deadlines],
                         loot = lootOf[id].orEmpty(),
                     )
+                val (items, taken) = DropCodec.loot(lootOf[id].orEmpty())
                 StoredDrop(
                     state = state,
                     typeId = row[table.typeId],
@@ -113,6 +118,8 @@ internal class MannaDatabase(
                     seed = row[table.seed],
                     caller = row[table.caller],
                     savedAt = savedAt,
+                    loot = items,
+                    takenBy = taken,
                 )
             }
         }

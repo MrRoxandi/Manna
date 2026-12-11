@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.storage
 
+import dev.roxandi.manna.core.container.LootItem
 import dev.roxandi.manna.engine.machine.DropPhase
 import dev.roxandi.manna.engine.machine.DropState
 import dev.roxandi.manna.engine.machine.EndReason
@@ -33,15 +34,30 @@ internal data class StoredDrop(
     val caller: String,
     val savedAt: Long,
     val endedAt: Long? = null,
+    /** The rolled loot, null until the drop lands (R-LOOT-01). */
+    val loot: List<LootItem>? = null,
+    /** Who took each loot index and when (R-PROT-06). */
+    val takenBy: Map<Int, Taken> = emptyMap(),
 )
 
-/** One row of `drop_loot`: a revealed item and the slot it sits in. */
+/** Who took a loot entry, and when. */
+internal data class Taken(
+    val player: String,
+    val at: Long,
+)
+
+/**
+ * One row of `drop_loot`: a rolled entry, the slot it was revealed in and who took it. An entry not yet revealed has
+ * no [revealedAt] and no [slot]; a taken one has [takenBy] and never comes back to its slot (R-PERS-02).
+ */
 internal data class LootRow(
     val index: Int,
     val item: ByteArray,
     val rarity: String,
-    val revealedAt: Long,
-    val slot: Int,
+    val revealedAt: Long?,
+    val slot: Int?,
+    val takenBy: String? = null,
+    val takenAt: Long? = null,
 ) {
     override fun equals(other: Any?): Boolean =
         other is LootRow &&
@@ -49,7 +65,9 @@ internal data class LootRow(
             item.contentEquals(other.item) &&
             rarity == other.rarity &&
             revealedAt == other.revealedAt &&
-            slot == other.slot
+            slot == other.slot &&
+            takenBy == other.takenBy &&
+            takenAt == other.takenAt
 
     override fun hashCode(): Int = 31 * index + item.contentHashCode()
 }
@@ -77,24 +95,82 @@ internal object DropCodec {
         )
     }
 
-    fun lootRows(state: DropState): List<LootRow> =
-        state.revealedSlots.values.map { item ->
-            val step = item.step
+    /**
+     * The rows of every rolled entry of [drop] (R-LOOT-01): not yet revealed, in its slot, or taken. A drop without
+     * rolled loot writes its revealed items only.
+     */
+    fun lootRows(drop: StoredDrop): List<LootRow> {
+        val revealed =
+            drop.state.revealedSlots.values
+                .associateBy { it.step.itemIndex }
+        val items = drop.loot?.associateBy(LootItem::index).orEmpty()
+        return (items.keys + revealed.keys + drop.takenBy.keys).sorted().map { index ->
+            val shown = revealed[index]
+            val item = items[index]
+            val taken = drop.takenBy[index]
             LootRow(
-                index = step.itemIndex,
-                item =
-                    Json
-                        .obj(
-                            "at" to step.at,
-                            "name" to step.itemName,
-                            "amount" to step.amount,
-                            "taken" to item.taken,
-                        ).toByteArray(),
-                rarity = step.rarity,
-                revealedAt = item.revealedAt,
-                slot = step.slot,
+                index = index,
+                item = Json.obj(*(stepFields(shown, item) + itemFields(item))).toByteArray(),
+                rarity = shown?.step?.rarity ?: item?.rarity ?: "common",
+                revealedAt = shown?.revealedAt,
+                slot = shown?.step?.slot,
+                takenBy = taken?.player,
+                takenAt = taken?.at,
             )
         }
+    }
+
+    private fun stepFields(
+        shown: RevealedItem?,
+        item: LootItem?,
+    ): Array<Pair<String, Any?>> =
+        arrayOf(
+            "at" to shown?.step?.at,
+            "name" to (shown?.step?.itemName ?: item?.label),
+            "amount" to (shown?.step?.amount ?: item?.amount),
+            "taken" to (shown?.taken ?: false),
+        )
+
+    private fun itemFields(item: LootItem?): Array<Pair<String, Any?>> =
+        if (item == null) {
+            emptyArray()
+        } else {
+            arrayOf(
+                "id" to item.itemId,
+                "count" to item.amount,
+                "bytes" to item.bytes,
+                "display" to item.name,
+                "lore" to item.lore,
+                "enchant" to item.enchant.toSortedMap(),
+                "reward" to item.reward,
+                "icon" to item.icon,
+                "loot" to true,
+            )
+        }
+
+    /** The rolled loot of [rows], or null when the drop has not rolled it yet; and who took what. */
+    fun loot(rows: List<LootRow>): Pair<List<LootItem>?, Map<Int, Taken>> {
+        val taken =
+            rows.mapNotNull { row -> row.takenBy?.let { row.index to Taken(it, row.takenAt ?: 0) } }.toMap()
+        val items =
+            rows.sortedBy { it.index }.mapNotNull { row ->
+                val json = Json.read(row.item.decodeToString())
+                if (!json.bool("loot")) return@mapNotNull null
+                LootItem(
+                    index = row.index,
+                    itemId = json.text("id"),
+                    amount = json.int("count"),
+                    rarity = row.rarity,
+                    bytes = json.text("bytes"),
+                    name = json.text("display"),
+                    lore = json.texts("lore"),
+                    enchant = json.ints("enchant"),
+                    reward = (json.entries["reward"]?.value as? ListNode)?.let { json.texts("reward") },
+                    icon = json.text("icon"),
+                )
+            }
+        return items.takeIf { it.isNotEmpty() } to taken
+    }
 
     /** The state of the columns [id], [phase], [since], [createdAt], [endReason] and the JSON of [deadlines]. */
     @Suppress("LongParameterList")
@@ -125,7 +201,10 @@ internal object DropCodec {
                 takenBy = json.ints("taken_by"),
                 opener = json.text("opener"),
                 endReason = endReason?.let(::EndReason),
-                revealedSlots = loot.associate { row -> row.slot to revealed(row) },
+                revealedSlots =
+                    loot
+                        .filter { it.revealedAt != null && it.slot != null && it.takenBy == null }
+                        .associate { row -> row.slot!! to revealed(row) },
             )
         return state to (json.long("saved_at") ?: since)
     }
@@ -136,13 +215,13 @@ internal object DropCodec {
             step =
                 RevealStep(
                     at = item.long("at") ?: 0,
-                    slot = row.slot,
+                    slot = row.slot ?: 0,
                     itemIndex = row.index,
                     itemName = item.text("name").orEmpty(),
                     amount = item.int("amount"),
                     rarity = row.rarity,
                 ),
-            revealedAt = row.revealedAt,
+            revealedAt = row.revealedAt ?: 0,
             taken = item.bool("taken"),
         )
     }
