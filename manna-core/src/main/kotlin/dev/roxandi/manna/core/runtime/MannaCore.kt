@@ -68,7 +68,7 @@ internal fun interface PointSource {
 internal class MannaCore(
     private val plugin: Plugin,
     val snapshot: MannaSnapshot,
-    private val handlers: Map<String, HandlerSet>,
+    internal val handlers: Map<String, HandlerSet>,
     database: MannaDatabase,
     internal val clock: Clock,
     restartAt: () -> Instant?,
@@ -215,7 +215,8 @@ internal class MannaCore(
         DropActions(
             plugin.server,
             object : ActionRuntimeHost {
-                override fun handlers(drop: ActiveDrop) = handlers[drop.type.id] ?: HandlerSet(emptyList())
+                override fun handlers(drop: ActiveDrop) =
+                    drop.handlers ?: handlers[drop.type.id] ?: HandlerSet(emptyList())
 
                 override fun conditions(drop: ActiveDrop) = dropContext(drop)
 
@@ -283,9 +284,10 @@ internal class MannaCore(
         scheduleStates: Map<String, ScheduleState>,
         carried: Map<String, List<Carried>> = emptyMap(),
         pools: List<StoredPoint> = emptyList(),
+        pinned: Map<String, ActiveDrop> = emptyMap(),
     ) {
         poolPoints += pools
-        manager.restore(drops)
+        manager.restore(drops, pinned)
         manager.carry(carried)
         carriers.restore(manager.drops)
         plugin.server.pluginManager.registerEvents(carriers, plugin)

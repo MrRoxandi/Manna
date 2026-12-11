@@ -150,6 +150,9 @@ All notable changes to Manna are documented here. The format follows
   minutes after a warm-up; the report goes to `build/reports/loadtest/report.md`, and a tick of Manna over 30 ms
   fails the task. JMH benchmarks of the machine, loot, reveal plans, schedule conditions and point checks, with the
   baseline in `manna-benchmarks/BASELINE.md`. A nightly workflow runs both.
+- A reload keeps the drops that are alive on the type and the handlers they were born with, even a type the new
+  content no longer has; new drops use the new content. The README describes the installation, a quick start and
+  the commands.
 
 ### Changed
 

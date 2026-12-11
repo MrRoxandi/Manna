@@ -5,6 +5,7 @@ import dev.roxandi.manna.api.MannaService
 import dev.roxandi.manna.core.command.CommandHost
 import dev.roxandi.manna.core.command.MannaCommands
 import dev.roxandi.manna.core.loadtest.LoadDriver
+import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.MannaCore
 import dev.roxandi.manna.core.runtime.serverClock
 import dev.roxandi.manna.core.storage.MannaDatabase
@@ -58,7 +59,10 @@ public class MannaBootstrap(
     /** The `/manna` tree (DSL section 16); the plugin registers it with the commands of Paper. */
     public fun commands(): LiteralCommandNode<CommandSourceStack> = MannaCommands(commands).tree()
 
-    private fun start(result: MannaCompileResult) {
+    private fun start(
+        result: MannaCompileResult,
+        pinned: Map<String, ActiveDrop> = emptyMap(),
+    ) {
         // 3.2.2: compile the content into a snapshot; errors keep the plugin running with no types.
         val snapshot = compileContent(result)
         // 3.2.3: open the database and run the schema migrations.
@@ -75,7 +79,7 @@ public class MannaBootstrap(
             )
         val (drops, schedules) = restoreState(core)
         val (carried, pools) = core.store.read { it.loadCarried() to it.loadPoints() }.get()
-        core.start(drops, schedules, carried, pools)
+        core.start(drops, schedules, carried, pools, pinned)
         this.core = core
         registerService()
     }
@@ -99,8 +103,17 @@ public class MannaBootstrap(
             override fun reload(): List<Diagnostic> {
                 val result = MannaContentCompiler().compile(plugin.dataFolder.toPath())
                 if (result.hasErrors()) return result.diagnostics
+                // R-DROP-09: the drops alive keep the types and the handlers they were born with.
+                val old = core
+                val live =
+                    old
+                        ?.manager
+                        ?.drops
+                        .orEmpty()
+                        .associateBy { it.id.value }
+                live.values.forEach { it.handlers = it.handlers ?: old?.handlers?.get(it.type.id) }
                 disable()
-                start(result)
+                start(result, live)
                 return result.diagnostics
             }
 

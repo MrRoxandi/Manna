@@ -24,6 +24,7 @@ import dev.roxandi.manna.engine.schedule.ScheduleState
 import dev.roxandi.manna.engine.schedule.SpawnRequest
 import dev.roxandi.quill.core.value.QDuration
 import dev.roxandi.quill.testkit.VirtualClock
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -207,8 +208,40 @@ class MannaCoreTest {
     }
 
     @Test
+    @Tag("R-DROP-09")
+    @Tag("S-14")
+    fun `a reload leaves a living drop on its type, even one the new content lacks, and new drops use the new one`() {
+        val first = core()
+        first.start(emptyList(), emptyMap())
+        first.spawn(request())
+        val live = first.manager.drops.associateBy { it.id.value }
+        val born = live.values.single()
+        restart(first)
+
+        val renamed =
+            free.copy(
+                drops =
+                    free.drops
+                        .filterKeys { it != "common" }
+                        .plus("rare" to free.drops.getValue("rare").copy(name = "<white>Renamed")),
+            )
+        val second = core(renamed)
+        val stored = second.store.read { it.loadActive() to it.loadSchedules() }.get()
+        second.start(stored.first, stored.second, pinned = live)
+
+        val kept = second.manager.find(born.id).shouldNotBeNull()
+        kept.type shouldBe born.type
+        kept.state.isEnded shouldBe false
+        second.spawn(request("common"))
+        second.manager.size shouldBe 1
+        second.spawn(request("rare"))
+        second.manager.drops.map { it.type.name } shouldContain "<white>Renamed"
+    }
+
+    @Test
     @Tag("R-COND-02")
     @Tag("R-DESP-01")
+    @Tag("S-11")
     fun `a storm drop spawns only in a thunderstorm and leaves when it is over`() {
         val world = server.addSimpleWorld("world")
         val core = core(EXAMPLES_COMPILED.snapshot!!)
