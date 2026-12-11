@@ -325,7 +325,7 @@ public object MannaSchemas {
         }
         key("pool", text())
         key("pick", text(), default = "weighted")
-        key("select", choice("random"), default = "random")
+        key("select", choice("random", "most_players_around", "fewest_recent_drops"), default = "random")
         key("ring", numberRange(), default = "200..600")
         key("permission", text())
         key("offset", numberRange(), default = "0..0")
