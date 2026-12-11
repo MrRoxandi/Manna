@@ -60,6 +60,15 @@ All notable changes to Manna are documented here. The format follows
   Quill, so an error keeps the old snapshot. The compiled `MannaSnapshot` holds the domain objects of a drop,
   its loot table, reveal plan, point provider, schedule, notification and flare. Golden files cover the
   normalized JSON of `docs/examples` and the JSON Schema of every category.
+- `manna-engine`: the phase machine of P0-06. `DropMachine.step` takes every input of ARCHITECTURE section 4 and
+  returns the next immutable state, the intents and the next deadline; it settles deadlines, skips a disabled phase
+  without firing its events, ends with the reasons of R-DROP-10 and journals every transition (R-DROP-11). Opening
+  tracks `hold` and `clicks` progress (R-OPEN-01…05), and revealing follows a supplied plan. `MannaActions` names
+  the `on:` events, mechanics and targeters of DSL sections 11, 13 and 14, compiles a drop's `on:` block into a
+  Quill `HandlerSet`, and selects handlers by the arguments they were written with. `MannaContentCompiler` reports
+  handler diagnostics and exposes the compiled handlers of every drop.
+- `manna-testkit`: `SimDrops` drives `DropMachine` on a `VirtualClock`, runs delayed actions through Quill's
+  `FakeActionHost`, records the journal of phases, events and intents, and writes it for tests and reports.
 - `manna-plugin`: the `validateContent` task compiles the bundled content and `docs/examples` and fails on any
   diagnostic; `check` runs it.
 - Architecture rules 9 and 10: every mechanic, event, targeter and expression function registered in code is
