@@ -1,5 +1,6 @@
 package dev.roxandi.manna.plugin
 
+import dev.roxandi.manna.api.MannaService
 import dev.roxandi.manna.core.bootstrap.MannaBootstrap
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import org.bukkit.plugin.java.JavaPlugin
@@ -7,6 +8,7 @@ import org.bukkit.plugin.java.JavaPlugin
 /** The Paper entry point; the runtime itself lives in manna-core. Open so the test harness can proxy it. */
 open class MannaPlugin : JavaPlugin() {
     private val bootstrap = MannaBootstrap(this)
+    private val bridges = Bridges(this)
 
     /** The `/manna` tree, built afresh. */
     fun commands() = bootstrap.commands()
@@ -14,6 +16,7 @@ open class MannaPlugin : JavaPlugin() {
     override fun onEnable() {
         logger.info(startupMessage(versionFromManifest(javaClass)))
         bootstrap.enable()
+        bridges.enable(server.servicesManager.load(MannaService::class.java))
         registerCommands()
     }
 
@@ -25,6 +28,7 @@ open class MannaPlugin : JavaPlugin() {
     }
 
     override fun onDisable() {
+        bridges.disable()
         bootstrap.disable()
     }
 }

@@ -6,8 +6,11 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":manna-api"))
     implementation(project(":manna-core"))
     implementation(project(":manna-engine"))
+    implementation(project(":manna-bridge-placeholderapi"))
+    implementation(project(":manna-bridge-miniplaceholders"))
 
     compileOnly(libs.paper.api)
 

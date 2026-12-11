@@ -19,6 +19,7 @@ import dev.roxandi.quill.testkit.VirtualClock
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
 import io.papermc.paper.command.brigadier.CommandSourceStack
@@ -378,6 +379,33 @@ class MannaCommandsTest {
             .read { it.auditOfPlayer("alex", Long.MIN_VALUE) }
             .get()
             .size shouldBe 2
+    }
+
+    @Test
+    @Tag("R-BRG-03")
+    fun `the placeholders answer the schedule, the active drops and the player`() {
+        val core = core()
+        val values = core.placeholders
+        values.resolve("active_count", null) shouldBe "0"
+        values.resolve("active_1_name", null) shouldBe ""
+        values.resolve("nearest_distance", admin) shouldBe null
+        values.resolve("nearest_distance", null) shouldBe null
+        values.resolve("nothing", null) shouldBe null
+
+        run("manna start common here")
+        values.resolve("active_count", null) shouldBe "1"
+        values.resolve("active_1_name", null)!!.isNotEmpty() shouldBe true
+        listOf("x", "z", "area", "phase", "left").forEach { values.resolve("active_1_$it", null) shouldNotBe null }
+        values.resolve("active_1_bogus", null) shouldBe null
+        values.resolve("active_x_name", null) shouldBe null
+        values.resolve("nearest_distance", admin) shouldBe "0"
+        values.resolve("nearest_direction", admin) shouldNotBe null
+        values.resolve("player_looted_today", admin) shouldBe "0"
+        values.taken(admin.name, 2)
+        values.taken(admin.name, 1)
+        values.resolve("player_looted_today", admin) shouldBe "3"
+        values.resolve("next_in", null) shouldNotBe null
+        values.resolve("next_type", null) shouldNotBe null
     }
 
     @Test

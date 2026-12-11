@@ -1,0 +1,50 @@
+package dev.roxandi.manna.plugin
+
+import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.bridge.miniplaceholders.MiniPlaceholdersBridge
+import dev.roxandi.manna.bridge.placeholderapi.PlaceholderApiBridge
+import org.bukkit.plugin.java.JavaPlugin
+
+/**
+ * Starts the bridge of each plugin that is enabled by now (R-BRG-01). The bridge classes are only touched when their
+ * plugin is there, so a server without it never loads a class of its API.
+ */
+internal class Bridges(
+    private val plugin: JavaPlugin,
+    private val enabled: (String) -> Boolean = plugin.server.pluginManager::isPluginEnabled,
+) {
+    private val running = mutableListOf<() -> Unit>()
+
+    /** Enables the bridges whose plugin is there; [service] is what Manna publishes. */
+    fun enable(service: MannaService?) {
+        if (service == null) return
+        if (enabled(PAPI)) {
+            val bridge = PlaceholderApiBridge(plugin, service)
+            start(PAPI, bridge::enable, bridge::disable)
+        }
+        if (enabled(MINI)) {
+            val bridge = MiniPlaceholdersBridge(service)
+            start(MINI, bridge::enable, bridge::disable)
+        }
+    }
+
+    fun disable() {
+        running.forEach { it() }
+        running.clear()
+    }
+
+    private fun start(
+        name: String,
+        enable: () -> Unit,
+        disable: () -> Unit,
+    ) {
+        enable()
+        running += disable
+        plugin.logger.info("bridge to $name enabled")
+    }
+
+    private companion object {
+        const val PAPI = "PlaceholderAPI"
+        const val MINI = "MiniPlaceholders"
+    }
+}

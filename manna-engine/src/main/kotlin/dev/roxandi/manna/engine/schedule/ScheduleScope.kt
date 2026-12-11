@@ -75,5 +75,8 @@ public object ScheduleScope {
         function("permission_count", listOf(String::class), Int::class)
         if (worldFunctions) WORLD_NAMES.forEach { function(it, listOf(String::class), String::class) }
         function("restart_soon", listOf(Long::class), Boolean::class)
+        // R-BRG-03: the words of the placeholder bridges; without the plugin they give no value (MN-BRG-001).
+        function("papi", listOf(String::class), String::class)
+        function("placeholder", listOf(String::class), String::class)
     }
 }

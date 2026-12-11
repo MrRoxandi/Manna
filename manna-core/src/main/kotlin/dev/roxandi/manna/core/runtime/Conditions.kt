@@ -34,6 +34,15 @@ internal class Conditions(
             ConditionKind.SPAWN to ScheduleScope.spawn(),
             ConditionKind.DROP to ScheduleScope.drop(),
         ).mapValues { (_, scope) -> ExpressionCompiler(scope, clock, DurationUnit.MILLIS, warn) }
+
+    /** Answers `papi()` and `placeholder()` (R-BRG-03): the word and the text; null when no bridge has the word. */
+    @Volatile
+    var bridge: (String, String) -> String? = { _, _ -> null }
+
+    /** Told once per word when a condition uses a bridge that is not there (R-BRG-01, `MN-BRG-001`). */
+    @Volatile
+    var onMissingBridge: (String) -> Unit = {}
+    private val missing = ConcurrentHashMap.newKeySet<String>()
     private val conditions = ConcurrentHashMap<Pair<ConditionKind, String>, Compiled<Boolean>>()
     private val formulas = ConcurrentHashMap<String, Compiled<Double>>()
 
@@ -52,7 +61,7 @@ internal class Conditions(
         conditions
             .getOrPut(kind to text) { Compiled(compilers.getValue(kind).condition(text, POS, DiagnosticSink())) }
             .expr
-            ?.test(context) == true
+            ?.test(Bridged(context)) == true
 
     /** A formula weight of a schedule; null when it does not compile or fails. */
     fun formula(
@@ -63,8 +72,26 @@ internal class Conditions(
             .getOrPut(text) {
                 Compiled(compilers.getValue(ConditionKind.SCHEDULE).formula(text, POS, DiagnosticSink()))
             }.expr
-            ?.evaluate(context, Double.NaN)
+            ?.evaluate(Bridged(context), Double.NaN)
             ?.takeUnless(Double::isNaN)
+
+    // The words of the bridges are answered here; every other name goes to the context.
+    private inner class Bridged(
+        private val context: ExprContext,
+    ) : ExprContext by context {
+        override fun value(
+            name: String,
+            args: List<Any>,
+        ): Any? {
+            if (name != "papi" && name != "placeholder") return context.value(name, args)
+            return (args.firstOrNull() as? String)?.let { text ->
+                bridge(name, text) ?: run {
+                    if (missing.add(name)) onMissingBridge(name)
+                    null
+                }
+            }
+        }
+    }
 
     // A text that does not compile stays null in the cache, so it is not compiled again.
     private class Compiled<T : Any>(

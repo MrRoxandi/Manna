@@ -20,6 +20,7 @@ import dev.roxandi.manna.core.location.PaperTerrainView
 import dev.roxandi.manna.core.location.PointService
 import dev.roxandi.manna.core.opening.OpeningHost
 import dev.roxandi.manna.core.opening.Openings
+import dev.roxandi.manna.core.placeholder.MannaPlaceholders
 import dev.roxandi.manna.core.storage.AuditRow
 import dev.roxandi.manna.core.storage.Carried
 import dev.roxandi.manna.core.storage.DailyStats
@@ -76,6 +77,7 @@ internal class MannaCore(
     database: MannaDatabase,
     internal val clock: Clock,
     restartAt: () -> Instant?,
+    bridge: (String, String) -> String? = { _, _ -> null },
     points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
     load: LoadMeter = LoadMeter.of(plugin.server),
@@ -86,6 +88,9 @@ internal class MannaCore(
         },
 ) {
     private val logger = plugin.logger
+
+    /** The values of the placeholder plugins (DSL section 15). */
+    internal val placeholders = MannaPlaceholders { this }
     private val config = snapshot.config
     val store = DropStore(database, logger)
     private val flushTicks = (config.storage.flush.ticks).coerceAtLeast(1)
@@ -107,7 +112,10 @@ internal class MannaCore(
                         input: DropInput,
                     ): StepResult? = manager.input(id, input)
 
-                    override fun audit(row: AuditRow) = store.audit(listOf(row))
+                    override fun audit(row: AuditRow) {
+                        store.audit(listOf(row))
+                        if (row.action == "take" && row.player != null) placeholders.taken(row.player, 1)
+                    }
 
                     override fun anomaly(
                         drop: DropId,
@@ -225,7 +233,12 @@ internal class MannaCore(
 
     private val facts = FactsCollector(plugin.server, clock, serverRandom(), load, restartAt)
 
-    internal val conditions = Conditions(clock) { logger.warning(it.message) }
+    internal val conditions =
+        Conditions(clock) { logger.warning(it.message) }.also { conditions ->
+            conditions.bridge = bridge
+            conditions.onMissingBridge =
+                { logger.warning("MN-BRG-001: $it() needs a bridge whose plugin is not enabled") }
+        }
 
     private val lang =
         Lang(snapshot.trees[MannaCategories.LANG].orEmpty(), snapshot.config.language) { logger.warning(it) }

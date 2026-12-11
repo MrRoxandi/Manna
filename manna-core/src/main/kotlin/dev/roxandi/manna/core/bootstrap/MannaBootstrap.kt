@@ -76,11 +76,13 @@ public class MannaBootstrap(
                 database = opened,
                 clock = serverClock(snapshot.config, plugin.logger::warning),
                 restartAt = { services.restartAt },
+                bridge = { word, text -> services.query(word, text, null) },
             )
         val (drops, schedules) = restoreState(core)
         val (carried, pools) = core.store.read { it.loadCarried() to it.loadPoints() }.get()
         core.start(drops, schedules, carried, pools, pinned)
         this.core = core
+        services.source = core.placeholders
         registerService()
     }
 
@@ -89,6 +91,7 @@ public class MannaBootstrap(
         core?.stop() ?: database?.close()
         core = null
         database = null
+        services.source = null
         unregisterService()
     }
 
