@@ -35,6 +35,7 @@ dependencyResolutionManagement {
         }
     }
     repositories {
+        maven("https://jitpack.io")
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
     }

@@ -4,7 +4,7 @@ kotlin = "2.5.0"
 # CI also compiles against paperLatest on Java 25 (-PpaperVersion) to catch API removed in newer Paper.
 paper = "1.21.4-R0.1-SNAPSHOT"
 paperLatest = "26.3.build.273-stable"
-quill = "0.1.1"
+quill = "v0.3.0"
 cloud = "2.1.0"
 cloudMinecraft = "2.0.1"
 sqlite-jdbc = "3.55.0.0"
@@ -29,10 +29,10 @@ runPaper = "3.1.0"
 
 [libraries]
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
-quill-core = { module = "io.github.mrroxandi.quill:quill-core", version.ref = "quill" }
-quill-expr = { module = "io.github.mrroxandi.quill:quill-expr", version.ref = "quill" }
-quill-actions = { module = "io.github.mrroxandi.quill:quill-actions", version.ref = "quill" }
-quill-testkit = { module = "io.github.mrroxandi.quill:quill-testkit", version.ref = "quill" }
+quill-core = { module = "com.github.MrRoxandi.Quill:quill-core", version.ref = "quill" }
+quill-expr = { module = "com.github.MrRoxandi.Quill:quill-expr", version.ref = "quill" }
+quill-actions = { module = "com.github.MrRoxandi.Quill:quill-actions", version.ref = "quill" }
+quill-testkit = { module = "com.github.MrRoxandi.Quill:quill-testkit", version.ref = "quill" }
 cloud-core = { module = "org.incendo:cloud-core", version.ref = "cloud" }
 cloud-paper = { module = "org.incendo:cloud-paper", version.ref = "cloudMinecraft" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
