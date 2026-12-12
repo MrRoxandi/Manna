@@ -85,6 +85,7 @@ public class MannaBootstrap(
                 protections = services.protections,
                 itemProviders = services.itemProviders,
                 containerTypes = services.containers,
+                lootProviders = services.lootProviders,
                 visuals = services::visuals,
             )
         val (drops, schedules) = restoreState(core)

@@ -298,6 +298,10 @@ class LootRollerTest {
         line.origin shouldBe LootOrigin.Item(null, "AQID")
         line.bytes shouldBe "AQID"
         line.itemId shouldBe null
+
+        // Without a size of its own a stored stack is one per line.
+        val many = LootItemSource { source, _ -> RolledItem(null, 3, source.bytes) }
+        LootRoller(context(items = many)).roll(table, stream()).map { it.amount } shouldContainExactly listOf(1, 1, 1)
     }
 
     @Test

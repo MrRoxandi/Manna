@@ -5,6 +5,7 @@ import dev.roxandi.manna.bridge.bettermodel.BetterModelBridge
 import dev.roxandi.manna.bridge.craftengine.CraftEngineBridge
 import dev.roxandi.manna.bridge.miniplaceholders.MiniPlaceholdersBridge
 import dev.roxandi.manna.bridge.placeholderapi.PlaceholderApiBridge
+import dev.roxandi.manna.bridge.roseloot.RoseLootBridge
 import dev.roxandi.manna.bridge.worldguard.WorldGuardBridge
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -35,6 +36,9 @@ internal class Bridges(
         if (enabled(BETTERMODEL)) {
             start(BETTERMODEL, BetterModelBridge(service, plugin.logger)::enable) {}
         }
+        if (enabled(ROSELOOT)) {
+            start(ROSELOOT, RoseLootBridge(service)::enable) {}
+        }
         if (enabled(MINI)) {
             val bridge = MiniPlaceholdersBridge(service)
             start(MINI, bridge::enable, bridge::disable)
@@ -62,5 +66,6 @@ internal class Bridges(
         const val WG = "WorldGuard"
         const val CRAFTENGINE = "CraftEngine"
         const val BETTERMODEL = "BetterModel"
+        const val ROSELOOT = "RoseLoot"
     }
 }

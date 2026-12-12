@@ -1,5 +1,6 @@
 package dev.roxandi.manna.api.provider
 
+import org.bukkit.Location
 import org.bukkit.inventory.ItemStack
 
 /**
@@ -15,4 +16,10 @@ public interface LootProvider {
      * @return the rolled stacks, possibly empty.
      */
     public fun roll(table: String): List<ItemStack>
+
+    /** Rolls [table] for a drop at [location], which a table may use as its origin; null for a roll without a drop. */
+    public fun roll(
+        table: String,
+        location: Location?,
+    ): List<ItemStack> = roll(table)
 }

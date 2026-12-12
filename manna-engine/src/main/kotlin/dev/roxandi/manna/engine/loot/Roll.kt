@@ -228,7 +228,9 @@ internal class RolledLines(
 
     private fun commit(it: Committed): List<RolledEntry> {
         if (it.origin is LootOrigin.Reward) return listOf(rolled(it, it.item))
-        val stack = (it.item.itemId?.let(context.maxStack::of) ?: 1).coerceAtLeast(1)
+        val id = it.item.itemId
+        val size = if (id != null) context.maxStack.of(id) else context.maxStack.ofBytes(it.item.bytes.orEmpty())
+        val stack = size.coerceAtLeast(1)
         return split(it.item.amount, stack).map { part -> rolled(it, it.item.copy(amount = part)) }
     }
 

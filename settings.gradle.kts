@@ -22,6 +22,7 @@ include(
     "manna-bridge-worldguard",
     "manna-bridge-craftengine",
     "manna-bridge-bettermodel",
+    "manna-bridge-roseloot",
     "manna-core",
     "manna-plugin",
     "manna-testkit",
@@ -45,6 +46,7 @@ dependencyResolutionManagement {
         maven("https://repo.helpch.at/releases/")
         maven("https://maven.enginehub.org/repo/")
         maven("https://repo.momirealms.net/releases/")
+        maven("https://repo.rosewooddev.io/repository/public/")
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
     }

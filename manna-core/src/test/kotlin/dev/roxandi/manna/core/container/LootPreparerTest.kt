@@ -1,15 +1,24 @@
 package dev.roxandi.manna.core.container
 
+import dev.roxandi.manna.api.provider.LootProvider
+import dev.roxandi.manna.api.registry.LootProviders
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.storage.DropPoint
+import dev.roxandi.manna.engine.domain.LootSource
 import dev.roxandi.manna.engine.domain.RevealMode
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.ints.shouldBeInRange
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import org.bukkit.Location
+import org.bukkit.Material
+import org.bukkit.inventory.ItemStack
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
+import java.util.Base64
 
 class LootPreparerTest {
     private val snapshot = EXAMPLES_COMPILED.snapshot!!
@@ -87,6 +96,58 @@ class LootPreparerTest {
         item.reward shouldBe pool.entries[1].reward
         item.icon shouldBe "minecraft:gold_ingot"
         item.label shouldBe "<yellow>500 coins"
+    }
+
+    @Test
+    @Tag("R-LOOT-05")
+    fun `an external table is rolled by its provider at the drop and a missing provider is warned once`() {
+        val warnings = mutableListOf<String>()
+        val places = mutableListOf<Location?>()
+        val providers = LootProviders()
+        providers.register(
+            "roseloot",
+            object : LootProvider {
+                override fun roll(table: String) = listOf(ItemStack(Material.BREAD, 3))
+
+                override fun roll(
+                    table: String,
+                    location: Location?,
+                ): List<ItemStack> {
+                    places += location
+                    return roll(table)
+                }
+            },
+        )
+        val at = Location(null, 1.0, 2.0, 3.0)
+        val common = snapshot.drops.getValue("common")
+        val pool = common.loot.pools.first()
+
+        fun table(id: String) =
+            common.copy(
+                loot =
+                    common.loot.copy(
+                        rolls = 1..1,
+                        guaranteed = emptyList(),
+                        pools =
+                            listOf(
+                                pool.copy(
+                                    whenCondition = null,
+                                    entries = listOf(pool.entries.first().copy(source = LootSource.TABLE, table = id)),
+                                ),
+                            ),
+                    ),
+            )
+        val preparer = LootPreparer(snapshot.loot, providers = providers, locate = { at }, warn = warnings::add)
+
+        val item = preparer.roll(table("roseloot:rare"), 1, DropPoint("world", 1.0, 2.0, 3.0)).single()
+        // Three loaves are one stack, not one slot each (R-LOOT-08).
+        item.amount shouldBe 3
+        ItemStack.deserializeBytes(Base64.getDecoder().decode(item.bytes)).type shouldBe Material.BREAD
+        places shouldBe listOf<Location?>(at)
+
+        preparer.roll(table("nothing:rare"), 1).shouldBeEmpty()
+        preparer.roll(table("nothing:rare"), 2).shouldBeEmpty()
+        warnings.size shouldBe 1
     }
 
     @Test

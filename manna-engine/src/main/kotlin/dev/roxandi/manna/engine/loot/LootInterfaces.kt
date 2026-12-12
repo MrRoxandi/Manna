@@ -33,6 +33,9 @@ public fun interface LootItemSource {
  */
 public fun interface MaxStackSize {
     public fun of(itemId: String): Int
+
+    /** The maximum stack of a stored stack, such as a `bytes:` entry. */
+    public fun ofBytes(bytes: String): Int = 1
 }
 
 /**
