@@ -7,8 +7,10 @@ import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.SnapshotCatalog
 import dev.roxandi.manna.core.storage.AuditRow
+import dev.roxandi.manna.core.storage.DropCodec
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.engine.domain.DropType
+import dev.roxandi.manna.engine.domain.RevealMode
 import dev.roxandi.manna.engine.machine.DropInput
 import dev.roxandi.manna.engine.machine.DropMachine
 import dev.roxandi.manna.engine.machine.DropPhase
@@ -28,11 +30,15 @@ import org.bukkit.Material
 import org.bukkit.block.BlockFace
 import org.bukkit.entity.Item
 import org.bukkit.event.block.Action
+import org.bukkit.event.entity.EntityPickupItemEvent
+import org.bukkit.event.entity.ItemDespawnEvent
+import org.bukkit.event.entity.ItemMergeEvent
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.inventory.InventoryAction
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.inventory.InventoryDragEvent
+import org.bukkit.event.inventory.InventoryPickupItemEvent
 import org.bukkit.event.inventory.InventoryType
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.ItemStack
@@ -186,6 +192,130 @@ class VirtualContainersTest {
             .filterNotNull()
             .filter { it.type == material }
             .sumOf { it.amount }
+
+    @Test
+    @Tag("R-REV-21")
+    fun `personal slots are disjoint and ownership survives a restart`() {
+        val at = Location(alex.world, 0.0, 64.0, 0.0)
+        alex.teleport(at)
+        steve.teleport(at)
+        val type = type().let { it.copy(reveal = it.reveal.copy(mode = RevealMode.PERSONAL)) }
+        val drop = opened(landed(type = type))
+        host.input(drop.id, DropInput.ContainerOpened(steve.name, clock.nowMillis))
+        val first = top(alex).shouldNotBeNull()
+        val second = top(steve).shouldNotBeNull()
+        (first === second) shouldBe false
+        val slot = (0..1).single { first.getItem(it) != null }
+        second.getItem(slot).shouldBeNull()
+        first.getItem(1 - slot).shouldBeNull()
+        second.getItem(1 - slot).shouldNotBeNull()
+        val saved = DropCodec.loot(DropCodec.lootRows(drop.stored(clock.nowMillis))).first.shouldNotBeNull()
+        saved[slot].owner shouldBe alex.uniqueId.toString()
+        saved[1 - slot].owner shouldBe steve.uniqueId.toString()
+        val late = server.addPlayer("Late")
+        late.teleport(at)
+        containers.open(drop, late.name)
+        (top(late)?.holder is DropHolder) shouldBe false
+        click(steve, slot)
+        drop.takenBy.size shouldBe 0
+        click(alex, slot)
+        drop.takenBy[slot]?.player shouldBe alex.name
+    }
+
+    @Test
+    @Tag("R-REV-21")
+    fun `later reveals stay private even when the recipient has not opened the crate yet`() {
+        val at = Location(alex.world, 0.0, 64.0, 0.0)
+        alex.teleport(at)
+        steve.teleport(at)
+        val type = type().let { it.copy(reveal = it.reveal.copy(mode = RevealMode.PERSONAL)) }
+        val drop = landed(type = type)
+        val plan = drop.loot.shouldNotBeNull()
+        drop.prepare(plan.copy(steps = plan.steps.map { it.copy(at = 2000L) }))
+        opened(drop)
+        top(alex).shouldNotBeNull().getItem(0).shouldBeNull()
+        clock.advance(2.seconds)
+        host.input(drop.id, DropInput.Wake(clock.nowMillis))
+        val entries = drop.loot.shouldNotBeNull().items
+        val mine = entries.single { it.owner == alex.uniqueId.toString() }.index
+        top(alex).shouldNotBeNull().getItem(mine).shouldNotBeNull()
+        top(alex).shouldNotBeNull().getItem(1 - mine).shouldBeNull()
+        steve.openInventory(top(alex).shouldNotBeNull())
+        click(steve, mine)
+        drop.takenBy.size shouldBe 0
+        containers.open(drop, steve.name)
+        top(steve).shouldNotBeNull().getItem(1 - mine).shouldNotBeNull()
+        containers.clear()
+        containers.restore(drop)
+        containers.open(drop, alex.name)
+        top(alex).shouldNotBeNull().getItem(mine).shouldNotBeNull()
+    }
+
+    @Test
+    @Tag("R-REV-20")
+    fun `a duplicate restore cannot spawn more items and cleanup removes every untaken entity`() {
+        val type = type().let { it.copy(reveal = it.reveal.copy(mode = RevealMode.SCATTER, scatterSpread = null)) }
+        val drop = opened(landed(type = type))
+        containers.restore(drop)
+        val items = alex.world.entities.filterIsInstance<Item>()
+        items shouldHaveSize 2
+        val ordinary = alex.world.dropItem(alex.location, ItemStack(Material.APPLE))
+        val merge = ItemMergeEvent(ordinary, items.first())
+        containers.onMerge(merge)
+        merge.isCancelled shouldBe true
+        val hopper = InventoryPickupItemEvent(steve.inventory, ordinary)
+        containers.onHopper(hopper)
+        hopper.isCancelled shouldBe false
+        val despawn = ItemDespawnEvent(ordinary, ordinary.location)
+        containers.onDespawn(despawn)
+        despawn.isCancelled shouldBe false
+        val mob = alex.world.spawn(alex.location, org.bukkit.entity.Pig::class.java)
+        val pickup = EntityPickupItemEvent(mob, items.first(), 0)
+        containers.onPickup(pickup)
+        pickup.isCancelled shouldBe true
+        drop.takenBy.size shouldBe 0
+        containers.apply(drop, listOf(Intent.Cleanup))
+        items.none { it.isValid } shouldBe true
+        ordinary.isValid shouldBe true
+    }
+
+    @Test
+    @Tag("R-REV-20")
+    fun `two pickups of one scattered item grant one stack without opening an inventory`() {
+        val type = type().let { it.copy(reveal = it.reveal.copy(mode = RevealMode.SCATTER, scatterSpread = 8)) }
+        val drop = opened(landed(type = type))
+        (top(alex)?.holder is DropHolder) shouldBe false
+        val item =
+            alex.world.entities
+                .filterIsInstance<Item>()
+                .single { it.itemStack.type == Material.DIAMOND }
+        (item.velocity.y > 0) shouldBe true
+        val despawn = ItemDespawnEvent(item, item.location)
+        containers.onDespawn(despawn)
+        despawn.isCancelled shouldBe true
+        val hopper = InventoryPickupItemEvent(steve.inventory, item)
+        containers.onHopper(hopper)
+        hopper.isCancelled shouldBe true
+        val merge = ItemMergeEvent(item, alex.world.dropItem(alex.location, ItemStack(Material.DIAMOND)))
+        containers.onMerge(merge)
+        merge.isCancelled shouldBe true
+        merge.target.remove()
+        val first = EntityPickupItemEvent(alex, item, 0)
+        val second = EntityPickupItemEvent(steve, item, 0)
+        containers.onPickup(first)
+        containers.onPickup(second)
+        first.isCancelled shouldBe true
+        second.isCancelled shouldBe true
+        alex.count(Material.DIAMOND) + steve.count(Material.DIAMOND) shouldBe 3
+        drop.takenBy.size shouldBe 1
+        containers.clear()
+        containers.restore(drop)
+        alex.world.entities
+            .filterIsInstance<Item>()
+            .filter { it.isValid }
+            .map { it.itemStack.type } shouldBe
+            listOf(Material.BREAD)
+    }
 
     @Test
     @Tag("R-PROT-01")

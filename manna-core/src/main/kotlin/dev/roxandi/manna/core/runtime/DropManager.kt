@@ -374,7 +374,7 @@ internal class DropManager(
         if (left.isEmpty()) return emptyList()
         val now = clock.nowMillis
         hooks.marks(left.map { LootMark(it.dropId, it.item!!.index, Taken("$GONE_CARRIED${drop.id.value}", now)) })
-        return left.mapIndexed { offset, carried -> carried.item!!.copy(index = from + offset) }
+        return left.mapIndexed { offset, carried -> carried.item!!.copy(index = from + offset, owner = null) }
     }
 
     private fun finish(

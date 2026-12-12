@@ -316,6 +316,7 @@ public object DropMachine {
             }
 
             state.phase == DropPhase.REVEALING || state.phase == DropPhase.OPEN -> {
+                out.intent(Intent.OpenContainerFor(player), now)
                 state.copy(viewers = state.viewers + player)
             }
 
