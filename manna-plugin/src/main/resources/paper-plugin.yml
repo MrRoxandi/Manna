@@ -62,6 +62,10 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
+    RealisticSeasons:
+      load: BEFORE
+      required: false
+      join-classpath: true
     CraftEngine:
       load: BEFORE
       required: false

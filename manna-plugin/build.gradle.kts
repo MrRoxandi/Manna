@@ -16,6 +16,7 @@ dependencies {
     implementation(project(":manna-bridge-bettermodel"))
     implementation(project(":manna-bridge-roseloot"))
     implementation(project(":manna-bridge-mythicmobs"))
+    implementation(project(":manna-bridge-realisticseasons"))
 
     compileOnly(libs.paper.api)
 

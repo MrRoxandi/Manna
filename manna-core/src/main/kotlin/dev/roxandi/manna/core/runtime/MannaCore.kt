@@ -2,6 +2,7 @@ package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.api.provider.ContainerProvider
+import dev.roxandi.manna.api.provider.SeasonProvider
 import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
@@ -109,6 +110,7 @@ internal class MannaCore(
     private val containerTypes: Containers = Containers(),
     private val lootProviders: LootProviders = LootProviders(),
     private val mobProviders: MobProviders = MobProviders(),
+    private val seasons: () -> SeasonProvider? = { null },
     private val visuals: () -> VisualProvider? = { null },
     points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
@@ -591,6 +593,8 @@ internal class MannaCore(
             caller,
             regionFlag = { flag -> world?.let { protections.regionFlag(at, flag) } },
             inRegion = { id -> world != null && protections.inRegion(at, id) },
+            season = { world?.let { seasons()?.season(at) } },
+            temperature = { world?.let { seasons()?.temperature(at) } },
         )
     }
 

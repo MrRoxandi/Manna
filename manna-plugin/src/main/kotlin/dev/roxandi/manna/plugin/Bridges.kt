@@ -6,6 +6,7 @@ import dev.roxandi.manna.bridge.craftengine.CraftEngineBridge
 import dev.roxandi.manna.bridge.miniplaceholders.MiniPlaceholdersBridge
 import dev.roxandi.manna.bridge.mythicmobs.MythicMobsBridge
 import dev.roxandi.manna.bridge.placeholderapi.PlaceholderApiBridge
+import dev.roxandi.manna.bridge.realisticseasons.RealisticSeasonsBridge
 import dev.roxandi.manna.bridge.roseloot.RoseLootBridge
 import dev.roxandi.manna.bridge.worldguard.WorldGuardBridge
 import org.bukkit.plugin.java.JavaPlugin
@@ -43,6 +44,9 @@ internal class Bridges(
         if (enabled(MYTHICMOBS)) {
             start(MYTHICMOBS, MythicMobsBridge(service)::enable) {}
         }
+        if (enabled(SEASONS)) {
+            start(SEASONS, RealisticSeasonsBridge(service)::enable) {}
+        }
         if (enabled(MINI)) {
             val bridge = MiniPlaceholdersBridge(service)
             start(MINI, bridge::enable, bridge::disable)
@@ -59,9 +63,12 @@ internal class Bridges(
         enable: () -> Unit,
         disable: () -> Unit,
     ) {
-        enable()
-        running += disable
-        plugin.logger.info("bridge to $name enabled")
+        // A bridge that does not fit the installed version of its plugin is reported and left out (R-BRG-01).
+        runCatching(enable)
+            .onSuccess {
+                running += disable
+                plugin.logger.info("bridge to $name enabled")
+            }.onFailure { plugin.logger.warning("MN-BRG-001: the bridge to $name failed to start: $it") }
     }
 
     private companion object {
@@ -72,5 +79,6 @@ internal class Bridges(
         const val BETTERMODEL = "BetterModel"
         const val ROSELOOT = "RoseLoot"
         const val MYTHICMOBS = "MythicMobs"
+        const val SEASONS = "RealisticSeasons"
     }
 }

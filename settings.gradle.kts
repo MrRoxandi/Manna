@@ -24,6 +24,7 @@ include(
     "manna-bridge-bettermodel",
     "manna-bridge-roseloot",
     "manna-bridge-mythicmobs",
+    "manna-bridge-realisticseasons",
     "manna-core",
     "manna-plugin",
     "manna-testkit",
