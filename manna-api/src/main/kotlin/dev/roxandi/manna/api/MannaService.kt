@@ -2,6 +2,8 @@ package dev.roxandi.manna.api
 
 import dev.roxandi.manna.api.placeholder.PlaceholderQuery
 import dev.roxandi.manna.api.placeholder.PlaceholderValues
+import dev.roxandi.manna.api.provider.ProtectionProvider
+import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.api.registry.Carriers
 import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
@@ -37,6 +39,12 @@ public interface MannaService {
 
     /** Lets a bridge answer `papi()` or `placeholder()` in the conditions; a later query of a word wins. */
     public fun registerPlaceholderQuery(query: PlaceholderQuery)
+
+    /** Lets a bridge of a protection plugin judge spawns and openings (R-LOC-02, R-BRG-04). */
+    public fun registerProtectionProvider(provider: ProtectionProvider)
+
+    /** Lets a bridge keep the temporary regions of `wg_region` (R-BRG-02); a later service replaces the first. */
+    public fun registerRegionService(service: RegionService)
 
     /**
      * Announces the next known restart for `restart_soon(d)` (R-COND-04).

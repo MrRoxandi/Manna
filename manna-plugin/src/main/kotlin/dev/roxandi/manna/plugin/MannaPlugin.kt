@@ -1,6 +1,7 @@
 package dev.roxandi.manna.plugin
 
 import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.bridge.worldguard.MannaFlags
 import dev.roxandi.manna.core.bootstrap.MannaBootstrap
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import org.bukkit.plugin.java.JavaPlugin
@@ -12,6 +13,13 @@ open class MannaPlugin : JavaPlugin() {
 
     /** The `/manna` tree, built afresh. */
     fun commands() = bootstrap.commands()
+
+    // R-BRG-02: WorldGuard takes new flags only before it enables, so they are registered while loading.
+    override fun onLoad() {
+        if (server.pluginManager.getPlugin("WorldGuard") != null) {
+            MannaFlags.register()?.let { logger.warning("the WorldGuard flags of Manna were not registered: $it") }
+        }
+    }
 
     override fun onEnable() {
         logger.info(startupMessage(versionFromManifest(javaClass)))

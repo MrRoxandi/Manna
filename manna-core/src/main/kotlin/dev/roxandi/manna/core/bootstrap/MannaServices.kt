@@ -3,11 +3,14 @@ package dev.roxandi.manna.core.bootstrap
 import dev.roxandi.manna.api.MannaService
 import dev.roxandi.manna.api.placeholder.PlaceholderQuery
 import dev.roxandi.manna.api.placeholder.PlaceholderValues
+import dev.roxandi.manna.api.provider.ProtectionProvider
+import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.api.registry.Carriers
 import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
 import dev.roxandi.manna.api.registry.LocationProviders
 import dev.roxandi.manna.api.registry.LootProviders
+import dev.roxandi.manna.core.protection.Protections
 import org.bukkit.entity.Player
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -29,6 +32,13 @@ internal class MannaServices : MannaService {
     internal var source: PlaceholderValues? = null
 
     override val placeholders = PlaceholderValues { key, player -> source?.resolve(key, player) }
+
+    /** The protection bridges, read by the point choice, the containers and the conditions. */
+    internal val protections = Protections()
+
+    override fun registerProtectionProvider(provider: ProtectionProvider) = protections.register(provider)
+
+    override fun registerRegionService(service: RegionService) = protections.register(service)
 
     private val queries = ConcurrentHashMap<String, PlaceholderQuery>()
 

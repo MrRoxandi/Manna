@@ -19,6 +19,7 @@ include(
     "manna-discord",
     "manna-bridge-placeholderapi",
     "manna-bridge-miniplaceholders",
+    "manna-bridge-worldguard",
     "manna-core",
     "manna-plugin",
     "manna-testkit",
@@ -40,6 +41,7 @@ dependencyResolutionManagement {
         maven("https://jitpack.io")
         maven("https://repo.extendedclip.com/releases/")
         maven("https://repo.helpch.at/releases/")
+        maven("https://maven.enginehub.org/repo/")
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
     }

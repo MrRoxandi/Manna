@@ -20,6 +20,23 @@ public interface RegionService {
         radius: Int,
     ): Boolean
 
+    /**
+     * Creates the region of [dropId] around [location], [height] blocks high, with [flags] by name (`wg_region`).
+     * A service that has no use for the extra arguments keeps this default.
+     */
+    public fun create(
+        dropId: DropId,
+        location: Location,
+        radius: Int,
+        height: Int,
+        flags: Map<String, String>,
+    ): Boolean = create(dropId, location, radius)
+
+    /**
+     * Removes the regions of drops that are not in [active], left by a stop or a crash before the cleanup (R-DESP-05).
+     */
+    public fun retain(active: Set<DropId>) {}
+
     /** Removes the region of [dropId]; removing twice is not an error. */
     public fun remove(dropId: DropId)
 }

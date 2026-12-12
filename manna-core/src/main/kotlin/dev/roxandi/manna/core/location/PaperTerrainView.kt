@@ -1,10 +1,12 @@
 package dev.roxandi.manna.core.location
 
+import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.engine.location.PlayerPosition
 import dev.roxandi.manna.engine.location.Position
 import dev.roxandi.manna.engine.location.Surface
 import dev.roxandi.manna.engine.location.TerrainView
 import org.bukkit.HeightMap
+import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.World
 import java.util.concurrent.CompletableFuture
@@ -12,12 +14,13 @@ import kotlin.math.hypot
 
 /**
  * The world of Paper as the sampler reads it (R-LOC-02). Chunks load with `getChunkAtAsync`, so a column of an
- * unloaded chunk answers later on the main thread; every other question reads what is already loaded. The claims of
- * the bridges come with them (P2-05): until then nothing forbids a point.
+ * unloaded chunk answers later on the main thread; every other question reads what is already loaded. A point
+ * that a protection bridge refuses is a claim (R-BRG-04).
  */
 internal class PaperTerrainView(
     private val server: Server,
     private val allowed: Set<String>? = null,
+    private val protections: Protections = Protections(),
 ) : TerrainView {
     override fun isWorldAllowed(world: String): CompletableFuture<Boolean> =
         done(server.getWorld(world) != null && (allowed == null || world in allowed))
@@ -27,7 +30,7 @@ internal class PaperTerrainView(
         x: Int,
         z: Int,
     ): CompletableFuture<Boolean> =
-        done(world(world)?.let { it.worldBorder.isInside(org.bukkit.Location(it, x + HALF, 0.0, z + HALF)) } == true)
+        done(world(world)?.let { it.worldBorder.isInside(Location(it, x + HALF, 0.0, z + HALF)) } == true)
 
     override fun distanceFromSpawn(
         world: String,
@@ -72,7 +75,14 @@ internal class PaperTerrainView(
         world: String,
         x: Int,
         z: Int,
-    ): CompletableFuture<Boolean> = done(true)
+    ): CompletableFuture<Boolean> =
+        done(
+            server
+                .getWorld(
+                    world,
+                )?.let { protections.canSpawn(Location(it, x + HALF, it.seaLevel.toDouble(), z + HALF)) }
+                ?: true,
+        )
 
     override fun playersAround(
         world: String,

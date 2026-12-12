@@ -51,6 +51,9 @@ public object ScheduleScope {
         scope.variable("distance_to_spawn", Double::class)
         scope.variable("caller", String::class)
         scope.function("players_near", listOf(Double::class), Int::class)
+        // R-BRG-02: the flags and regions of WorldGuard at the point; false without the bridge.
+        scope.function("region_flag", listOf(String::class), Boolean::class)
+        scope.function("in_region", listOf(String::class), Boolean::class)
         WORLD_NAMES.forEach { scope.variable(it, String::class) }
     }
 

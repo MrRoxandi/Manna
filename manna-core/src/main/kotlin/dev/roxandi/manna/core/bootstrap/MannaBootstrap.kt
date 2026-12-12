@@ -77,6 +77,7 @@ public class MannaBootstrap(
                 clock = serverClock(snapshot.config, plugin.logger::warning),
                 restartAt = { services.restartAt },
                 bridge = { word, text -> services.query(word, text, null) },
+                protections = services.protections,
             )
         val (drops, schedules) = restoreState(core)
         val (carried, pools) = core.store.read { it.loadCarried() to it.loadPoints() }.get()

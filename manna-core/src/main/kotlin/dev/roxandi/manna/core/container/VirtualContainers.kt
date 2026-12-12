@@ -2,6 +2,7 @@ package dev.roxandi.manna.core.container
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.audit.Anomalies
+import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.DropText
 import dev.roxandi.manna.core.runtime.IntentApplier
@@ -95,6 +96,7 @@ internal class VirtualContainers(
     private val host: ContainerHost,
     private val clock: Clock,
     anomalySettings: AnomalySettings = AnomalySettings(),
+    private val protections: Protections = Protections(),
     private val rewards: RewardRunner,
 ) : IntentApplier,
     Listener {
@@ -129,7 +131,15 @@ internal class VirtualContainers(
         drop: ActiveDrop,
         player: String,
     ) {
-        server.getPlayerExact(player)?.openInventory(holder(drop).contents)
+        val viewer = server.getPlayerExact(player) ?: return
+        val point = drop.point
+        val at = Location(server.getWorld(point.world), point.x, point.y, point.z)
+        // R-BRG-02: `manna-open` of the region says whether the crate may be opened here.
+        if (!protections.canOpen(at)) {
+            host.input(drop.id, DropInput.TakeAttempt(player, 0, "open", clock.nowMillis, "region"))
+            return
+        }
+        viewer.openInventory(holder(drop).contents)
     }
 
     /** Closes every container, as the server stops (ARCHITECTURE 3.3); the loot stays in the database. */

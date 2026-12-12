@@ -116,6 +116,30 @@ class ConditionsTest {
     }
 
     @Test
+    @Tag("R-BRG-02")
+    fun `region_flag and in_region read the bridge at the point and are false without it`() {
+        val none = ConditionContext(facts(), SpawnFacts(point, "plains", "overworld", 10.0, "test"))
+        val with =
+            ConditionContext(
+                facts(),
+                SpawnFacts(
+                    point,
+                    "plains",
+                    "overworld",
+                    10.0,
+                    "test",
+                    regionFlag = { if (it == "pvp") true else null },
+                    inRegion = { it == "spawn" },
+                ),
+            )
+
+        conditions.test(ConditionKind.SPAWN, "region_flag('pvp')", none) shouldBe false
+        conditions.test(ConditionKind.SPAWN, "in_region('spawn')", none) shouldBe false
+        conditions.test(ConditionKind.SPAWN, "region_flag('pvp') && in_region('spawn')", with) shouldBe true
+        conditions.test(ConditionKind.SPAWN, "region_flag('other') || in_region('elsewhere')", with) shouldBe false
+    }
+
+    @Test
     @Tag("R-BRG-01")
     fun `a word of a bridge that is not there is false and reported once`() {
         val missing = mutableListOf<String>()

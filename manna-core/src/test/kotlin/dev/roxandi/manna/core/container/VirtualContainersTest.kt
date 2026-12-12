@@ -1,7 +1,9 @@
 package dev.roxandi.manna.core.container
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.SnapshotCatalog
 import dev.roxandi.manna.core.storage.AuditRow
@@ -258,6 +260,28 @@ class VirtualContainersTest {
         clock.advance(200.milliseconds)
         click(alex, 1)
         alex.count(Material.BREAD) shouldBe 8
+    }
+
+    @Test
+    @Tag("R-BRG-02")
+    fun `a region that denies manna-open keeps the crate shut`() {
+        val drop = landed()
+        val protections = Protections()
+        protections.register(
+            object : ProtectionProvider {
+                override fun canSpawn(location: Location) = true
+
+                override fun canOpen(location: Location) = false
+            },
+        )
+        val guarded = VirtualContainers(server, host, clock, protections = protections) { _, _, _ -> }
+        inputs.clear()
+
+        guarded.open(drop, "Alex")
+        guarded.open(drop, "Nobody")
+
+        (inputs.single() as DropInput.TakeAttempt).refused shouldBe "region"
+        (top(alex)?.holder is DropHolder) shouldBe false
     }
 
     @Test
