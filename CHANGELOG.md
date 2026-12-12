@@ -224,5 +224,10 @@ All notable changes to Manna are documented here. The format follows
   built against 5.9.5). With `landed.lock_until_guards_dead` the crate stays locked while a guard lives,
   `guards_alive()` counts them, and they are removed with the drop unless `landed.despawn_guards: false`. The API gains
   `MannaService.mobProviders`; `MobProvider` now spawns one mob and the core tags and counts the guards.
+- RealisticSeasons bridge (optional): `season()` (`winter`, `spring`, ...) and `temperature()` (air temperature) in
+  spawn and drop conditions; without the bridge such a condition is false. The API gains
+  `MannaService.registerSeasonProvider`.
+- A bridge that cannot start, for example against an unexpected version of its plugin, is reported (`MN-BRG-001`)
+  instead of stopping Manna.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

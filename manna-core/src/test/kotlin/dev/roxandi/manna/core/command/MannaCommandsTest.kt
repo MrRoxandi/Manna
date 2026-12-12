@@ -4,16 +4,21 @@ import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.exceptions.CommandSyntaxException
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.api.provider.RegionService
+import dev.roxandi.manna.api.provider.SeasonProvider
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
 import dev.roxandi.manna.core.action.DropActions
+import dev.roxandi.manna.core.bootstrap.MannaServices
+import dev.roxandi.manna.core.runtime.ConditionContext
 import dev.roxandi.manna.core.runtime.LoadMeter
 import dev.roxandi.manna.core.runtime.MannaCore
 import dev.roxandi.manna.core.runtime.PointSource
+import dev.roxandi.manna.core.runtime.SpawnFacts
 import dev.roxandi.manna.core.sqlite
 import dev.roxandi.manna.core.storage.AuditRow
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.engine.content.MannaDiagnosticCode
 import dev.roxandi.manna.engine.domain.MannaSnapshot
+import dev.roxandi.manna.engine.schedule.WorldFacts
 import dev.roxandi.quill.core.Diagnostic
 import dev.roxandi.quill.core.Severity
 import dev.roxandi.quill.core.SourcePos
@@ -24,6 +29,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
+import io.mockk.mockk
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Location
@@ -317,6 +323,35 @@ class MannaCommandsTest {
         report[1] shouldStartWith "average "
         report.any { it.startsWith("rarity common: ") } shouldBe true
         run("manna loot roll nothing") shouldBe listOf("no table nothing")
+    }
+
+    @Test
+    @Tag("R-COND-02")
+    fun `season and temperature conditions ask the bridge and fail without it`() {
+        val services = MannaServices()
+        services.registerSeasonProvider(
+            object : SeasonProvider {
+                override fun season(location: Location) = "winter"
+
+                override fun temperature(location: Location) = -5.0
+            },
+        )
+        val facts =
+            SpawnFacts(
+                DropPoint("world", 0.0, 64.0, 0.0),
+                "minecraft:plains",
+                "overworld",
+                0.0,
+                "test",
+                season = { services.seasons?.season(Location(null, 0.0, 0.0, 0.0)) },
+                temperature = { services.seasons?.temperature(Location(null, 0.0, 0.0, 0.0)) },
+            )
+        val context = ConditionContext(mockk<WorldFacts>(), facts)
+
+        context.value("season", emptyList()) shouldBe "winter"
+        context.value("temperature", emptyList()) shouldBe -5.0
+        val bare = ConditionContext(mockk<WorldFacts>(), facts.copy(season = { null }))
+        bare.value("season", emptyList()) shouldBe null
     }
 
     @Test

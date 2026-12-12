@@ -42,6 +42,10 @@ branch = 65
 line = 75
 branch = 65
 
+[modules."manna-bridge-realisticseasons"]
+line = 75
+branch = 65
+
 [modules."manna-plugin"]
 line = 60
 branch = 50

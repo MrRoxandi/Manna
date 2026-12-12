@@ -4,6 +4,7 @@ import dev.roxandi.manna.api.placeholder.PlaceholderQuery
 import dev.roxandi.manna.api.placeholder.PlaceholderValues
 import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.api.provider.RegionService
+import dev.roxandi.manna.api.provider.SeasonProvider
 import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.api.registry.Carriers
 import dev.roxandi.manna.api.registry.Containers
@@ -53,6 +54,9 @@ public interface MannaService {
 
     /** Lets a bridge keep the temporary regions of `wg_region` (R-BRG-02); a later service replaces the first. */
     public fun registerRegionService(service: RegionService)
+
+    /** Lets a bridge of a seasons plugin answer `season()` and `temperature()`; a later one replaces the first. */
+    public fun registerSeasonProvider(provider: SeasonProvider)
 
     /**
      * Announces the next known restart for `restart_soon(d)` (R-COND-04).

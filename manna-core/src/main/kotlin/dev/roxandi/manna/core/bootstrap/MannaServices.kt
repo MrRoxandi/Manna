@@ -5,6 +5,7 @@ import dev.roxandi.manna.api.placeholder.PlaceholderQuery
 import dev.roxandi.manna.api.placeholder.PlaceholderValues
 import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.api.provider.RegionService
+import dev.roxandi.manna.api.provider.SeasonProvider
 import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.api.registry.Carriers
 import dev.roxandi.manna.api.registry.Containers
@@ -49,6 +50,13 @@ internal class MannaServices : MannaService {
     override fun registerProtectionProvider(provider: ProtectionProvider) = protections.register(provider)
 
     override fun registerRegionService(service: RegionService) = protections.register(service)
+
+    /** The seasons bridge, read by the conditions. */
+    internal var seasons: SeasonProvider? = null
+
+    override fun registerSeasonProvider(provider: SeasonProvider) {
+        seasons = provider
+    }
 
     private val queries = ConcurrentHashMap<String, PlaceholderQuery>()
 
