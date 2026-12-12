@@ -64,6 +64,7 @@ placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholder
 miniplaceholders = { module = "io.github.miniplaceholders:miniplaceholders-api", version.ref = "miniplaceholders" }
 worldguard = { module = "com.sk89q.worldguard:worldguard-bukkit", version.ref = "worldguard" }
 worldedit = { module = "com.sk89q.worldedit:worldedit-core", version.ref = "worldedit" }
+worldeditBukkit = { module = "com.sk89q.worldedit:worldedit-bukkit", version.ref = "worldedit" }
 craftengine-core = { module = "net.momirealms:craft-engine-core", version.ref = "craftengine" }
 itemsadder = { module = "beer.devs:itemsadder-api", version.ref = "itemsadder" }
 nexo = { module = "com.nexomc:nexo", version.ref = "nexo" }

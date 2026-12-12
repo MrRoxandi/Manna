@@ -88,6 +88,7 @@ internal class DropActions(
     private val guards: Guards,
     private val maps: MapMarkers,
     private val economy: () -> EconomyProvider? = { null },
+    private val schematics: Schematics? = null,
 ) : IntentApplier {
     private val runtime = ActionRuntime { logger.warning(it.message) }
     private val skipped = ConcurrentHashMap.newKeySet<String>()
@@ -272,19 +273,12 @@ internal class DropActions(
                     command(args)
                 }
 
+                "paste_schematic" -> {
+                    paste(args, targets)
+                }
+
                 "money" -> {
-                    val amount = (args["amount"] as? Number)?.toDouble() ?: return
-                    val recipients =
-                        if (targets.isEmpty()) {
-                            listOfNotNull((values.vars["taker"] as? String)?.let(::player))
-                        } else {
-                            targets.filterIsInstance<Player>()
-                        }
-                    recipients.distinctBy { it.uniqueId }.forEach {
-                        if (!amount.isFinite() || amount <= 0 || economy()?.deposit(it, amount) != true) {
-                            logger.warning("Cannot credit $amount to ${it.name} for ${drop.id}")
-                        }
-                    }
+                    credit(args, targets)
                 }
 
                 "end" -> {
@@ -326,6 +320,37 @@ internal class DropActions(
         }
 
         // `message`, `broadcast`, `actionbar` and `title` to their targets or to their default audience.
+        private fun credit(
+            args: Map<String, Any>,
+            targets: List<Any>,
+        ) {
+            val amount = (args["amount"] as? Number)?.toDouble() ?: return
+            val recipients =
+                if (targets.isEmpty()) {
+                    listOfNotNull((values.vars["taker"] as? String)?.let(::player))
+                } else {
+                    targets.filterIsInstance<Player>()
+                }
+            recipients.distinctBy { it.uniqueId }.forEach {
+                if (!amount.isFinite() || amount <= 0 || economy()?.deposit(it, amount) != true) {
+                    logger.warning("Cannot credit $amount to ${it.name} for ${drop.id}")
+                }
+            }
+        }
+
+        private fun paste(
+            args: Map<String, Any>,
+            targets: List<Any>,
+        ) {
+            val file = requireNotNull(args["file"] as? String)
+            val offset = (args["offset"] as? String ?: "0,0,0").split(',').map { it.trim().toInt().toDouble() }
+            require(offset.size == AXES) { "Expected offset=x,y,z" }
+            locations(targets).forEach {
+                val at = it.clone().add(offset[0], offset[1], offset[2])
+                schematics?.paste(drop.id.value, at, file, args["undo"] != false)
+            }
+        }
+
         private fun say(
             mechanic: String,
             args: Map<String, Any>,
@@ -499,6 +524,7 @@ internal class DropActions(
             }
         }
 
+        private const val AXES = 3
         private val TEXTS = setOf("message", "broadcast", "actionbar", "title")
         private const val AREA_KEY = 3L
         private const val TOP_TAKERS = 3

@@ -19,6 +19,7 @@ import dev.roxandi.manna.bridge.roseloot.RoseLootBridge
 import dev.roxandi.manna.bridge.squaremap.SquaremapBridge
 import dev.roxandi.manna.bridge.towny.TownyBridge
 import dev.roxandi.manna.bridge.vault.VaultBridge
+import dev.roxandi.manna.bridge.worldedit.WorldEditBridge
 import dev.roxandi.manna.bridge.worldguard.WorldGuardBridge
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -42,6 +43,7 @@ internal class Bridges(
         // The bridges with nothing to undo on disable; each class is touched only inside its own lambda.
         listOf<Pair<String, () -> Unit>>(
             WG to { WorldGuardBridge(service).enable() },
+            WORLD_EDIT to { WorldEditBridge(plugin, service).enable() },
             LANDS to { LandsBridge(plugin, service).enable() },
             TOWNY to { TownyBridge(service).enable() },
             GRIEFPREVENTION to { GriefPreventionBridge(service).enable() },
@@ -88,6 +90,7 @@ internal class Bridges(
         const val PAPI = "PlaceholderAPI"
         const val MINI = "MiniPlaceholders"
         const val WG = "WorldGuard"
+        const val WORLD_EDIT = "WorldEdit"
         const val LANDS = "Lands"
         const val TOWNY = "Towny"
         const val GRIEFPREVENTION = "GriefPrevention"

@@ -43,8 +43,10 @@ class SchematicEditTest {
         blocks shouldBe mapOf(left to replacement, at to replacement)
         SchematicEdit(snapshot, at).paste(world)
         blocks shouldBe original
+        every { world.setBlock(any(), any<BaseBlock>()) } returns false
         SchematicEdit(snapshot, at).paste(world)
         blocks shouldBe original
+        shouldThrow<IllegalStateException> { SchematicEdit(source, at).paste(world) }
     }
 
     @Test

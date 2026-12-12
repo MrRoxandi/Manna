@@ -25,7 +25,8 @@ internal class Migrations(
     private val steps: List<JdbcTransaction.() -> Unit> =
         listOf(
             // 1: the tables of ARCHITECTURE section 8.
-            { SchemaUtils.create(*tables.all.toTypedArray()) },
+            { SchemaUtils.create(*tables.original.toTypedArray()) },
+            { SchemaUtils.create(tables.undo) },
         )
 
     val latest: Int get() = steps.size

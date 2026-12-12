@@ -4,6 +4,7 @@ import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.api.provider.ContainerProvider
 import dev.roxandi.manna.api.provider.EconomyProvider
 import dev.roxandi.manna.api.provider.MapMarkerProvider
+import dev.roxandi.manna.api.provider.SchematicProvider
 import dev.roxandi.manna.api.provider.SeasonProvider
 import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.api.registry.Containers
@@ -14,6 +15,7 @@ import dev.roxandi.manna.core.action.ActionRuntimeHost
 import dev.roxandi.manna.core.action.Bossbars
 import dev.roxandi.manna.core.action.DropActions
 import dev.roxandi.manna.core.action.Lang
+import dev.roxandi.manna.core.action.Schematics
 import dev.roxandi.manna.core.carrier.CarrierWorld
 import dev.roxandi.manna.core.carrier.Carriers
 import dev.roxandi.manna.core.carrier.PaperCarrierWorld
@@ -113,6 +115,7 @@ internal class MannaCore(
     bridge: (String, String) -> String? = { _, _ -> null },
     internal val protections: Protections = Protections(),
     economy: () -> EconomyProvider? = { null },
+    private val schematicProvider: () -> SchematicProvider? = { null },
     private val itemProviders: ItemProviders = ItemProviders(),
     private val containerTypes: Containers = Containers(),
     private val lootProviders: LootProviders = LootProviders(),
@@ -149,6 +152,7 @@ internal class MannaCore(
         )
 
     internal val scheduler = PaperDropScheduler(plugin)
+    private val schematics = Schematics(plugin.server, scheduler, store, logger, schematicProvider)
 
     val containers =
         VirtualContainers(
@@ -242,6 +246,7 @@ internal class MannaCore(
                 crates.apply(drop, intents)
                 guards.apply(drop, intents)
                 mapMarkers.apply(drop, intents)
+                if (Intent.Cleanup in intents) schematics.cleanup(drop.id.value)
             },
             maxActive = config.maxActive,
             logger = logger,
@@ -428,6 +433,7 @@ internal class MannaCore(
             guards,
             mapMarkers,
             economy,
+            schematics,
         )
 
     /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */
@@ -497,6 +503,7 @@ internal class MannaCore(
 
     /** Stops the heartbeat, writes every drop and closes the storage within [timeoutMillis] (ARCHITECTURE 3.3). */
     fun stop(timeoutMillis: Long = STOP_TIMEOUT_MILLIS) {
+        schematics.stop()
         runtime.stop()
         manager.stopAll()
         containers.clear()
@@ -652,6 +659,7 @@ internal class MannaCore(
      * there, so the plugin calls this again once they are.
      */
     fun bridgesReady() {
+        if (schematicProvider() != null) schematics.recover(manager.drops.map { it.id.value }.toSet())
         // R-DESP-05: a region left by a drop that ended while the server was down goes now.
         protections.retain(manager.drops.map { it.id }.toSet())
         (containerTypes[FURNITURE] as? ContainerProvider)?.onClick(::furnitureClicked)

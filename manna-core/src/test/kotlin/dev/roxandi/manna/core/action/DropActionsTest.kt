@@ -187,10 +187,19 @@ class DropActionsTest {
                 Guards(server, MobProviders(), { null }) { warnings += it },
                 MapMarkers(listOf(map)) { warnings += it },
                 economy = { bank },
+                schematics = edits,
             )
     }
 
     private val bank = io.mockk.mockk<dev.roxandi.manna.api.provider.EconomyProvider>()
+    private val edits = io.mockk.mockk<Schematics>(relaxed = true)
+
+    @Test
+    fun `schematics use the drop anchor and undo by default`() {
+        on("opened: [\"paste_schematic{file=arena.schem} @here\"]")
+        fire("opened")
+        io.mockk.verify { edits.paste("common-1", any(), "arena.schem", true) }
+    }
 
     @Test
     fun `a reward icon credits its taker without an explicit target`() {
