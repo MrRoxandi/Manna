@@ -16,4 +16,10 @@ public interface EconomyProvider {
         player: Player,
         amount: Double,
     ): Boolean
+
+    /** Credits a reward once. Withdrawal-only providers decline rewards. */
+    public fun deposit(
+        player: Player,
+        amount: Double,
+    ): Boolean = false
 }

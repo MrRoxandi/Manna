@@ -27,6 +27,7 @@ internal class FlareCompiler(
                 else -> locationCompiler.compile(null, inline) { locations[it] }
             }
         return FlareDef(
+            price = reader.requiredNumber(tree["price"]),
             id = id,
             item = reader.requiredId(tree["item"]),
             name = reader.text(tree["name"]),

@@ -1279,6 +1279,7 @@
         "message{msg=manna.flare_denied} @player"
       ]
     },
+    "price": 0.0,
     "announce": {
       "enabled": true,
       "precise": false,

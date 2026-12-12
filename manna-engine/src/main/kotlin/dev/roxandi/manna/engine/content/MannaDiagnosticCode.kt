@@ -52,6 +52,9 @@ public enum class MannaDiagnosticCode(
     /** `from_height` is not positive or is above the world border. */
     CARRIER_HEIGHT("MN-CAR-001", Severity.ERROR),
 
+    /** A flare price must be finite and non-negative. */
+    FLARE_PRICE("MN-FLR-001", Severity.ERROR),
+
     /** A bridge word is used while its plugin is absent. */
     BRIDGE_MISSING("MN-BRG-001", Severity.WARNING),
 

@@ -51,6 +51,7 @@ with IDs from your server.
 | CraftEngine | Loot pool entry | `- { item: craftengine:market:ruby, amount: 2 }` |
 | ItemsAdder | Loot pool entry | `- { item: itemsadder:market:ruby, amount: 2 }` |
 | Nexo | Loot pool entry | `- { item: nexo:ruby, amount: 2 }` |
+| Vault | Flare price / reward action | `price: 25.0` / `money{amount=50} @taker` |
 | RoseLoot | Loot pool entry | `- { table: roseloot:rare }` |
 | BetterModel | Under `carrier` | `visual: { type: model, model: supply_crate, fallback: minecraft:barrel }` |
 | RealisticSeasons | Spawn condition | `season() == 'winter'` |

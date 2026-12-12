@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":manna-bridge-craftengine"))
     implementation(project(":manna-bridge-itemsadder"))
     implementation(project(":manna-bridge-nexo"))
+    implementation(project(":manna-bridge-vault"))
     implementation(project(":manna-bridge-bettermodel"))
     implementation(project(":manna-bridge-roseloot"))
     implementation(project(":manna-bridge-mythicmobs"))

@@ -426,6 +426,7 @@ public enum class NotifyType { BOSSBAR, TITLE, DISCORD_EMBED, DISCORD_SUMMARY }
 
 /** A flare, `flares/ files` (DSL section 17). */
 public data class FlareDef(
+    public val price: Double = 0.0,
     public val id: String,
     public val item: QId,
     public val name: String?,

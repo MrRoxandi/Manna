@@ -393,6 +393,7 @@ public object MannaSchemas {
     }
 
     private fun SchemaScope.flareKeys() {
+        key("price", decimal(), default = 0.0)
         key("item", id(), required = true)
         key("name", text())
         key("lore", list(text()))

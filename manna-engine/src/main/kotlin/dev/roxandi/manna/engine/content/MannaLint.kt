@@ -168,6 +168,10 @@ internal class MannaLint(
 
     private fun flare(compiled: CompiledObject) {
         val tree = compiled.tree
+        val price = reader.numberOrNull(tree["price"]) ?: 0.0
+        if (!price.isFinite() || price < 0) {
+            report(MannaDiagnosticCode.FLARE_PRICE, "invalid flare price", tree.pos, "use zero or a positive amount")
+        }
         reference(MannaCategories.DROPS, tree["drop"])
         reference(MannaCategories.LOCATIONS, tree["locations"])
         reader.map(tree["locations"])?.let(::checkWorlds)
