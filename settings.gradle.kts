@@ -25,6 +25,10 @@ include(
     "manna-bridge-roseloot",
     "manna-bridge-mythicmobs",
     "manna-bridge-realisticseasons",
+    "manna-bridge-bluemap",
+    "manna-bridge-squaremap",
+    "manna-bridge-dynmap",
+    "manna-bridge-pl3xmap",
     "manna-core",
     "manna-plugin",
     "manna-testkit",
@@ -50,6 +54,9 @@ dependencyResolutionManagement {
         maven("https://repo.momirealms.net/releases/")
         maven("https://repo.rosewooddev.io/repository/public/")
         maven("https://mvn.lumine.io/repository/maven-public/")
+        maven("https://repo.bluecolored.de/releases/")
+        maven("https://repo.mikeprimm.com/")
+        maven("https://api.modrinth.com/maven")
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
     }

@@ -3,6 +3,7 @@ package dev.roxandi.manna.core.bootstrap
 import dev.roxandi.manna.api.MannaService
 import dev.roxandi.manna.api.placeholder.PlaceholderQuery
 import dev.roxandi.manna.api.placeholder.PlaceholderValues
+import dev.roxandi.manna.api.provider.MapMarkerProvider
 import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.api.provider.SeasonProvider
@@ -17,6 +18,7 @@ import dev.roxandi.manna.core.protection.Protections
 import org.bukkit.entity.Player
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** The service Manna publishes while it is enabled; its registries live as long as the plugin does. */
 internal class MannaServices : MannaService {
@@ -50,6 +52,13 @@ internal class MannaServices : MannaService {
     override fun registerProtectionProvider(provider: ProtectionProvider) = protections.register(provider)
 
     override fun registerRegionService(service: RegionService) = protections.register(service)
+
+    /** The web map bridges. */
+    internal val maps = CopyOnWriteArrayList<MapMarkerProvider>()
+
+    override fun registerMapMarkerProvider(provider: MapMarkerProvider) {
+        maps += provider
+    }
 
     /** The seasons bridge, read by the conditions. */
     internal var seasons: SeasonProvider? = null

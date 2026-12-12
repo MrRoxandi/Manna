@@ -2,6 +2,7 @@ package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.api.provider.ContainerProvider
+import dev.roxandi.manna.api.provider.MapMarkerProvider
 import dev.roxandi.manna.api.provider.SeasonProvider
 import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.api.registry.Containers
@@ -33,6 +34,7 @@ import dev.roxandi.manna.core.flare.Flares
 import dev.roxandi.manna.core.guard.Guards
 import dev.roxandi.manna.core.location.PaperTerrainView
 import dev.roxandi.manna.core.location.PointService
+import dev.roxandi.manna.core.map.MapMarkers
 import dev.roxandi.manna.core.opening.OpeningHost
 import dev.roxandi.manna.core.opening.Openings
 import dev.roxandi.manna.core.placeholder.MannaPlaceholders
@@ -111,6 +113,7 @@ internal class MannaCore(
     private val lootProviders: LootProviders = LootProviders(),
     private val mobProviders: MobProviders = MobProviders(),
     private val seasons: () -> SeasonProvider? = { null },
+    private val maps: List<MapMarkerProvider> = emptyList(),
     private val visuals: () -> VisualProvider? = { null },
     points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
@@ -212,6 +215,8 @@ internal class MannaCore(
 
     internal val guards = Guards(plugin.server, mobProviders, { manager.find(it) }, logger::warning)
 
+    internal val mapMarkers = MapMarkers(maps, logger::warning)
+
     internal val loot =
         LootPreparer(
             snapshot.loot,
@@ -234,6 +239,7 @@ internal class MannaCore(
                 applier.apply(drop, intents)
                 crates.apply(drop, intents)
                 guards.apply(drop, intents)
+                mapMarkers.apply(drop, intents)
             },
             maxActive = config.maxActive,
             logger = logger,
@@ -416,6 +422,7 @@ internal class MannaCore(
             protections,
             compasses,
             guards,
+            mapMarkers,
         )
 
     /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */

@@ -2,12 +2,16 @@ package dev.roxandi.manna.plugin
 
 import dev.roxandi.manna.api.MannaService
 import dev.roxandi.manna.bridge.bettermodel.BetterModelBridge
+import dev.roxandi.manna.bridge.bluemap.BlueMapBridge
 import dev.roxandi.manna.bridge.craftengine.CraftEngineBridge
+import dev.roxandi.manna.bridge.dynmap.DynmapBridge
 import dev.roxandi.manna.bridge.miniplaceholders.MiniPlaceholdersBridge
 import dev.roxandi.manna.bridge.mythicmobs.MythicMobsBridge
+import dev.roxandi.manna.bridge.pl3xmap.Pl3xMapBridge
 import dev.roxandi.manna.bridge.placeholderapi.PlaceholderApiBridge
 import dev.roxandi.manna.bridge.realisticseasons.RealisticSeasonsBridge
 import dev.roxandi.manna.bridge.roseloot.RoseLootBridge
+import dev.roxandi.manna.bridge.squaremap.SquaremapBridge
 import dev.roxandi.manna.bridge.worldguard.WorldGuardBridge
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -28,25 +32,20 @@ internal class Bridges(
             val bridge = PlaceholderApiBridge(plugin, service)
             start(PAPI, bridge::enable, bridge::disable)
         }
-        if (enabled(WG)) {
-            val bridge = WorldGuardBridge(service)
-            start(WG, bridge::enable) {}
-        }
-        if (enabled(CRAFTENGINE)) {
-            start(CRAFTENGINE, CraftEngineBridge(plugin, service)::enable) {}
-        }
-        if (enabled(BETTERMODEL)) {
-            start(BETTERMODEL, BetterModelBridge(service, plugin.logger)::enable) {}
-        }
-        if (enabled(ROSELOOT)) {
-            start(ROSELOOT, RoseLootBridge(service)::enable) {}
-        }
-        if (enabled(MYTHICMOBS)) {
-            start(MYTHICMOBS, MythicMobsBridge(service)::enable) {}
-        }
-        if (enabled(SEASONS)) {
-            start(SEASONS, RealisticSeasonsBridge(service)::enable) {}
-        }
+        // The bridges with nothing to undo on disable; each class is touched only inside its own lambda.
+        listOf<Pair<String, () -> Unit>>(
+            WG to { WorldGuardBridge(service).enable() },
+            CRAFTENGINE to { CraftEngineBridge(plugin, service).enable() },
+            BETTERMODEL to { BetterModelBridge(service, plugin.logger).enable() },
+            ROSELOOT to { RoseLootBridge(service).enable() },
+            MYTHICMOBS to { MythicMobsBridge(service).enable() },
+            SEASONS to { RealisticSeasonsBridge(service).enable() },
+            BLUEMAP to { BlueMapBridge(service).enable() },
+            SQUAREMAP to { SquaremapBridge(service).enable() },
+            DYNMAP to { DynmapBridge(service).enable() },
+            PL3XMAP to { Pl3xMapBridge(service).enable() },
+        ).filter { enabled(it.first) }
+            .forEach { (name, enable) -> start(name, enable) {} }
         if (enabled(MINI)) {
             val bridge = MiniPlaceholdersBridge(service)
             start(MINI, bridge::enable, bridge::disable)
@@ -80,5 +79,9 @@ internal class Bridges(
         const val ROSELOOT = "RoseLoot"
         const val MYTHICMOBS = "MythicMobs"
         const val SEASONS = "RealisticSeasons"
+        const val BLUEMAP = "BlueMap"
+        const val SQUAREMAP = "squaremap"
+        const val DYNMAP = "dynmap"
+        const val PL3XMAP = "Pl3xMap"
     }
 }

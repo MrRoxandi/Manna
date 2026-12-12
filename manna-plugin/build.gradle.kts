@@ -17,6 +17,10 @@ dependencies {
     implementation(project(":manna-bridge-roseloot"))
     implementation(project(":manna-bridge-mythicmobs"))
     implementation(project(":manna-bridge-realisticseasons"))
+    implementation(project(":manna-bridge-bluemap"))
+    implementation(project(":manna-bridge-squaremap"))
+    implementation(project(":manna-bridge-dynmap"))
+    implementation(project(":manna-bridge-pl3xmap"))
 
     compileOnly(libs.paper.api)
 

@@ -2,6 +2,7 @@ package dev.roxandi.manna.api
 
 import dev.roxandi.manna.api.placeholder.PlaceholderQuery
 import dev.roxandi.manna.api.placeholder.PlaceholderValues
+import dev.roxandi.manna.api.provider.MapMarkerProvider
 import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.api.provider.SeasonProvider
@@ -54,6 +55,9 @@ public interface MannaService {
 
     /** Lets a bridge keep the temporary regions of `wg_region` (R-BRG-02); a later service replaces the first. */
     public fun registerRegionService(service: RegionService)
+
+    /** Adds a web map for `map_marker` (R-BRG-06); every registered map gets the markers. */
+    public fun registerMapMarkerProvider(provider: MapMarkerProvider)
 
     /** Lets a bridge of a seasons plugin answer `season()` and `temperature()`; a later one replaces the first. */
     public fun registerSeasonProvider(provider: SeasonProvider)

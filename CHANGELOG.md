@@ -229,5 +229,9 @@ All notable changes to Manna are documented here. The format follows
   `MannaService.registerSeasonProvider`.
 - A bridge that cannot start, for example against an unexpected version of its plugin, is reported (`MN-BRG-001`)
   instead of stopping Manna.
+- Web maps (optional bridges for BlueMap, squaremap, Dynmap and Pl3xMap): `map_marker{icon, label, precise}` marks the
+  drop, exactly or as a zone that does not give the point away, and `map_marker_remove` or the end of the drop takes it
+  off. squaremap and Pl3xMap draw circles and ignore `icon`. The API gains `MannaService.registerMapMarkerProvider`;
+  `MapMarkerProvider.add` takes a `radius` instead of `precise`.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

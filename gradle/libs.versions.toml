@@ -19,6 +19,11 @@ craftengine = "26.11"
 bettermodel = "2.2.0"
 roseloot = "1.4.3"
 mythic = "5.9.5"
+bluemap = "2.7.3"
+flow-math = "1.0.3"
+squaremap = "1.3.4"
+dynmap = "3.4"
+pl3xmap = "1.21.4-526"
 
 junit = "6.1.3"
 kotest = "6.2.7"
@@ -56,6 +61,12 @@ bettermodel-api = { module = "io.github.toxicity188:bettermodel-api", version.re
 bettermodel-bukkit = { module = "io.github.toxicity188:bettermodel-bukkit-api", version.ref = "bettermodel" }
 roseloot = { module = "dev.rosewood:roseloot", version.ref = "roseloot" }
 mythic = { module = "io.lumine:Mythic-Dist", version.ref = "mythic" }
+bluemap-api = { module = "de.bluecolored:bluemap-api", version.ref = "bluemap" }
+flow-math = { module = "com.flowpowered:flow-math", version.ref = "flow-math" }
+squaremap-api = { module = "xyz.jpenilla:squaremap-api", version.ref = "squaremap" }
+dynmap-api = { module = "us.dynmap:dynmap-api", version.ref = "dynmap" }
+dynmap-core = { module = "us.dynmap:DynmapCoreAPI", version.ref = "dynmap" }
+pl3xmap = { module = "maven.modrinth:pl3xmap", version.ref = "pl3xmap" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }

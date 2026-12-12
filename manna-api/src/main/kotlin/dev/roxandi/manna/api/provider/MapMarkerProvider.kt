@@ -14,7 +14,7 @@ public interface MapMarkerProvider {
      *
      * @param icon the icon id the map understands, from `map_marker{icon}`.
      * @param label the marker label.
-     * @param precise true for the exact point, false for the announced area.
+     * @param radius 0 for a marker at the exact point, else the radius in blocks of a zone around [location].
      * @return true when the marker is visible.
      */
     public fun add(
@@ -22,7 +22,7 @@ public interface MapMarkerProvider {
         location: Location,
         icon: String,
         label: String,
-        precise: Boolean,
+        radius: Int,
     ): Boolean
 
     /** Removes the marker of [dropId]; removing twice is not an error. */
