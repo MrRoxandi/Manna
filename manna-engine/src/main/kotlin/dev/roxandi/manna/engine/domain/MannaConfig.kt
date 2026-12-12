@@ -28,6 +28,10 @@ public data class MannaConfig(
     public val anomalyNotify: String?,
     /** `constants` for `${…}` of every file. */
     public val constants: Map<String, RawNode>,
+    /** `compass.on_end`: `next` points a compass at the nearest drop once its own ended, `remove` takes it away. */
+    public val compassOnEnd: String = "next",
+    /** `nav.radius`: players within it of a drop see the arrow in the action bar; 0 is off. */
+    public val navRadius: Int = 0,
 ) {
     public companion object {
         /** The defaults of DSL section 2, for a content root without a `config.yml`. */

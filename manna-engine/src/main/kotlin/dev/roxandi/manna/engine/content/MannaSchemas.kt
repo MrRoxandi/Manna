@@ -79,6 +79,8 @@ public object MannaSchemas {
             key("stale_after", duration(), default = "30m")
             key("map_url", text())
         }
+        key("compass", defaults = true) { key("on_end", text(), default = "next") }
+        key("nav", defaults = true) { key("radius", int(), default = 0) }
         key("defaults") { key("anomaly_notify", text()) }
         open("constants")
     }

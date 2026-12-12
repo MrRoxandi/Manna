@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.action
 
+import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.discord.DiscordNotifier
 import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
@@ -71,6 +72,7 @@ internal class DropActions(
     private val logger: Logger,
     private val mapUrl: String? = null,
     private val protections: Protections = Protections(),
+    private val compasses: Compasses,
 ) : IntentApplier {
     private val runtime = ActionRuntime { logger.warning(it.message) }
     private val skipped = ConcurrentHashMap.newKeySet<String>()
@@ -219,6 +221,7 @@ internal class DropActions(
                 "command" -> command(args)
                 "end" -> host.end(drop, args["reason"] as? String)
                 "wg_region" -> region(args)
+                "give_compass" -> giveCompass(args, targets)
                 "discord" -> (args["embed"] as? String)?.let { discord.send(drop, it, args["edit"] == true, values) }
                 in Effects.MECHANICS -> Effects(here()).run(mechanic, args, locations(targets))
                 else -> if (skipped.add(mechanic)) logger.warning("the mechanic $mechanic does not run in this version")
@@ -258,6 +261,15 @@ internal class DropActions(
             task: () -> Unit,
         ) {
             host.later(drop, ceil(delay.toMillis() / MILLIS_PER_TICK).toLong().coerceAtLeast(1), task)
+        }
+
+        // R-NTF-05: `target=this` tracks this drop, `nearest` (the default) always the nearest one.
+        private fun giveCompass(
+            args: Map<String, Any>,
+            targets: List<Any>,
+        ) {
+            val tracked = drop.takeIf { args["target"] == "this" }
+            players(targets, MESSAGE_RADIUS).forEach { compasses.give(it, tracked) }
         }
 
         // R-BRG-02: a temporary region around the crate; without the bridge the rule is off (MN-BRG-001).
