@@ -216,5 +216,9 @@ All notable changes to Manna are documented here. The format follows
   `MannaService.registerVisualProvider` and `VisualProvider.move`.
 - Bridges that register after the first start now get the drops restored by it: stale `wg_region` regions are removed,
   furniture clicks are heard and models are drawn.
+- RoseLoot bridge (optional): `table: roseloot:<id>` in a loot table rolls that table of RoseLoot, with the place of
+  the drop as its origin. Built against RoseLoot 1.4.3. A table whose bridge is not there gives nothing and is warned
+  once (`MN-BRG-001`). `LootProvider` gains `roll(table, location)`.
+- A stack stored by `loot from-chest` (`bytes:`) is no longer split into single items, one per slot.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

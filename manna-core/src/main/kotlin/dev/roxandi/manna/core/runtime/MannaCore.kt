@@ -5,6 +5,7 @@ import dev.roxandi.manna.api.provider.ContainerProvider
 import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
+import dev.roxandi.manna.api.registry.LootProviders
 import dev.roxandi.manna.core.action.ActionRuntimeHost
 import dev.roxandi.manna.core.action.Bossbars
 import dev.roxandi.manna.core.action.DropActions
@@ -104,6 +105,7 @@ internal class MannaCore(
     internal val protections: Protections = Protections(),
     private val itemProviders: ItemProviders = ItemProviders(),
     private val containerTypes: Containers = Containers(),
+    private val lootProviders: LootProviders = LootProviders(),
     private val visuals: () -> VisualProvider? = { null },
     points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
@@ -203,7 +205,13 @@ internal class MannaCore(
             visuals = carriers::visuals,
         )
 
-    internal val loot = LootPreparer(snapshot.loot, itemResolver)
+    internal val loot =
+        LootPreparer(
+            snapshot.loot,
+            itemResolver,
+            lootProviders,
+            { point -> plugin.server.getWorld(point.world)?.let { Location(it, point.x, point.y, point.z) } },
+        ) { logger.warning(it) }
 
     val manager: DropManager =
         DropManager(

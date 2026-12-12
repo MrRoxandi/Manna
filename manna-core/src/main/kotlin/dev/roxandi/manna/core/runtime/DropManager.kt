@@ -359,7 +359,7 @@ internal class DropManager(
         val result = DropMachine.step(drop.state, input, drop.context)
         val lands = drop.state.phase < DropPhase.LANDED && result.state.phase in DropPhase.LANDED..DropPhase.OPEN
         if (drop.loot != null || !lands) return result
-        val rolled = preparer.roll(drop.type, drop.seed) { hooks.condition(drop, it) }
+        val rolled = preparer.roll(drop.type, drop.seed, drop.point) { hooks.condition(drop, it) }
         drop.prepare(preparer.plan(drop.type, drop.seed, rolled + carriedInto(drop, rolled.size)))
         return DropMachine.step(drop.state, input, drop.context)
     }

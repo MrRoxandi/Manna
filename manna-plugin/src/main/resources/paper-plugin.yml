@@ -54,6 +54,10 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
+    RoseLoot:
+      load: BEFORE
+      required: false
+      join-classpath: true
     CraftEngine:
       load: BEFORE
       required: false
