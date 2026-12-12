@@ -28,6 +28,8 @@ public data class MannaSnapshot(
     public val flares: Map<String, FlareDef>,
     /** The trees Quill compiled, by category, before they were turned into domain objects. */
     public val trees: Map<String, Map<String, dev.roxandi.quill.core.MapNode>>,
+    /** Loaded pack ids and versions in patch order. */
+    public val packs: Map<String, String?> = emptyMap(),
 )
 
 /** A type of drop, `drops/ files` (DSL section 3), with its references resolved. */

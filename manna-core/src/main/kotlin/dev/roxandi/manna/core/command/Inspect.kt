@@ -18,6 +18,17 @@ internal class Inspect(
         return drops.map(::line).ifEmpty { listOf("no active drops") }
     }
 
+    fun packs(): List<String> {
+        val packs =
+            host.core
+                ?.snapshot
+                ?.packs
+                .orEmpty()
+        return packs.map { (id, version) -> listOfNotNull(id, version).joinToString(" ") }.ifEmpty {
+            listOf("no content packs")
+        }
+    }
+
     fun info(id: String): List<String> {
         val drop = host.core?.manager?.find(DropId(id)) ?: return listOf("no drop $id")
         val state = drop.state

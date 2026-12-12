@@ -49,6 +49,7 @@ internal class MannaCommands(
             .then(admin.start())
             .then(admin.stop())
             .then(literal("list").requires(perm(LIST)).executes { reply(it, inspect.list()) })
+            .then(literal("packs").requires(perm(LIST)).executes { reply(it, inspect.packs()) })
             .then(literal("info").requires(perm(LIST)).then(dropId().executes { reply(it, inspect.info(arg(it, ID))) }))
             .then(literal("tp").requires(perm(LIST)).then(dropId().executes { admin.teleport(it) }))
             .then(admin.schedule())
@@ -154,12 +155,15 @@ internal class MannaCommands(
 
         fun suggest(values: () -> Collection<String>): SuggestionProvider<CommandSourceStack> =
             SuggestionProvider { _, builder ->
-                values().filter { it.startsWith(builder.remainingLowerCase) }.sorted().forEach(builder::suggest)
+                val prefix = builder.remainingLowerCase.removePrefix("\"")
+                values().filter { it.startsWith(prefix) }.sorted().forEach {
+                    builder.suggest(StringArgumentType.escapeIfRequired(it))
+                }
                 builder.buildFuture()
             }
 
         fun word(name: String = ID): RequiredArgumentBuilder<CommandSourceStack, String> =
-            argument(name, StringArgumentType.word())
+            argument(name, StringArgumentType.string())
 
         fun integer(
             name: String,

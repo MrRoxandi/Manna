@@ -245,5 +245,7 @@ All notable changes to Manna are documented here. The format follows
   `personal` divides whole loot entries among nearby players at opening and restores each player's share after restart.
 - Clicking an already opened crate now opens its inventory for the new viewer.
 - The Paper load test exercises three simulated personal inventories per drop and reports opens and takes.
+- Content packs can require enabled plugins by version, refer to local content and patch other packs.
+  `/manna packs` lists the loaded packs. See `examples/packs/winter` for a RealisticSeasons example.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

@@ -1,0 +1,6 @@
+config-version: 1
+rolls: 2
+pools:
+  - entries:
+      - { item: minecraft:snowball, amount: 4..8 }
+      - { item: minecraft:packed_ice, amount: 2..4 }
