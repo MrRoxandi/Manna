@@ -15,7 +15,22 @@ import org.junit.jupiter.api.Test
 class VaultBridgeTest {
     private val player = mockk<Player>()
     private val economy = mockk<Economy>()
-    private val provider = VaultEconomy(economy)
+    private val provider = VaultEconomy { economy }
+
+    @Test
+    fun `enable registers a single economy without requiring a bank at startup`() {
+        val service = mockk<dev.roxandi.manna.api.MannaService>(relaxed = true)
+        VaultBridge(service).enable()
+        verify(exactly = 1) { service.registerEconomyProvider(any()) }
+    }
+
+    @Test
+    fun `missing bank declines both transactions`() {
+        val bank = VaultEconomy { null }
+        bank.balance(player) shouldBe 0.0
+        bank.withdraw(player, 1.0) shouldBe false
+        bank.deposit(player, 1.0) shouldBe false
+    }
 
     @Test
     fun `the transaction result decides whether the flare was paid for`() {

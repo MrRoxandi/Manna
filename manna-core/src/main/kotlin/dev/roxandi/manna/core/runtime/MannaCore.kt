@@ -2,6 +2,7 @@ package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.api.provider.ContainerProvider
+import dev.roxandi.manna.api.provider.EconomyProvider
 import dev.roxandi.manna.api.provider.MapMarkerProvider
 import dev.roxandi.manna.api.provider.SeasonProvider
 import dev.roxandi.manna.api.provider.VisualProvider
@@ -111,6 +112,7 @@ internal class MannaCore(
     restartAt: () -> Instant?,
     bridge: (String, String) -> String? = { _, _ -> null },
     internal val protections: Protections = Protections(),
+    economy: () -> EconomyProvider? = { null },
     private val itemProviders: ItemProviders = ItemProviders(),
     private val containerTypes: Containers = Containers(),
     private val lootProviders: LootProviders = LootProviders(),
@@ -122,10 +124,7 @@ internal class MannaCore(
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
     load: LoadMeter = LoadMeter.of(plugin.server),
     carrierWorld: CarrierWorld = PaperCarrierWorld(plugin),
-    rewards: RewardRunner =
-        RewardRunner { drop, taker, actions ->
-            plugin.logger.info("drop ${drop.id}: ${taker.name} took a reward; its actions run with P1-08: $actions")
-        },
+    rewards: RewardRunner? = null,
 ) {
     private val logger = plugin.logger
     private val itemResolver = ItemResolver(itemProviders) { logger.warning(it) }
@@ -190,7 +189,7 @@ internal class MannaCore(
                     }
                 },
             clock = clock,
-            rewards = rewards,
+            rewards = rewards ?: RewardRunner { drop, taker, lines -> actions.reward(drop, taker, lines) },
             protections = protections,
             items = itemResolver,
             anomalySettings =
@@ -352,7 +351,8 @@ internal class MannaCore(
                     flare: FlareDef,
                     point: DropPoint,
                     caller: String,
-                ) = manager.create(flare.drop, point, caller)
+                    pay: () -> Boolean,
+                ) = manager.create(flare.drop, point, caller, pay = pay)
 
                 override fun used(
                     flare: FlareDef,
@@ -369,6 +369,7 @@ internal class MannaCore(
             },
             clock,
             itemResolver,
+            economy,
         )
 
     internal val compasses =
@@ -426,6 +427,7 @@ internal class MannaCore(
             compasses,
             guards,
             mapMarkers,
+            economy,
         )
 
     /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */

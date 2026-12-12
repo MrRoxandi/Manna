@@ -1659,6 +1659,18 @@
         }
       ]
     },
+    "price": {
+      "anyOf": [
+        {
+          "type": "number",
+          "description": "A decimal number such as 0.5."
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ],
+      "default": 0.0
+    },
     "item": {
       "anyOf": [
         {

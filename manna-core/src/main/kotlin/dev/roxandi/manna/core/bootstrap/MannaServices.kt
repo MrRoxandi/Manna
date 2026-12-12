@@ -3,6 +3,7 @@ package dev.roxandi.manna.core.bootstrap
 import dev.roxandi.manna.api.MannaService
 import dev.roxandi.manna.api.placeholder.PlaceholderQuery
 import dev.roxandi.manna.api.placeholder.PlaceholderValues
+import dev.roxandi.manna.api.provider.EconomyProvider
 import dev.roxandi.manna.api.provider.MapMarkerProvider
 import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.api.provider.RegionService
@@ -41,6 +42,14 @@ internal class MannaServices : MannaService {
 
     /** The protection bridges, read by the point choice, the containers and the conditions. */
     internal val protections = Protections()
+
+    @Volatile
+    internal var economy: EconomyProvider? = null
+        private set
+
+    override fun registerEconomyProvider(provider: EconomyProvider) {
+        economy = provider
+    }
 
     /** The model bridge, read by the carriers as they appear (R-CAR-04). */
     internal var visuals: VisualProvider? = null

@@ -18,6 +18,7 @@ import dev.roxandi.manna.bridge.realisticseasons.RealisticSeasonsBridge
 import dev.roxandi.manna.bridge.roseloot.RoseLootBridge
 import dev.roxandi.manna.bridge.squaremap.SquaremapBridge
 import dev.roxandi.manna.bridge.towny.TownyBridge
+import dev.roxandi.manna.bridge.vault.VaultBridge
 import dev.roxandi.manna.bridge.worldguard.WorldGuardBridge
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -48,6 +49,7 @@ internal class Bridges(
             CRAFTENGINE to { CraftEngineBridge(plugin, service).enable() },
             ITEMSADDER to { ItemsAdderBridge(service).enable() },
             NEXO to { NexoBridge(service).enable() },
+            VAULT to { VaultBridge(service).enable() },
             BETTERMODEL to { BetterModelBridge(service, plugin.logger).enable() },
             ROSELOOT to { RoseLootBridge(service).enable() },
             MYTHICMOBS to { MythicMobsBridge(service).enable() },
@@ -93,6 +95,7 @@ internal class Bridges(
         const val CRAFTENGINE = "CraftEngine"
         const val ITEMSADDER = "ItemsAdder"
         const val NEXO = "Nexo"
+        const val VAULT = "Vault"
         const val BETTERMODEL = "BetterModel"
         const val ROSELOOT = "RoseLoot"
         const val MYTHICMOBS = "MythicMobs"

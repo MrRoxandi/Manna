@@ -8,6 +8,8 @@ All notable changes to Manna are documented here. The format follows
 
 ### Added
 
+- Vault integration for paid flares and `money{amount=...}` rewards. Flare format 2 defaults to free.
+  Reward icons now execute their actions with the player who took them.
 - Internal Vault transaction adapter and WorldEdit block snapshot helpers. Runtime integration is pending.
 - Repository scaffolding: the Gradle modules `manna-api`, `manna-engine`, `manna-discord`, `manna-core`,
   `manna-plugin`, `manna-testkit`, `manna-architecture-tests` and `manna-benchmarks`, and build-logic with

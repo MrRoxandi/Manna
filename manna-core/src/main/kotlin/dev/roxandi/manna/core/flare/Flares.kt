@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.flare
 
+import dev.roxandi.manna.api.provider.EconomyProvider
 import dev.roxandi.manna.core.container.ItemResolver
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.CreateResult
@@ -44,6 +45,7 @@ internal interface FlareHost {
         flare: FlareDef,
         point: DropPoint,
         caller: String,
+        pay: () -> Boolean,
     ): CreateResult
 
     /** `flare_used` of the flare, fired on the drop that it made. */
@@ -72,6 +74,7 @@ internal class Flares(
     private val host: FlareHost,
     private val clock: Clock,
     private val items: ItemResolver = ItemResolver(),
+    private val economy: () -> EconomyProvider? = { null },
 ) : Listener {
     private val pending = HashSet<String>()
     private val miniMessage = MiniMessage.miniMessage()
@@ -150,7 +153,12 @@ internal class Flares(
         point: DropPoint,
         caller: String,
     ) {
-        when (val result = host.create(flare, point, caller)) {
+        if (!player.isOnline || slot(player, flare.id) < 0) return deny(player, "the flare is no longer available")
+        val result =
+            host.create(flare, point, caller) {
+                flare.price == 0.0 || economy()?.withdraw(player, flare.price) == true
+            }
+        when (result) {
             is CreateResult.Refused -> {
                 deny(player, result.reason)
             }
@@ -168,17 +176,24 @@ internal class Flares(
     }
 
     // R-FLR-03: one piece of the flare in the main hand, or the first one of the inventory that still carries it.
+    private fun slot(
+        player: Player,
+        id: String,
+    ): Int {
+        val inventory = player.inventory
+        return if (carries(inventory.itemInMainHand, id)) {
+            inventory.heldItemSlot
+        } else {
+            inventory.contents.indexOfFirst { carries(it, id) }
+        }
+    }
+
     private fun spend(
         player: Player,
         id: String,
     ) {
         val inventory = player.inventory
-        val slot =
-            if (carries(inventory.itemInMainHand, id)) {
-                inventory.heldItemSlot
-            } else {
-                inventory.contents.indexOfFirst { carries(it, id) }
-            }
+        val slot = slot(player, id)
         if (slot < 0) return
         val stack = checkNotNull(inventory.getItem(slot))
         inventory.setItem(slot, if (stack.amount <= 1) null else stack.clone().also { it.amount -= 1 })

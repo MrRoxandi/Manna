@@ -72,6 +72,17 @@ class DropManagerTest {
     private fun created(result: CreateResult): ActiveDrop = result.shouldBeInstanceOf<CreateResult.Created>().drop
 
     @Test
+    fun `declined payment never activates or persists a drop`() {
+        val manager = manager()
+        manager
+            .create(snapshot.drops.getValue("common"), point, "flare:Alex") { false }
+            .shouldBeInstanceOf<CreateResult.Refused>()
+        manager.drops.size shouldBe 0
+        applied.size shouldBe 0
+        stored().size shouldBe 0
+    }
+
+    @Test
     fun `a new drop starts, waits in the wheel and is written at once`() {
         val drop = created(manager().create(snapshot.drops.getValue("common"), point, "test"))
 

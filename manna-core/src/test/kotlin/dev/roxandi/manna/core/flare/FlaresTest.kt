@@ -34,7 +34,7 @@ class FlaresTest {
     private lateinit var server: ServerMock
     private lateinit var alex: PlayerMock
     private val clock = VirtualClock()
-    private val flare: FlareDef = EXAMPLES_COMPILED.snapshot!!.flares.getValue("signal_flare")
+    private var flare: FlareDef = EXAMPLES_COMPILED.snapshot!!.flares.getValue("signal_flare")
     private var holds = true
     private var point: DropPoint? = DropPoint("world", 30.0, 64.0, 0.0)
     private var refusal: String? = null
@@ -62,8 +62,10 @@ class FlaresTest {
                 flare: FlareDef,
                 point: DropPoint,
                 caller: String,
+                pay: () -> Boolean,
             ): CreateResult {
-                refusal?.let { return CreateResult.Refused(it) }
+                val denied = refusal ?: if (pay()) null else "payment failed"
+                denied?.let { return CreateResult.Refused(it) }
                 created += caller
                 val type = flare.drop
                 return CreateResult.Created(
@@ -107,6 +109,42 @@ class FlaresTest {
     @AfterEach
     fun tearDown() {
         MockBukkit.unmock()
+    }
+
+    @Test
+    fun `a missing bank or missing item never starts a paid drop`() {
+        flare = flare.copy(price = 2.5)
+        hold()
+        flares.use(alex, flare.id)
+        created.size shouldBe 0
+        alex.inventory.itemInMainHand.amount shouldBe 2
+        alex.inventory.clear()
+        val bank = io.mockk.mockk<dev.roxandi.manna.api.provider.EconomyProvider>(relaxed = true)
+        flares = Flares(server, host, clock, economy = { bank })
+        flares.use(alex, flare.id)
+        created.size shouldBe 0
+        io.mockk.verify(exactly = 0) { bank.withdraw(alex, 2.5) }
+    }
+
+    @Test
+    @Tag("R-FLR-03")
+    fun `failed payment leaves the flare and cooldown untouched and spawn limits skip payment`() {
+        val bank = io.mockk.mockk<dev.roxandi.manna.api.provider.EconomyProvider>()
+        io.mockk.every { bank.withdraw(alex, 2.5) } returns false andThen true
+        flare = flare.copy(price = 2.5)
+        flares = Flares(server, host, clock, economy = { bank })
+        hold()
+        refusal = "limit"
+        flares.use(alex, flare.id)
+        io.mockk.verify(exactly = 0) { bank.withdraw(alex, 2.5) }
+        refusal = null
+        flares.use(alex, flare.id)
+        created.size shouldBe 0
+        alex.inventory.itemInMainHand.amount shouldBe 2
+        flares.use(alex, flare.id)
+        created.size shouldBe 1
+        alex.inventory.itemInMainHand.amount shouldBe 1
+        io.mockk.verify(exactly = 2) { bank.withdraw(alex, 2.5) }
     }
 
     private fun hold(amount: Int = 2) {

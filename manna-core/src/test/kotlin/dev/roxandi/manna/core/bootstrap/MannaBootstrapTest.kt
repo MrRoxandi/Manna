@@ -35,6 +35,16 @@ class MannaBootstrapTest {
     }
 
     @Test
+    fun `old flares migrate without changing cooldowns or charging players`() {
+        val file = plugin.dataFolder.resolve("flares/old.yml")
+        file.parentFile.mkdirs()
+        file.writeText("config-version: 1\ncooldown: 5m\n")
+        migrateFlares(plugin.dataFolder.toPath())
+        migrateFlares(plugin.dataFolder.toPath())
+        file.readText().trim() shouldBe "config-version: 2\ncooldown: 5m"
+    }
+
+    @Test
     fun `enabling publishes the service and disabling withdraws it`() {
         val bootstrap = MannaBootstrap(plugin)
 

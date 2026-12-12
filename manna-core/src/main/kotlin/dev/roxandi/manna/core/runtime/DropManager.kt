@@ -161,6 +161,7 @@ internal class DropManager(
         point: DropPoint,
         caller: String,
         skipAnnounce: Boolean = false,
+        pay: () -> Boolean = { true },
     ): CreateResult {
         val now = clock.nowMillis
         refusal(type, now)?.let { return CreateResult.Refused(it) }
@@ -181,9 +182,17 @@ internal class DropManager(
                 caller = caller,
                 state = DropMachine.initial(id.value, now),
             )
+        return if (pay()) activate(drop, now) else CreateResult.Refused("payment failed")
+    }
+
+    private fun activate(
+        drop: ActiveDrop,
+        now: Long,
+    ): CreateResult {
+        val id = drop.id
         active[id] = drop
         checks?.add(id)
-        hooks.stats(DailyStats(day(now), type.id, spawned = 1))
+        hooks.stats(DailyStats(day(now), drop.type.id, spawned = 1))
         step(drop, DropInput.Wake(now))
         return CreateResult.Created(drop)
     }
