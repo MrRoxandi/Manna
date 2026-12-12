@@ -239,5 +239,7 @@ All notable changes to Manna are documented here. The format follows
   `#minecraft:is_ocean` were never matched, so drops could land on water or in an excluded biome.
 
 - Optional Nexo and ItemsAdder bridges resolve `nexo:<id>` and `itemsadder:<namespace>:<id>` in item settings.
+- Lands, Towny, GriefPrevention and HuskClaims now supply `claimed()` and `avoid_claims` at the landing height.
+  Setting `avoid_claims: false` no longer bypasses WorldGuard spawn restrictions.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

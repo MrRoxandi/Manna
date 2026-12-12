@@ -55,6 +55,7 @@ public object ScheduleScope {
         // R-BRG-02: the flags and regions of WorldGuard at the point; false without the bridge.
         scope.function("region_flag", listOf(String::class), Boolean::class)
         scope.function("in_region", listOf(String::class), Boolean::class)
+        scope.function("claimed", emptyList(), Boolean::class)
         scope.function("season", emptyList(), String::class)
         scope.function("temperature", emptyList(), Double::class)
         WORLD_NAMES.forEach { scope.variable(it, String::class) }

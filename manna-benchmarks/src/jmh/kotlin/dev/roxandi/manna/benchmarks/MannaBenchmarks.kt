@@ -202,10 +202,12 @@ open class MannaBenchmarks {
             z: Int,
         ) = now("minecraft:air")
 
-        override fun isClaimAllowed(
+        override fun canSpawnAt(
             world: String,
             x: Int,
+            y: Int,
             z: Int,
+            avoidClaims: Boolean,
         ) = now(true)
 
         override fun playersAround(

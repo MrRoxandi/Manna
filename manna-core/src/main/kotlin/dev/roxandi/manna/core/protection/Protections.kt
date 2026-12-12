@@ -3,6 +3,7 @@ package dev.roxandi.manna.core.protection
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.api.provider.RegionService
+import dev.roxandi.manna.claims.ClaimProtection
 import org.bukkit.Location
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -24,7 +25,12 @@ internal class Protections {
         regions = service
     }
 
-    fun canSpawn(location: Location): Boolean = providers.all { it.canSpawn(location) }
+    fun canSpawn(
+        location: Location,
+        avoidClaims: Boolean = true,
+    ): Boolean = providers.all { (!avoidClaims && it is ClaimProtection) || it.canSpawn(location) }
+
+    fun claimed(location: Location): Boolean = providers.any { it is ClaimProtection && !it.canSpawn(location) }
 
     fun canOpen(location: Location): Boolean = providers.all { it.canOpen(location) }
 

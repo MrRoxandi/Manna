@@ -603,6 +603,7 @@ internal class MannaCore(
             caller,
             regionFlag = { flag -> world?.let { protections.regionFlag(at, flag) } },
             inRegion = { id -> world != null && protections.inRegion(at, id) },
+            claimed = { world != null && protections.claimed(at) },
             season = { world?.let { seasons()?.season(at) } },
             temperature = { world?.let { seasons()?.temperature(at) } },
         )

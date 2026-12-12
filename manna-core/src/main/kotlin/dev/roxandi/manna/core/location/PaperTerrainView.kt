@@ -71,18 +71,16 @@ internal class PaperTerrainView(
         }
             ?: CompletableFuture.failedFuture(IllegalStateException("no world $world"))
 
-    override fun isClaimAllowed(
+    override fun canSpawnAt(
         world: String,
         x: Int,
+        y: Int,
         z: Int,
-    ): CompletableFuture<Boolean> =
-        done(
-            server
-                .getWorld(
-                    world,
-                )?.let { protections.canSpawn(Location(it, x + HALF, it.seaLevel.toDouble(), z + HALF)) }
-                ?: true,
-        )
+        avoidClaims: Boolean,
+    ): CompletableFuture<Boolean> {
+        val level = server.getWorld(world) ?: return done(true)
+        return done(protections.canSpawn(Location(level, x + HALF, y.toDouble(), z + HALF), avoidClaims))
+    }
 
     override fun playersAround(
         world: String,

@@ -5,7 +5,10 @@ import dev.roxandi.manna.bridge.bettermodel.BetterModelBridge
 import dev.roxandi.manna.bridge.bluemap.BlueMapBridge
 import dev.roxandi.manna.bridge.craftengine.CraftEngineBridge
 import dev.roxandi.manna.bridge.dynmap.DynmapBridge
+import dev.roxandi.manna.bridge.griefprevention.GriefPreventionBridge
+import dev.roxandi.manna.bridge.huskclaims.HuskClaimsBridge
 import dev.roxandi.manna.bridge.itemsadder.ItemsAdderBridge
+import dev.roxandi.manna.bridge.lands.LandsBridge
 import dev.roxandi.manna.bridge.miniplaceholders.MiniPlaceholdersBridge
 import dev.roxandi.manna.bridge.mythicmobs.MythicMobsBridge
 import dev.roxandi.manna.bridge.nexo.NexoBridge
@@ -14,6 +17,7 @@ import dev.roxandi.manna.bridge.placeholderapi.PlaceholderApiBridge
 import dev.roxandi.manna.bridge.realisticseasons.RealisticSeasonsBridge
 import dev.roxandi.manna.bridge.roseloot.RoseLootBridge
 import dev.roxandi.manna.bridge.squaremap.SquaremapBridge
+import dev.roxandi.manna.bridge.towny.TownyBridge
 import dev.roxandi.manna.bridge.worldguard.WorldGuardBridge
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -37,6 +41,10 @@ internal class Bridges(
         // The bridges with nothing to undo on disable; each class is touched only inside its own lambda.
         listOf<Pair<String, () -> Unit>>(
             WG to { WorldGuardBridge(service).enable() },
+            LANDS to { LandsBridge(plugin, service).enable() },
+            TOWNY to { TownyBridge(service).enable() },
+            GRIEFPREVENTION to { GriefPreventionBridge(service).enable() },
+            HUSKCLAIMS to { HuskClaimsBridge(service).enable() },
             CRAFTENGINE to { CraftEngineBridge(plugin, service).enable() },
             ITEMSADDER to { ItemsAdderBridge(service).enable() },
             NEXO to { NexoBridge(service).enable() },
@@ -78,6 +86,10 @@ internal class Bridges(
         const val PAPI = "PlaceholderAPI"
         const val MINI = "MiniPlaceholders"
         const val WG = "WorldGuard"
+        const val LANDS = "Lands"
+        const val TOWNY = "Towny"
+        const val GRIEFPREVENTION = "GriefPrevention"
+        const val HUSKCLAIMS = "HuskClaims"
         const val CRAFTENGINE = "CraftEngine"
         const val ITEMSADDER = "ItemsAdder"
         const val NEXO = "Nexo"

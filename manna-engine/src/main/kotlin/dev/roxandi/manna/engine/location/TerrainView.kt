@@ -86,11 +86,13 @@ public interface TerrainView {
         z: Int,
     ): CompletableFuture<String>
 
-    /** Whether no claim or protection forbids a drop at `x, z` (`ProtectionProvider` of a bridge). */
-    public fun isClaimAllowed(
+    /** Check region flags at landing height, and land claims only when [avoidClaims] is set. */
+    public fun canSpawnAt(
         world: String,
         x: Int,
+        y: Int,
         z: Int,
+        avoidClaims: Boolean = true,
     ): CompletableFuture<Boolean>
 
     /** How many players stand within `radius` blocks of `x, z`, the `players_min` check of R-LOC-02. */

@@ -3,6 +3,7 @@ package dev.roxandi.manna.core.protection
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.api.provider.RegionService
+import dev.roxandi.manna.claims.ClaimProtection
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import org.bukkit.Location
@@ -33,6 +34,18 @@ class ProtectionsTest {
             location: Location,
             id: String,
         ) = id == region
+    }
+
+    @Test
+    fun `a region denial is not a claim and ignoring claims never bypasses it`() {
+        val protections = Protections()
+        protections.register(ClaimProtection { false })
+        protections.register(provider(spawn = false))
+        protections.claimed(at) shouldBe false
+        protections.canSpawn(at, avoidClaims = false) shouldBe false
+        protections.register(ClaimProtection { true })
+        protections.claimed(at) shouldBe true
+        protections.canOpen(at) shouldBe true
     }
 
     @Test

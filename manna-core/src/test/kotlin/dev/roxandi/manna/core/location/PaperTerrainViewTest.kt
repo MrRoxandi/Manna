@@ -1,6 +1,7 @@
 package dev.roxandi.manna.core.location
 
 import dev.roxandi.manna.api.provider.ProtectionProvider
+import dev.roxandi.manna.claims.ClaimProtection
 import dev.roxandi.manna.core.protection.Protections
 import io.kotest.matchers.shouldBe
 import org.bukkit.Location
@@ -30,10 +31,21 @@ class PaperTerrainViewTest {
 
     @Test
     @Tag("R-BRG-04")
+    fun `claims are checked at the landing height and may be skipped`() {
+        val protections = Protections()
+        protections.register(ClaimProtection { it.blockY == 87 })
+        val view = PaperTerrainView(server, protections = protections)
+        view.canSpawnAt("world", 1, 87, 2, true).get() shouldBe false
+        view.canSpawnAt("world", 1, 88, 2, true).get() shouldBe true
+        view.canSpawnAt("world", 1, 87, 2, false).get() shouldBe true
+    }
+
+    @Test
+    @Tag("R-BRG-04")
     fun `a point that a protection bridge refuses is not allowed as a claim`() {
         val protections = Protections()
         val view = PaperTerrainView(server, protections = protections)
-        view.isClaimAllowed("world", 0, 0).get() shouldBe true
+        view.canSpawnAt("world", 0, 64, 0).get() shouldBe true
 
         protections.register(
             object : ProtectionProvider {
@@ -42,9 +54,9 @@ class PaperTerrainViewTest {
                 override fun canOpen(location: Location) = true
             },
         )
-        view.isClaimAllowed("world", 0, 0).get() shouldBe true
-        view.isClaimAllowed("world", 5, 0).get() shouldBe false
-        view.isClaimAllowed("missing", 5, 0).get() shouldBe true
+        view.canSpawnAt("world", 0, 64, 0).get() shouldBe true
+        view.canSpawnAt("world", 5, 64, 0).get() shouldBe false
+        view.canSpawnAt("missing", 5, 64, 0).get() shouldBe true
     }
 
     @Test
@@ -66,7 +78,7 @@ class PaperTerrainViewTest {
                 .getBlockAt(0, 0, 0)
                 .type.key
                 .toString()
-        view.isClaimAllowed("world", 0, 0).get() shouldBe true
+        view.canSpawnAt("world", 0, 64, 0).get() shouldBe true
     }
 
     @Test

@@ -93,10 +93,9 @@ internal class ColumnCheck(
     private fun claim(
         candidate: Candidate,
         column: Surface,
-    ): CompletableFuture<CheckResult> {
-        if (!rules.avoidClaims) return passed(candidate, column)
-        return terrain
-            .isClaimAllowed(candidate.world, candidate.x, candidate.z)
+    ): CompletableFuture<CheckResult> =
+        terrain
+            .canSpawnAt(candidate.world, candidate.x, column.topY + 1, candidate.z, rules.avoidClaims)
             .guard()
             .thenApply { allowed ->
                 when (allowed) {
@@ -105,7 +104,6 @@ internal class ColumnCheck(
                     false -> RejectionReason.CLAIM
                 }
             }.thenCompose { onlyAfter(it) { passed(candidate, column) } }
-    }
 
     private fun passed(
         candidate: Candidate,

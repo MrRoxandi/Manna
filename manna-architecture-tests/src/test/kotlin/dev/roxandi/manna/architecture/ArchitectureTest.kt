@@ -348,6 +348,7 @@ class ArchitectureTest {
                 "me.ryanhamshire.GriefPrevention",
                 "com.palmergames.bukkit", // Towny
                 "me.angeschossen.lands",
+                "net.william278.huskclaims",
                 "com.nexomc.nexo",
                 "dev.lone.itemsadder",
                 "net.milkbowl.vault",

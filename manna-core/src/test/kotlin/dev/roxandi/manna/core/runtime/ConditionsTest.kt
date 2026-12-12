@@ -130,11 +130,14 @@ class ConditionsTest {
                     "test",
                     regionFlag = { if (it == "pvp") true else null },
                     inRegion = { it == "spawn" },
+                    claimed = { true },
                 ),
             )
 
         conditions.test(ConditionKind.SPAWN, "region_flag('pvp')", none) shouldBe false
         conditions.test(ConditionKind.SPAWN, "in_region('spawn')", none) shouldBe false
+        conditions.test(ConditionKind.SPAWN, "claimed()", none) shouldBe false
+        conditions.test(ConditionKind.SPAWN, "claimed()", with) shouldBe true
         conditions.test(ConditionKind.SPAWN, "region_flag('pvp') && in_region('spawn')", with) shouldBe true
         conditions.test(ConditionKind.SPAWN, "region_flag('other') || in_region('elsewhere')", with) shouldBe false
     }

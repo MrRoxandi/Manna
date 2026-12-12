@@ -26,6 +26,26 @@ branch = 65
 line = 75
 branch = 65
 
+[modules."manna-bridge-lands"]
+line = 75
+branch = 65
+
+[modules."manna-bridge-towny"]
+line = 75
+branch = 65
+
+[modules."manna-bridge-griefprevention"]
+line = 75
+branch = 65
+
+[modules."manna-bridge-huskclaims"]
+line = 75
+branch = 65
+
+[modules."manna-claims"]
+line = 75
+branch = 65
+
 [modules."manna-bridge-itemsadder"]
 line = 75
 branch = 65

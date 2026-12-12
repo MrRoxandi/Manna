@@ -117,6 +117,7 @@ internal data class SpawnFacts(
     /** `season()` and `temperature()` at the point; null without a seasons bridge, so the condition fails. */
     val season: () -> String? = { null },
     val temperature: () -> Double? = { null },
+    val claimed: () -> Boolean = { false },
 )
 
 /**
@@ -197,6 +198,7 @@ internal class ConditionContext(
             "players_near" -> (args.firstOrNull() as? Number)?.let { playersNear(point, it.toDouble()) }
             "region_flag" -> (args.firstOrNull() as? String)?.let(spawn.regionFlag) ?: false
             "in_region" -> (args.firstOrNull() as? String)?.let(spawn.inRegion) ?: false
+            "claimed" -> spawn.claimed()
             "season" -> spawn.season()
             "temperature" -> spawn.temperature()
             else -> null
