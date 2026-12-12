@@ -179,6 +179,8 @@ internal class DropCompiler(
                         reader.requiredBool(
                             reader.child(reader.requiredMap(tree["landed"]), "lock_until_guards_dead"),
                         ),
+                    despawnGuards =
+                        reader.requiredBool(reader.child(reader.requiredMap(tree["landed"]), "despawn_guards")),
                 ),
             opening = opening(reader.requiredMap(tree["opening"])),
             open = OpenPhase(reader.requiredDuration(reader.child(reader.requiredMap(tree["open"]), "timeout"))),

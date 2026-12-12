@@ -125,6 +125,7 @@ internal class ConditionContext(
     private val spawn: SpawnFacts? = null,
     private val drop: ActiveDrop? = null,
     private val now: Long = 0,
+    private val guards: Int = 0,
 ) : ExprContext {
     override val random: RandomSource get() = facts.random
 
@@ -230,6 +231,7 @@ internal class ConditionContext(
             "loot_left" -> state.revealedSlots.size + (total - revealed)
             "opener" -> state.opener ?: ""
             "announce.precise" -> drop.type.announce.precise
+            "guards_alive" -> guards
             else -> null
         }
     }

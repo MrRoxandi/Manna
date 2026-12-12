@@ -593,7 +593,8 @@
       "landed": {
         "lock": "0s",
         "max_wait": "10m",
-        "lock_until_guards_dead": false
+        "lock_until_guards_dead": false,
+        "despawn_guards": true
       },
       "opening": {
         "mode": "none",
@@ -758,7 +759,8 @@
       "landed": {
         "lock": "90s",
         "max_wait": "10m",
-        "lock_until_guards_dead": false
+        "lock_until_guards_dead": false,
+        "despawn_guards": true
       },
       "opening": {
         "mode": "hold",
@@ -928,7 +930,8 @@
       "landed": {
         "lock": "45s",
         "max_wait": "10m",
-        "lock_until_guards_dead": false
+        "lock_until_guards_dead": false,
+        "despawn_guards": true
       },
       "opening": {
         "mode": "hold",
@@ -1083,7 +1086,8 @@
       "landed": {
         "lock": "20s",
         "max_wait": "10m",
-        "lock_until_guards_dead": false
+        "lock_until_guards_dead": false,
+        "despawn_guards": true
       },
       "opening": {
         "mode": "hold",

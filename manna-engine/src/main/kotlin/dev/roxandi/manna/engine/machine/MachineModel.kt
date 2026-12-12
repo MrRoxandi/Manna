@@ -79,6 +79,8 @@ public data class MachineRules(
     public val openTimeout: Long,
     public val persist: Boolean,
     public val chunkUnloadDespawns: Boolean,
+    /** R-BRG-05: the lock ends with [DropInput.GuardsDead], not with its time alone. */
+    public val lockUntilGuardsDead: Boolean = false,
 ) {
     public companion object {
         /** The rules of a compiled type; the falling time follows `from_height / speed` and the brake (R-DROP-04). */
@@ -107,6 +109,7 @@ public data class MachineRules(
                 openTimeout = phases.open.timeout.millis,
                 persist = type.persist,
                 chunkUnloadDespawns = type.despawn.any { it.onChunkUnload.equals("despawn", ignoreCase = true) },
+                lockUntilGuardsDead = phases.landed.lockUntilGuardsDead,
             )
         }
     }
@@ -240,6 +243,11 @@ public sealed interface DropInput {
     public data class HoldBroken(
         public val player: String,
         public val reason: String,
+        override val at: Long,
+    ) : DropInput
+
+    /** No guard of the drop is left alive (R-BRG-05). */
+    public data class GuardsDead(
         override val at: Long,
     ) : DropInput
 

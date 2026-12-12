@@ -13,6 +13,7 @@ import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
+@Suppress("LargeClass") // one machine, one harness: its cases stay together
 class DropMachineTest {
     @Suppress("LongMethod")
     @Test
@@ -247,6 +248,37 @@ class DropMachineTest {
         run.state.phase shouldBe DropPhase.ENDED
         run.state.endReason shouldBe EndReason.EXPIRED
         run.events("unlock").size shouldBe 0
+    }
+
+    @Test
+    @Tag("R-BRG-05")
+    fun `a guarded drop stays locked until its lock time passed and the guards are dead`() {
+        val rules = rules(announceEnabled = false, lock = 60_000, guarded = true)
+        val run = Harness(context(rules, lootTotal = 1, steps = listOf(RevealStep(0, 0, 0))))
+
+        run.wake(0)
+        run.wake(90_000)
+        run.state.unlocked shouldBe false
+        run.step(DropInput.ContainerOpened("Steve", 90_000))
+        run.state.phase shouldBe DropPhase.LANDED
+
+        run.step(DropInput.GuardsDead(91_000))
+        run.state.unlocked shouldBe true
+        run.events("unlock").size shouldBe 1
+        run.step(DropInput.GuardsDead(92_000))
+        run.events("unlock").size shouldBe 1
+    }
+
+    @Test
+    @Tag("R-BRG-05")
+    fun `guards that die before the lock time do not end it early`() {
+        val rules = rules(announceEnabled = false, lock = 60_000, guarded = true)
+        val run = Harness(context(rules, lootTotal = 1))
+
+        run.wake(0)
+        run.step(DropInput.GuardsDead(30_000))
+
+        run.state.unlocked shouldBe false
     }
 
     @Test
@@ -627,6 +659,7 @@ class DropMachineTest {
         openTimeout: Long = 300_000,
         persist: Boolean = true,
         chunkUnloadDespawns: Boolean = false,
+        guarded: Boolean = false,
     ): MachineRules =
         MachineRules(
             announceEnabled = announceEnabled,
@@ -651,6 +684,7 @@ class DropMachineTest {
             openTimeout = openTimeout,
             persist = persist,
             chunkUnloadDespawns = chunkUnloadDespawns,
+            lockUntilGuardsDead = guarded,
         )
 
     private class Harness(

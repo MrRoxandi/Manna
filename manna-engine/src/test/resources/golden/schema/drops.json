@@ -2679,6 +2679,18 @@
                         }
                       ],
                       "default": false
+                    },
+                    "despawn_guards": {
+                      "anyOf": [
+                        {
+                          "type": "boolean",
+                          "description": "A boolean such as true."
+                        },
+                        {
+                          "$ref": "#/$defs/inherited"
+                        }
+                      ],
+                      "default": true
                     }
                   },
                   "patternProperties": {

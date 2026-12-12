@@ -5,6 +5,7 @@ import dev.roxandi.manna.api.provider.ContainerType
 import dev.roxandi.manna.api.provider.ItemProvider
 import dev.roxandi.manna.api.provider.LocationProvider
 import dev.roxandi.manna.api.provider.LootProvider
+import dev.roxandi.manna.api.provider.MobProvider
 
 /**
  * Carrier types by id: how a drop appears (R-CAR-02, R-CAR-03).
@@ -38,3 +39,6 @@ public class ItemProviders : Registry<ItemProvider>("item provider")
  * (R-LOOT-05).
  */
 public class LootProviders : Registry<LootProvider>("loot provider")
+
+/** Mob providers by id: the mobs of `spawn_mob{mythic}` (R-BRG-05). */
+public class MobProviders : Registry<MobProvider>("mob provider")

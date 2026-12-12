@@ -23,6 +23,7 @@ include(
     "manna-bridge-craftengine",
     "manna-bridge-bettermodel",
     "manna-bridge-roseloot",
+    "manna-bridge-mythicmobs",
     "manna-core",
     "manna-plugin",
     "manna-testkit",
@@ -47,6 +48,7 @@ dependencyResolutionManagement {
         maven("https://maven.enginehub.org/repo/")
         maven("https://repo.momirealms.net/releases/")
         maven("https://repo.rosewooddev.io/repository/public/")
+        maven("https://mvn.lumine.io/repository/maven-public/")
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
     }

@@ -2,6 +2,7 @@ package dev.roxandi.manna.core.action
 
 import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.discord.DiscordNotifier
+import dev.roxandi.manna.core.guard.Guards
 import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.IntentApplier
@@ -73,6 +74,7 @@ internal class DropActions(
     private val mapUrl: String? = null,
     private val protections: Protections = Protections(),
     private val compasses: Compasses,
+    private val guards: Guards,
 ) : IntentApplier {
     private val runtime = ActionRuntime { logger.warning(it.message) }
     private val skipped = ConcurrentHashMap.newKeySet<String>()
@@ -222,6 +224,7 @@ internal class DropActions(
                 "end" -> host.end(drop, args["reason"] as? String)
                 "wg_region" -> region(args)
                 "give_compass" -> giveCompass(args, targets)
+                "spawn_mob" -> spawnMobs(args, targets)
                 "discord" -> (args["embed"] as? String)?.let { discord.send(drop, it, args["edit"] == true, values) }
                 in Effects.MECHANICS -> Effects(here()).run(mechanic, args, locations(targets))
                 else -> if (skipped.add(mechanic)) logger.warning("the mechanic $mechanic does not run in this version")
@@ -286,6 +289,17 @@ internal class DropActions(
                 logger.warning(
                     "MN-BRG-001: wg_region needs the WorldGuard bridge; the region of ${drop.id} was not made",
                 )
+            }
+        }
+
+        private fun spawnMobs(
+            args: Map<String, Any>,
+            targets: List<Any>,
+        ) {
+            val count = (args["count"] as? Number)?.toInt() ?: 1
+            val radius = (args["radius"] as? Number)?.toInt() ?: MOB_RADIUS
+            locations(targets).forEach {
+                guards.spawn(drop.id, it, args["mythic"] as? String, args["type"] as? String, count, radius)
             }
         }
 
@@ -387,6 +401,7 @@ internal class DropActions(
         private val WINDS =
             listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
         private const val HALF = 0.5
+        private const val MOB_RADIUS = 4
         private const val DEFAULT_RADIUS = 32.0
         private const val MESSAGE_RADIUS = 32.0
         private const val TITLE_RADIUS = 64.0

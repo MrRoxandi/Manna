@@ -6,6 +6,7 @@ import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
 import dev.roxandi.manna.api.registry.LootProviders
+import dev.roxandi.manna.api.registry.MobProviders
 import dev.roxandi.manna.core.action.ActionRuntimeHost
 import dev.roxandi.manna.core.action.Bossbars
 import dev.roxandi.manna.core.action.DropActions
@@ -28,6 +29,7 @@ import dev.roxandi.manna.core.discord.DiscordNotifier
 import dev.roxandi.manna.core.discord.Summaries
 import dev.roxandi.manna.core.flare.FlareHost
 import dev.roxandi.manna.core.flare.Flares
+import dev.roxandi.manna.core.guard.Guards
 import dev.roxandi.manna.core.location.PaperTerrainView
 import dev.roxandi.manna.core.location.PointService
 import dev.roxandi.manna.core.opening.OpeningHost
@@ -106,6 +108,7 @@ internal class MannaCore(
     private val itemProviders: ItemProviders = ItemProviders(),
     private val containerTypes: Containers = Containers(),
     private val lootProviders: LootProviders = LootProviders(),
+    private val mobProviders: MobProviders = MobProviders(),
     private val visuals: () -> VisualProvider? = { null },
     points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
@@ -205,6 +208,8 @@ internal class MannaCore(
             visuals = carriers::visuals,
         )
 
+    internal val guards = Guards(plugin.server, mobProviders, { manager.find(it) }, logger::warning)
+
     internal val loot =
         LootPreparer(
             snapshot.loot,
@@ -226,6 +231,7 @@ internal class MannaCore(
                 actions.apply(drop, intents)
                 applier.apply(drop, intents)
                 crates.apply(drop, intents)
+                guards.apply(drop, intents)
             },
             maxActive = config.maxActive,
             logger = logger,
@@ -407,6 +413,7 @@ internal class MannaCore(
             snapshot.config.discord.mapUrl,
             protections,
             compasses,
+            guards,
         )
 
     /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */
@@ -463,6 +470,8 @@ internal class MannaCore(
         plugin.server.pluginManager.registerEvents(checks, plugin)
         plugin.server.pluginManager.registerEvents(openings, plugin)
         plugin.server.pluginManager.registerEvents(flares, plugin)
+        plugin.server.pluginManager.registerEvents(guards, plugin)
+        plugin.server.worlds.forEach { guards.adopt(it.entities) }
         schedules.start(scheduleStates)
         runtime.start()
     }
@@ -587,12 +596,21 @@ internal class MannaCore(
 
     /** The drop context of [drop] now (R-COND-02). */
     internal fun dropContext(drop: ActiveDrop): ConditionContext =
-        ConditionContext(collect(), spawnFacts(drop.point, drop.caller), drop, clock.nowMillis)
+        ConditionContext(
+            collect(),
+            spawnFacts(drop.point, drop.caller),
+            drop,
+            clock.nowMillis,
+            guards.alive(drop.id),
+        )
 
     private fun periodic(tick: Long) {
         carriers.tick(tick)
         openings.tick()
         compasses.tick(tick)
+        if (tick % GUARD_CHECK_TICKS == 0L) {
+            guards.sweep(manager.drops.toList(), clock.nowMillis) { id, input -> manager.input(id, input) }
+        }
         if (tick % flushTicks == 0L) store.flush()
         if (tick % PURGE_EVERY_TICKS == 0L) {
             // R-AUD-01: the audit keeps `storage.audit_days` days.
@@ -639,6 +657,7 @@ internal class MannaCore(
         const val HALF = 0.5
 
         /** Schedules are checked once a second; their moments are whole seconds at best. */
+        const val GUARD_CHECK_TICKS = 20L
         const val PURGE_EVERY_TICKS = 72_000L
         const val MILLIS_PER_DAY = 86_400_000L
         const val SCHEDULE_EVERY_TICKS = 1_000L / MILLIS_PER_TICK

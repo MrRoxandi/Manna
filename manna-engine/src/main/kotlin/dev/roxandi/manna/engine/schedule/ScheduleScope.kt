@@ -34,6 +34,7 @@ public object ScheduleScope {
             variable("loot_revealed", Int::class)
             variable("loot_left", Int::class)
             variable("opener", String::class)
+            function("guards_alive", emptyList(), Int::class)
             objectVariable(
                 "drop",
                 "id" to String::class,

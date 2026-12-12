@@ -11,6 +11,7 @@ import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
 import dev.roxandi.manna.api.registry.LocationProviders
 import dev.roxandi.manna.api.registry.LootProviders
+import dev.roxandi.manna.api.registry.MobProviders
 import dev.roxandi.manna.core.protection.Protections
 import org.bukkit.entity.Player
 import java.time.Instant
@@ -27,6 +28,7 @@ internal class MannaServices : MannaService {
     override val itemProviders = ItemProviders()
 
     override val lootProviders = LootProviders()
+    override val mobProviders = MobProviders()
 
     /** What the running core answers to the placeholders; none while Manna is stopped. */
     @Volatile

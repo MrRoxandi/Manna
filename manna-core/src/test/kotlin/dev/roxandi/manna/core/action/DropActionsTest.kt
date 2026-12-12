@@ -2,10 +2,12 @@ package dev.roxandi.manna.core.action
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.api.provider.RegionService
+import dev.roxandi.manna.api.registry.MobProviders
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
 import dev.roxandi.manna.core.compass.CompassHost
 import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.discord.DiscordNotifier
+import dev.roxandi.manna.core.guard.Guards
 import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.ConditionContext
@@ -162,6 +164,7 @@ class DropActionsTest {
                 "https://map.example.com/#{world}:{x}:{z}",
                 protections,
                 compasses,
+                Guards(server, MobProviders(), { null }) { warnings += it },
             )
     }
 

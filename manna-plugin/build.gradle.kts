@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":manna-bridge-craftengine"))
     implementation(project(":manna-bridge-bettermodel"))
     implementation(project(":manna-bridge-roseloot"))
+    implementation(project(":manna-bridge-mythicmobs"))
 
     compileOnly(libs.paper.api)
 
