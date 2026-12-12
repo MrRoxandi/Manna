@@ -92,6 +92,9 @@ internal fun interface PointSource {
         definition: LocationDef,
         from: DropPoint,
     ): CompletableFuture<DropPoint?> = pick(type, caller)
+
+    /** Tops up the stock of the `pregenerated` providers of [types] (R-LOC-08). */
+    fun replenish(types: Collection<DropType>) {}
 }
 
 /**
@@ -619,6 +622,7 @@ internal class MannaCore(
         carriers.tick(tick)
         openings.tick()
         compasses.tick(tick)
+        if (tick % REFILL_EVERY_TICKS == 0L) points.replenish(snapshot.drops.values)
         if (tick % GUARD_CHECK_TICKS == 0L) {
             guards.sweep(manager.drops.toList(), clock.nowMillis) { id, input -> manager.input(id, input) }
         }
@@ -669,6 +673,7 @@ internal class MannaCore(
 
         /** Schedules are checked once a second; their moments are whole seconds at best. */
         const val GUARD_CHECK_TICKS = 20L
+        const val REFILL_EVERY_TICKS = 100L
         const val PURGE_EVERY_TICKS = 72_000L
         const val MILLIS_PER_DAY = 86_400_000L
         const val SCHEDULE_EVERY_TICKS = 1_000L / MILLIS_PER_TICK
