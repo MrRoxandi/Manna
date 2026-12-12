@@ -26,6 +26,22 @@ class FoliaDropSchedulerTest {
     private val scheduler = FoliaDropScheduler(plugin)
 
     @Test
+    fun `player effects follow the player across regions and run inline only for the owner`() {
+        val player = mockk<Player>()
+        val owner = mockk<EntityScheduler>()
+        val queued = mutableListOf<Runnable>()
+        every { player.scheduler } returns owner
+        every { plugin.server.isOwnedByCurrentRegion(player) } returns false andThen true
+        every { owner.execute(plugin, capture(queued), null, 1L) } returns true
+        val seen = mutableListOf<String>()
+        scheduler.forPlayer(player) { seen += "remote" }
+        scheduler.forPlayer(player) { seen += "local" }
+        seen shouldBe listOf("local")
+        queued.single().run()
+        seen shouldBe listOf("local", "remote")
+    }
+
+    @Test
     fun `player reads wait for owners and omit retired or disconnected players`() {
         val online = mockk<Player>()
         val retired = mockk<Player>()

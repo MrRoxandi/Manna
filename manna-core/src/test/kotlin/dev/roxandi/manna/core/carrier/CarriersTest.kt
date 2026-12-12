@@ -106,6 +106,31 @@ class CarriersTest {
         }
 
     @Test
+    @Tag("R-CAR-02")
+    fun `region dispatch keeps spawn landing and cleanup ordered without reading later drop state`() {
+        val work = mutableListOf<() -> Unit>()
+        carriers =
+            Carriers(server, fake, clock, RecordingLogger(), isActive = { true }, region = { at, action ->
+                at.blockX shouldBe 10
+                at.blockZ shouldBe 20
+                work += action
+            })
+        val drop = drop()
+        drop.enter(DropPhase.FALLING, Intent.SpawnCarrier)
+        val spawning = work.size
+        drop.enter(DropPhase.LANDED, Intent.Land)
+        val landing = work.size
+        drop.enter(DropPhase.ENDED, Intent.Cleanup)
+        marked().shouldBeEmpty()
+        work.take(spawning).forEach { it() }
+        marked().filterIsInstance<ItemDisplay>() shouldHaveSize 1
+        work.subList(spawning, landing).forEach { it() }
+        marked().filterIsInstance<Interaction>() shouldHaveSize 1
+        work.drop(landing).forEach { it() }
+        marked().shouldBeEmpty()
+    }
+
+    @Test
     @Tag("R-CAR-01")
     fun `a sky crate has at most six entities, all marked and not saved`() {
         val drop = drop()

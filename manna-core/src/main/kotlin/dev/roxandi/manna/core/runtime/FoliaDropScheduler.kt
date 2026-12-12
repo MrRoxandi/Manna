@@ -11,6 +11,17 @@ import java.util.concurrent.CompletableFuture
 internal class FoliaDropScheduler(
     private val plugin: Plugin,
 ) : RuntimeScheduler {
+    override fun forPlayer(
+        player: Player,
+        task: Runnable,
+    ) {
+        if (plugin.server.isOwnedByCurrentRegion(player)) {
+            task.run()
+        } else {
+            player.scheduler.execute(plugin, task, null, 1L)
+        }
+    }
+
     override fun <T : Any> readPlayers(read: (Player) -> T): CompletableFuture<List<T>> {
         val results =
             plugin.server.onlinePlayers.map { player ->

@@ -126,7 +126,7 @@ internal class MannaCore(
     points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
     load: LoadMeter = LoadMeter.of(plugin.server),
-    carrierWorld: CarrierWorld = PaperCarrierWorld(plugin),
+    carrierWorld: CarrierWorld? = null,
     rewards: RewardRunner? = null,
 ) {
     private val logger = plugin.logger
@@ -140,23 +140,25 @@ internal class MannaCore(
     val store = DropStore(database, logger)
     private val flushTicks = (config.storage.flush.ticks).coerceAtLeast(1)
 
-    val carriers =
-        Carriers(
-            plugin.server,
-            carrierWorld,
-            clock,
-            logger,
-            isActive = { manager.find(DropId(it)) != null },
-            items = itemResolver,
-            models = visuals,
-        )
-
     internal val scheduler: RuntimeScheduler =
         if (runCatching { Class.forName("io.papermc.paper.threadedregions.RegionizedServer") }.isSuccess) {
             FoliaDropScheduler(plugin)
         } else {
             PaperDropScheduler(plugin)
         }
+
+    val carriers =
+        Carriers(
+            plugin.server,
+            carrierWorld ?: PaperCarrierWorld(plugin, scheduler),
+            clock,
+            logger,
+            isActive = { manager.find(DropId(it)) != null },
+            items = itemResolver,
+            models = visuals,
+            region = { at, action -> if (scheduler is FoliaDropScheduler) scheduler.runAt(at, action) else action() },
+        )
+
     private val schematics = Schematics(plugin.server, scheduler, store, logger, schematicProvider)
 
     val containers =

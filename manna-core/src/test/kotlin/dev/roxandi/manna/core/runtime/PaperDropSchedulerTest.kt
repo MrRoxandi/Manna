@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.plugin.PluginMock
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicInteger
 
 class PaperDropSchedulerTest {
@@ -31,11 +32,22 @@ class PaperDropSchedulerTest {
     private val location get() = server.addSimpleWorld("world").spawnLocation
 
     @Test
+    fun `player effects run inline on Paper and are queued from a worker`() {
+        val player = server.addPlayer("Steve")
+        scheduler.forPlayer(player, task)
+        val worker = CompletableFuture.runAsync { scheduler.forPlayer(player, task) }
+        worker.join()
+        runs.get() shouldBe 1
+        server.scheduler.performOneTick()
+        runs.get() shouldBe 2
+    }
+
+    @Test
     fun `off thread terrain and player reads wait for the next main tick`() {
         val at = location
         server.addPlayer("Steve")
         val (terrain, players) =
-            java.util.concurrent.CompletableFuture
+            CompletableFuture
                 .supplyAsync {
                     scheduler.readAt(at) { server.isPrimaryThread } to
                         scheduler.readPlayers { it.name to server.isPrimaryThread }

@@ -8,7 +8,8 @@ All notable changes to Manna are documented here. The format follows
 
 ### Added
 
-- Regional scheduling for terrain and spawn protection checks. Full Folia support is still pending.
+- Regional scheduling for terrain, spawn protection checks and carrier updates. Location sampling
+  reads player positions on their owner threads. Full Folia support is still pending.
 - Vault integration for paid flares and `money{amount=...}` rewards. Flare format 2 defaults to free.
   Reward icons now execute their actions with the player who took them.
 - WorldEdit `paste_schematic` with reverse-order rollback and restart recovery. Database schema 2

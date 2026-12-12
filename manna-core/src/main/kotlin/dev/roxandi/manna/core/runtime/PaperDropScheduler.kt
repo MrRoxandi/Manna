@@ -9,6 +9,11 @@ import org.bukkit.scheduler.BukkitTask
 import java.util.concurrent.CompletableFuture
 
 internal interface RuntimeScheduler : DropScheduler {
+    fun forPlayer(
+        player: Player,
+        task: Runnable,
+    )
+
     fun runEveryTick(task: Runnable): TaskHandle
 
     fun <T : Any> readPlayers(read: (Player) -> T): CompletableFuture<List<T>>
@@ -27,6 +32,13 @@ internal class PaperDropScheduler(
     private val plugin: Plugin,
 ) : RuntimeScheduler {
     private val scheduler get() = plugin.server.scheduler
+
+    override fun forPlayer(
+        player: Player,
+        task: Runnable,
+    ) {
+        if (plugin.server.isPrimaryThread) task.run() else runGlobal(task)
+    }
 
     override fun <T : Any> readPlayers(read: (Player) -> T): CompletableFuture<List<T>> =
         CompletableFuture.supplyAsync({ plugin.server.onlinePlayers.map(read) }) {
