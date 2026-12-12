@@ -41,10 +41,31 @@ Planned for the first releases:
 
 ## Integrations
 
-Integrations live in their own `manna-bridge-*` modules and turn on only when the other plugin is
-installed: PlaceholderAPI, MiniPlaceholders, WorldGuard, CraftEngine, BetterModel, RoseLoot, MythicMobs,
-RealisticSeasons, web maps (BlueMap, squaremap, dynmap, Pl3xMap), land claims, Nexo, ItemsAdder, Vault and
-WorldEdit.
+Each bridge activates when its plugin is installed. Replace the sample item, table, model and mob IDs
+with IDs from your server.
+
+| Plugin | Where to use it | Example |
+| --- | --- | --- |
+| PlaceholderAPI | Scoreboard line | `Active drops: %manna_active_count%` |
+| MiniPlaceholders | MiniMessage text | `First drop: <manna_active:1:name>` |
+| CraftEngine | Loot pool entry | `- { item: craftengine:market:ruby, amount: 2 }` |
+| RoseLoot | Loot pool entry | `- { table: roseloot:rare }` |
+| BetterModel | Under `carrier` | `visual: { type: model, model: supply_crate, fallback: minecraft:barrel }` |
+| RealisticSeasons | Spawn condition | `season() == 'winter'` |
+
+This drop protects an eight-block radius with WorldGuard, spawns two MythicMobs guards and marks
+the area on every connected map (BlueMap, squaremap, Dynmap and Pl3xMap):
+
+```yaml
+on:
+  land:
+    - 'wg_region{radius=8, flags="pvp=deny"}'
+    - 'spawn_mob{mythic=CrateGuard, count=2, radius=4}'
+    - 'map_marker{label=Crate, precise=false}'
+```
+
+Keep only the actions for plugins you use. Set `precise=true` to reveal the exact location.
+To keep the crate locked until the guards die, set `lock_until_guards_dead: true` under `phases.landed`.
 
 ## Modules
 
