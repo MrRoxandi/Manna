@@ -25,8 +25,11 @@ import io.kotest.matchers.string.shouldStartWith
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Location
+import org.bukkit.Material
+import org.bukkit.block.Container
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Entity
+import org.bukkit.inventory.ItemStack
 import org.bukkit.permissions.Permission
 import org.bukkit.permissions.PermissionDefault
 import org.junit.jupiter.api.AfterEach
@@ -307,8 +310,43 @@ class MannaCommandsTest {
         core()
         val table = free.loot.keys.first()
         run("manna loot roll $table 5").first() shouldBe "5 rolls of $table"
-        run("manna loot roll $table").first() shouldBe "1 rolls of $table"
+        val report = run("manna loot roll $table")
+        report.first() shouldBe "1000 rolls of $table"
+        report[1] shouldStartWith "average "
+        report.any { it.startsWith("rarity common: ") } shouldBe true
         run("manna loot roll nothing") shouldBe listOf("no table nothing")
+    }
+
+    @Test
+    @Tag("R-CMD-05")
+    fun `from-chest writes the chest in view as a new table and then adds a pool to it`() {
+        val core = core()
+        val block = world.getBlockAt(3, 64, 3)
+        block.type = Material.CHEST
+        (block.state as Container).inventory.addItem(ItemStack(Material.BREAD, 4))
+        // MockBukkit traces no sight line, so this player looks at the chest by decree.
+        val looker =
+            object : PlayerMock(server, "Looker") {
+                override fun getTargetBlockExact(maxDistance: Int) = block
+            }
+        server.addPlayer(looker)
+        looker.isOp = true
+
+        run("manna loot from-chest mine", looker).single() shouldStartWith "wrote 1 items to loot/mine.yml"
+        run("manna loot from-chest mine extra", looker).single() shouldStartWith "wrote 1 items"
+        val file = core.plugin.dataFolder.resolve("loot/mine.yml")
+        file.readText() shouldContain "# extra"
+        file.writeText("rolls: 1\n")
+        run("manna loot from-chest mine", looker) shouldBe listOf("mine.yml has no block list under pools:")
+        file.delete()
+    }
+
+    @Test
+    @Tag("R-CMD-05")
+    fun `from-chest tells what it needs and refuses a bad table id`() {
+        core()
+        run("manna loot from-chest Bad_Table") shouldBe listOf("not a table id: Bad_Table")
+        run("manna loot from-chest mine") shouldBe listOf("look at a chest or a barrel with items in it")
     }
 
     @Test

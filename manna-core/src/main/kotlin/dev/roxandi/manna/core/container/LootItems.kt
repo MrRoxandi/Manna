@@ -23,6 +23,10 @@ internal object LootItems {
     private val miniMessage = MiniMessage.miniMessage()
     private val enchantments get() = RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT)
 
+    /** The item of a `bytes` entry, or null when it does not decode: `MN-LOOT-002`. */
+    fun decode(bytes: String): ItemStack? =
+        runCatching { ItemStack.deserializeBytes(Base64.getDecoder().decode(bytes)) }.getOrNull()
+
     /** The stack of [item] of the drop [dropId], marked with its origin. */
     fun stack(
         dropId: String,
@@ -31,7 +35,7 @@ internal object LootItems {
         val stack =
             when {
                 item.reward != null -> ItemStack(material(item.icon, Material.PAPER))
-                item.bytes != null -> ItemStack.deserializeBytes(Base64.getDecoder().decode(item.bytes))
+                item.bytes != null -> decode(item.bytes) ?: ItemStack(Material.BARRIER)
                 else -> ItemStack(material(item.itemId, Material.BARRIER))
             }
         if (item.reward == null) stack.amount = item.amount.coerceIn(1, stack.maxStackSize)
