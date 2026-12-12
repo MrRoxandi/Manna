@@ -21,6 +21,7 @@ include(
     "manna-bridge-miniplaceholders",
     "manna-bridge-worldguard",
     "manna-bridge-craftengine",
+    "manna-bridge-bettermodel",
     "manna-core",
     "manna-plugin",
     "manna-testkit",

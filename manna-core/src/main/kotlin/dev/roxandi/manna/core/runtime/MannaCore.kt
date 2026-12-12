@@ -2,6 +2,7 @@ package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.api.provider.ContainerProvider
+import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
 import dev.roxandi.manna.core.action.ActionRuntimeHost
@@ -103,6 +104,7 @@ internal class MannaCore(
     internal val protections: Protections = Protections(),
     private val itemProviders: ItemProviders = ItemProviders(),
     private val containerTypes: Containers = Containers(),
+    private val visuals: () -> VisualProvider? = { null },
     points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
     load: LoadMeter = LoadMeter.of(plugin.server),
@@ -131,6 +133,7 @@ internal class MannaCore(
             logger,
             isActive = { manager.find(DropId(it)) != null },
             items = itemResolver,
+            models = visuals,
         )
 
     internal val scheduler = PaperDropScheduler(plugin)
@@ -444,9 +447,7 @@ internal class MannaCore(
         }
         discord.restore(store.read { it.loadDiscord() }.get())
         manager.restore(drops, pinned)
-        // R-DESP-05: a region left by a drop that ended while the server was down goes now.
-        protections.retain(manager.drops.map { it.id }.toSet())
-        (containerTypes[FURNITURE] as? ContainerProvider)?.onClick(::furnitureClicked)
+        bridgesReady()
         manager.carry(carried)
         carriers.restore(manager.drops)
         plugin.server.pluginManager.registerEvents(carriers, plugin)
@@ -594,6 +595,21 @@ internal class MannaCore(
             schedules.tick()
             summaries.tick()
             bossbars.tick()
+        }
+    }
+
+    /**
+     * Hands the bridges what they need of the drops alive. The first start of the server runs before the bridges are
+     * there, so the plugin calls this again once they are.
+     */
+    fun bridgesReady() {
+        // R-DESP-05: a region left by a drop that ended while the server was down goes now.
+        protections.retain(manager.drops.map { it.id }.toSet())
+        (containerTypes[FURNITURE] as? ContainerProvider)?.onClick(::furnitureClicked)
+        // R-CAR-04: the carriers restored before a model bridge was there are drawn again with its models.
+        if (visuals() != null) {
+            carriers.clear()
+            carriers.restore(manager.drops)
         }
     }
 

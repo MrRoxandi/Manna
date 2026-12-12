@@ -210,5 +210,11 @@ All notable changes to Manna are documented here. The format follows
   `container.type: furniture` with the new key `container.furniture` puts a piece of CraftEngine furniture at a landed
   drop, opened by clicking it and removed with the drop. An unknown item id is logged once as `MN-LOOT-003`. The API
   gains `ContainerProvider.place(location, furniture, rows, title)` and `onClick`.
+- BetterModel bridge (optional): `visual.type: model` draws the crate as a model that rides the fall, plays `fall`,
+  `land`, `idle`, `open` and `empty`, and goes away with the drop. A missing model shows the `fallback` block and a
+  missing animation is warned once. Built against BetterModel 2.2 (the last line for Java 21). The API gains
+  `MannaService.registerVisualProvider` and `VisualProvider.move`.
+- Bridges that register after the first start now get the drops restored by it: stale `wg_region` regions are removed,
+  furniture clicks are heard and models are drawn.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

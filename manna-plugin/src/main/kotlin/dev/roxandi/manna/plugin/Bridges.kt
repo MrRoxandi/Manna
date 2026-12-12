@@ -1,6 +1,7 @@
 package dev.roxandi.manna.plugin
 
 import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.bridge.bettermodel.BetterModelBridge
 import dev.roxandi.manna.bridge.craftengine.CraftEngineBridge
 import dev.roxandi.manna.bridge.miniplaceholders.MiniPlaceholdersBridge
 import dev.roxandi.manna.bridge.placeholderapi.PlaceholderApiBridge
@@ -31,6 +32,9 @@ internal class Bridges(
         if (enabled(CRAFTENGINE)) {
             start(CRAFTENGINE, CraftEngineBridge(plugin, service)::enable) {}
         }
+        if (enabled(BETTERMODEL)) {
+            start(BETTERMODEL, BetterModelBridge(service, plugin.logger)::enable) {}
+        }
         if (enabled(MINI)) {
             val bridge = MiniPlaceholdersBridge(service)
             start(MINI, bridge::enable, bridge::disable)
@@ -57,5 +61,6 @@ internal class Bridges(
         const val MINI = "MiniPlaceholders"
         const val WG = "WorldGuard"
         const val CRAFTENGINE = "CraftEngine"
+        const val BETTERMODEL = "BetterModel"
     }
 }

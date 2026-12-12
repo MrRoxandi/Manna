@@ -1,6 +1,7 @@
 package dev.roxandi.manna.core.carrier
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.core.container.ItemResolver
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.DropText
@@ -40,6 +41,7 @@ internal class Carriers(
     /** The `{phase.label}` of a phase; the language files come with the in-game notifications (P1-08). */
     private val label: (DropPhase) -> String = { it.key },
     private val items: ItemResolver = ItemResolver(),
+    private val models: () -> VisualProvider? = { null },
 ) : IntentApplier,
     Listener {
     private val views = HashMap<DropId, Tracked>()
@@ -58,6 +60,7 @@ internal class Carriers(
                 Intent.SpawnCarrier -> spawn(drop)
                 Intent.Land -> land(drop)
                 Intent.Cleanup -> remove(drop.id)
+                is Intent.FireEvent -> if (intent.event == "looted") views[drop.id]?.view?.animate("empty")
                 else -> Unit
             }
         }
@@ -130,7 +133,7 @@ internal class Carriers(
         // R-CAR-02: the start stays two blocks under the top of the world.
         val roof = (bukkitWorld.maxHeight - 2 - ground.y).coerceAtLeast(0.0)
         val path = FallPath.of(carrier, carrier.fromHeight.toDouble().coerceAtMost(roof))
-        val view = CarrierView(drop.id.value, carrier, color(drop), ground, world, KEY, items)
+        val view = CarrierView(drop.id.value, carrier, color(drop), ground, world, KEY, items, models())
         val falling = carrier.type == CarrierKind.SKY_FALL && drop.state.phase == DropPhase.FALLING
         view.spawn(if (falling) path.heightAt(clock.nowMillis - drop.state.since) else 0.0)
         val tracked =
@@ -170,6 +173,7 @@ internal class Carriers(
         drop: ActiveDrop,
     ) {
         tracked.phase = drop.state.phase
+        ANIMATIONS[drop.state.phase]?.let(tracked.view::animate)
         tracked.view.beam(
             drop.type.carrier.beam
                 ?.let { drop.state.phase.key in it.whilePhases } == true,
@@ -215,6 +219,15 @@ internal class Carriers(
         /** `manna:drop` on every entity of a drop (R-CAR-01). */
         val KEY: NamespacedKey = NamespacedKey("manna", "drop")
 
+        /** The animation of R-CAR-04 that starts with each phase; `empty` comes with the event `looted`. */
+        private val ANIMATIONS =
+            mapOf(
+                DropPhase.FALLING to "fall",
+                DropPhase.LANDED to "land",
+                DropPhase.OPENING to "open",
+                DropPhase.REVEALING to "open",
+                DropPhase.OPEN to "open",
+            )
         private const val HOLOGRAM_EVERY_TICKS = 20L
         private const val CHUNK_SHIFT = 4
         private const val HALF_BLOCK = 0.5

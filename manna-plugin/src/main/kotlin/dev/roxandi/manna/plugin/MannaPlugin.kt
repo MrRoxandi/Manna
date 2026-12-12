@@ -25,6 +25,7 @@ open class MannaPlugin : JavaPlugin() {
         logger.info(startupMessage(versionFromManifest(javaClass)))
         bootstrap.enable()
         bridges.enable(server.servicesManager.load(MannaService::class.java))
+        bootstrap.bridgesReady()
         registerCommands()
     }
 

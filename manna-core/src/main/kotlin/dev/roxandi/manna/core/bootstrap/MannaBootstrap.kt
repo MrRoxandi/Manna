@@ -56,6 +56,11 @@ public class MannaBootstrap(
         }
     }
 
+    /** Called by the plugin once its bridges registered, after the first start of the core. */
+    public fun bridgesReady() {
+        core?.bridgesReady()
+    }
+
     /** The `/manna` tree (DSL section 16); the plugin registers it with the commands of Paper. */
     public fun commands(): LiteralCommandNode<CommandSourceStack> = MannaCommands(commands).tree()
 
@@ -80,6 +85,7 @@ public class MannaBootstrap(
                 protections = services.protections,
                 itemProviders = services.itemProviders,
                 containerTypes = services.containers,
+                visuals = services::visuals,
             )
         val (drops, schedules) = restoreState(core)
         val (carried, pools) = core.store.read { it.loadCarried() to it.loadPoints() }.get()
