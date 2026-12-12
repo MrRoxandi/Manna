@@ -134,6 +134,13 @@ are commented and are the best reference: [`manna-plugin/src/main/resources/cont
 `manna.admin.*` belongs to operators by default; `manna.player` belongs to everybody. `--force` skips the
 conditions of a type but never `limits.max_active`. A drop keeps the type it was born with when you reload.
 
+## Loot delivery
+
+Set `mode: personal` in a reveal plan to split whole entries evenly among players within `near_radius`
+when the crate opens. Each player sees only their own share. A seeded draw assigns any remainder.
+Only equal shares are supported. With `mode: scatter`, items fly out of the crate instead; use
+`scatter: { spread: 8 }` to set the launch speed.
+
 ## Building
 
 The Gradle wrapper is in the repository; Gradle provisions Java 21 when it is missing.
@@ -142,6 +149,7 @@ The Gradle wrapper is in the repository; Gradle provisions Java 21 when it is mi
 ./gradlew build                    # compile, tests, detekt, ktlint, coverage thresholds
 ./gradlew :manna-plugin:shadowJar  # the plugin jar in manna-plugin/build/libs/
 ./gradlew :manna-plugin:runServer  # a local Paper 1.21.11 server with the plugin
+./gradlew :manna-plugin:loadTest   # 100 drops with three simulated personal inventories per drop
 ```
 
 The code, the configuration keys, the diagnostics and the documentation are English.

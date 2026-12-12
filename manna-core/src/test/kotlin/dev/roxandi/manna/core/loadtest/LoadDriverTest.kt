@@ -4,6 +4,7 @@ import dev.roxandi.manna.core.EXAMPLES_COMPILED
 import dev.roxandi.manna.core.runtime.LoadMeter
 import dev.roxandi.manna.core.runtime.MannaCore
 import dev.roxandi.manna.core.sqlite
+import dev.roxandi.manna.engine.domain.RevealMode
 import dev.roxandi.quill.testkit.VirtualClock
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -45,7 +46,11 @@ class LoadDriverTest {
                 base.copy(
                     drops =
                         base.drops.mapValues { (_, type) ->
-                            type.copy(conditions = emptyList(), despawn = emptyList())
+                            type.copy(
+                                conditions = emptyList(),
+                                despawn = emptyList(),
+                                reveal = type.reveal.copy(mode = RevealMode.PERSONAL),
+                            )
                         },
                 )
             }
@@ -82,6 +87,8 @@ class LoadDriverTest {
         stopped shouldBe true
         core.manager.size shouldBe 5
         report.readText() shouldContain "max_ms="
+        report.readText() shouldContain "3 simulated players per personal drop"
+        report.readText() shouldContain Regex("personal_opens=[1-9][0-9]*")
         lines.last() shouldContain "load test: max"
     }
 }
