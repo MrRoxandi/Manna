@@ -139,6 +139,8 @@ public data class DropContainer(
     public val title: String,
     public val takeClicks: List<String>,
     public val takeLimit: TakeLimit,
+    /** The furniture of `type: furniture`, such as `craftengine:ns:crate`. */
+    public val furniture: String? = null,
 )
 
 /** `container.type`. */

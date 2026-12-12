@@ -84,11 +84,15 @@ internal class Openings(
     fun onInteract(event: PlayerInteractEntityEvent) {
         val id = (event.rightClicked as? Interaction)?.let(Carriers::dropOf)?.let(::DropId) ?: return
         event.isCancelled = true
-        if (event.hand ==
-            EquipmentSlot.HAND
-        ) {
-            host.input(id, DropInput.ContainerOpened(event.player.name, clock.nowMillis))
-        }
+        if (event.hand == EquipmentSlot.HAND) click(id, event.player)
+    }
+
+    /** A click of [player] on the crate of the drop [id], by its entity or by its furniture. */
+    fun click(
+        id: DropId,
+        player: Player,
+    ) {
+        host.input(id, DropInput.ContainerOpened(player.name, clock.nowMillis))
     }
 
     // R-OPEN-03: any damage to a holder breaks the hold, cancelled or not.

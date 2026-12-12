@@ -165,6 +165,7 @@ public object MannaSchemas {
 
     private fun SchemaScope.containerKeys(values: ValueRegistry) {
         key("type", choice("virtual", "furniture"), default = "virtual")
+        key("furniture", text())
         key("rows", int(1..6), default = 3)
         key("title", text(), default = "{drop.name}")
         key(

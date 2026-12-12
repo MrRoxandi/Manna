@@ -97,6 +97,7 @@ internal class VirtualContainers(
     private val clock: Clock,
     anomalySettings: AnomalySettings = AnomalySettings(),
     private val protections: Protections = Protections(),
+    private val items: ItemResolver = ItemResolver(),
     private val rewards: RewardRunner,
 ) : IntentApplier,
     Listener {
@@ -311,7 +312,7 @@ internal class VirtualContainers(
         lootIndex: Int,
     ) {
         val item = drop.loot?.items?.getOrNull(lootIndex) ?: return
-        if (slot in 0 until inventory.size) inventory.setItem(slot, LootItems.stack(drop.id.value, item))
+        if (slot in 0 until inventory.size) inventory.setItem(slot, LootItems.stack(drop.id.value, item, items))
     }
 
     private fun holder(drop: ActiveDrop): DropHolder =

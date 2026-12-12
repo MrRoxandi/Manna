@@ -31,13 +31,9 @@ internal object LootItems {
     fun stack(
         dropId: String,
         item: LootItem,
+        items: ItemResolver = ItemResolver(),
     ): ItemStack {
-        val stack =
-            when {
-                item.reward != null -> ItemStack(material(item.icon, Material.PAPER))
-                item.bytes != null -> decode(item.bytes) ?: ItemStack(Material.BARRIER)
-                else -> ItemStack(material(item.itemId, Material.BARRIER))
-            }
+        val stack = base(item, items)
         if (item.reward == null) stack.amount = item.amount.coerceIn(1, stack.maxStackSize)
         stack.editMeta { meta ->
             item.name?.let { meta.displayName(text(it)) }
@@ -50,6 +46,17 @@ internal object LootItems {
         }
         return stack
     }
+
+    // What the entry is before its name, lore and marks: a reward icon, a stored stack or an item of a provider.
+    private fun base(
+        item: LootItem,
+        items: ItemResolver,
+    ): ItemStack =
+        when {
+            item.reward != null -> item.icon?.let { items.create(it) } ?: ItemStack(Material.PAPER)
+            item.bytes != null -> decode(item.bytes) ?: ItemStack(Material.BARRIER)
+            else -> item.itemId?.let { items.create(it) } ?: ItemStack(Material.BARRIER)
+        }
 
     /**
      * The placeholder of `placeholders:` (R-REV-04): `none`, a colour pane such as `gray_pane`, or an item id; null
@@ -89,9 +96,4 @@ internal object LootItems {
         }
 
     private fun text(value: String): Component = miniMessage.deserialize(value)
-
-    private fun material(
-        id: String?,
-        default: Material,
-    ): Material = id?.let(Material::matchMaterial) ?: default
 }

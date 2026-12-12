@@ -2460,6 +2460,21 @@
               ],
               "default": "virtual"
             },
+            "furniture": {
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ],
+                  "description": "Text such as \"x\"."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ]
+            },
             "rows": {
               "anyOf": [
                 {

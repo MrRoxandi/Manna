@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.carrier
 
+import dev.roxandi.manna.core.container.ItemResolver
 import dev.roxandi.manna.engine.domain.CarrierBeam
 import dev.roxandi.manna.engine.domain.DropCarrier
 import dev.roxandi.manna.engine.domain.VisualKind
@@ -33,6 +34,7 @@ internal class CarrierView(
     private val ground: Location,
     private val world: CarrierWorld,
     private val key: NamespacedKey,
+    private val items: ItemResolver = ItemResolver(),
 ) {
     private val scale = carrier.visual.scale.toFloat()
     private val teleportTicks =
@@ -130,7 +132,7 @@ internal class CarrierView(
             VisualKind.ITEM_DISPLAY -> {
                 world.spawn(location.clone().add(0.0, scale / 2.0, 0.0), ItemDisplay::class.java) {
                     mark(it)
-                    it.setItemStack(ItemStack(material(visual.item?.format(), Material.BARREL)))
+                    it.setItemStack(visual.item?.let { id -> items.create(id.format()) } ?: ItemStack(Material.BARREL))
                     it.transformation = transformation(scale, scale, scale, centred = false)
                     it.teleportDuration = teleportTicks
                 }

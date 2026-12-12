@@ -20,6 +20,7 @@ include(
     "manna-bridge-placeholderapi",
     "manna-bridge-miniplaceholders",
     "manna-bridge-worldguard",
+    "manna-bridge-craftengine",
     "manna-core",
     "manna-plugin",
     "manna-testkit",
@@ -42,6 +43,7 @@ dependencyResolutionManagement {
         maven("https://repo.extendedclip.com/releases/")
         maven("https://repo.helpch.at/releases/")
         maven("https://maven.enginehub.org/repo/")
+        maven("https://repo.momirealms.net/releases/")
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
     }

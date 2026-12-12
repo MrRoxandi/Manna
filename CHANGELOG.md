@@ -206,5 +206,9 @@ All notable changes to Manna are documented here. The format follows
   with all their components, into `loot/<table>.yml`: a new file is created, an existing one only gains lines, so its
   comments stay. `/manna loot roll <table> [N]` now rolls 1000 times by default and reports the average count, how
   often each entry fell and the spread of rarities. A `bytes` entry that is not an item is logged as `MN-LOOT-002`.
+- CraftEngine bridge (optional): items `craftengine:ns:id` work in loot, reward icons, flares and crate visuals, and
+  `container.type: furniture` with the new key `container.furniture` puts a piece of CraftEngine furniture at a landed
+  drop, opened by clicking it and removed with the drop. An unknown item id is logged once as `MN-LOOT-003`. The API
+  gains `ContainerProvider.place(location, furniture, rows, title)` and `onClick`.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

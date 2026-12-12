@@ -14,7 +14,6 @@ import dev.roxandi.manna.engine.reveal.RevealPlanner
 import dev.roxandi.manna.engine.reveal.RevealSettings
 import dev.roxandi.manna.engine.reveal.machineSteps
 import dev.roxandi.quill.core.SeededRandom
-import org.bukkit.Material
 
 /** One rolled entry of a drop as the container shows it and the database keeps it (R-LOOT-01). */
 internal data class LootItem(
@@ -62,12 +61,12 @@ internal data class PreparedLoot(
 )
 
 /**
- * Rolls the loot of a drop once (R-LOOT-01) and plans its reveal (R-REV-01). Vanilla items only: the item providers
- * of the bridges come in P3-01. A `when` of a pool or an entry is a condition of the drop context, asked of `test`
- * (R-LOOT-03); without one it is false, the safe side.
+ * Rolls the loot of a drop once (R-LOOT-01) and plans its reveal (R-REV-01). A `when` of a pool or an entry is a
+ * condition of the drop context, asked of `test` (R-LOOT-03); without one it is false, the safe side.
  */
 internal class LootPreparer(
     private val tables: Map<String, LootTable>,
+    private val items: ItemResolver = ItemResolver(),
 ) {
     private fun roller(test: (String) -> Boolean) =
         LootRoller(
@@ -78,7 +77,7 @@ internal class LootPreparer(
                     val amount = range.first + if (range.last > range.first) rand.nextInt(range.count()) else 0
                     RolledItem(entry.item?.format(), amount, entry.bytes)
                 },
-                maxStack = { id -> Material.matchMaterial(id)?.maxStackSize ?: 1 },
+                maxStack = items::maxStack,
                 nested = { id -> tables[id] ?: throw IllegalArgumentException("no loot table $id") },
                 external = { _, _ -> emptyList() },
                 reward = { entry -> RewardRef(entry.reward, entry.icon?.format()) },
