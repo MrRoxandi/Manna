@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":manna-bridge-placeholderapi"))
     implementation(project(":manna-bridge-miniplaceholders"))
     implementation(project(":manna-bridge-worldguard"))
+    implementation(project(":manna-bridge-craftengine"))
 
     compileOnly(libs.paper.api)
 

@@ -78,6 +78,8 @@ public class MannaBootstrap(
                 restartAt = { services.restartAt },
                 bridge = { word, text -> services.query(word, text, null) },
                 protections = services.protections,
+                itemProviders = services.itemProviders,
+                containerTypes = services.containers,
             )
         val (drops, schedules) = restoreState(core)
         val (carried, pools) = core.store.read { it.loadCarried() to it.loadPoints() }.get()

@@ -1,6 +1,9 @@
 package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.provider.ContainerProvider
+import dev.roxandi.manna.api.registry.Containers
+import dev.roxandi.manna.api.registry.ItemProviders
 import dev.roxandi.manna.core.action.ActionRuntimeHost
 import dev.roxandi.manna.core.action.Bossbars
 import dev.roxandi.manna.core.action.DropActions
@@ -11,6 +14,8 @@ import dev.roxandi.manna.core.carrier.PaperCarrierWorld
 import dev.roxandi.manna.core.compass.CompassHost
 import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.container.ContainerHost
+import dev.roxandi.manna.core.container.FurnitureCrates
+import dev.roxandi.manna.core.container.ItemResolver
 import dev.roxandi.manna.core.container.LootFiles
 import dev.roxandi.manna.core.container.LootItem
 import dev.roxandi.manna.core.container.LootItems
@@ -56,6 +61,7 @@ import dev.roxandi.quill.core.Clock
 import dev.roxandi.quill.core.MILLIS_PER_TICK
 import org.bukkit.Location
 import org.bukkit.World
+import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
@@ -85,7 +91,7 @@ internal fun interface PointSource {
  * The runtime of one enabled plugin (ARCHITECTURE 3.2.5): the heartbeat, the drops, their storage and the schedules
  * that create them, all on one compiled [snapshot]. Main thread only, except the storage thread inside [store].
  */
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "TooManyFunctions") // one small function per concern the runtime wires together
 internal class MannaCore(
     internal val plugin: Plugin,
     val snapshot: MannaSnapshot,
@@ -95,6 +101,8 @@ internal class MannaCore(
     restartAt: () -> Instant?,
     bridge: (String, String) -> String? = { _, _ -> null },
     internal val protections: Protections = Protections(),
+    private val itemProviders: ItemProviders = ItemProviders(),
+    private val containerTypes: Containers = Containers(),
     points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
     load: LoadMeter = LoadMeter.of(plugin.server),
@@ -105,6 +113,9 @@ internal class MannaCore(
         },
 ) {
     private val logger = plugin.logger
+    private val itemResolver = ItemResolver(itemProviders) { logger.warning(it) }
+    private val crates =
+        FurnitureCrates(plugin.server, { containerTypes[FURNITURE] as? ContainerProvider }) { logger.warning(it) }
 
     /** The values of the placeholder plugins (DSL section 15). */
     internal val placeholders = MannaPlaceholders { this }
@@ -113,7 +124,14 @@ internal class MannaCore(
     private val flushTicks = (config.storage.flush.ticks).coerceAtLeast(1)
 
     val carriers =
-        Carriers(plugin.server, carrierWorld, clock, logger, isActive = { manager.find(DropId(it)) != null })
+        Carriers(
+            plugin.server,
+            carrierWorld,
+            clock,
+            logger,
+            isActive = { manager.find(DropId(it)) != null },
+            items = itemResolver,
+        )
 
     internal val scheduler = PaperDropScheduler(plugin)
 
@@ -158,6 +176,7 @@ internal class MannaCore(
             clock = clock,
             rewards = rewards,
             protections = protections,
+            items = itemResolver,
             anomalySettings =
                 config.anomaly.let {
                     AnomalySettings(it.fastCount, it.fast.toMillis(), it.deniedCount, it.rhythm.toMillis())
@@ -181,7 +200,7 @@ internal class MannaCore(
             visuals = carriers::visuals,
         )
 
-    internal val loot = LootPreparer(snapshot.loot)
+    internal val loot = LootPreparer(snapshot.loot, itemResolver)
 
     val manager: DropManager =
         DropManager(
@@ -195,6 +214,7 @@ internal class MannaCore(
                 openings.apply(drop, intents)
                 actions.apply(drop, intents)
                 applier.apply(drop, intents)
+                crates.apply(drop, intents)
             },
             maxActive = config.maxActive,
             logger = logger,
@@ -208,7 +228,12 @@ internal class MannaCore(
                     ) {
                         val world = plugin.server.getWorld(drop.point.world) ?: return
                         val at = Location(world, drop.point.x + HALF, drop.point.y + HALF, drop.point.z + HALF)
-                        items.forEach { world.dropItem(at, LootItems.released(LootItems.stack(drop.id.value, it))) }
+                        items.forEach {
+                            world.dropItem(
+                                at,
+                                LootItems.released(LootItems.stack(drop.id.value, it, itemResolver)),
+                            )
+                        }
                     }
 
                     override fun marks(marks: List<LootMark>) {
@@ -315,6 +340,7 @@ internal class MannaCore(
                 override fun text(key: String) = lang.find(key)
             },
             clock,
+            itemResolver,
         )
 
     internal val compasses =
@@ -420,6 +446,7 @@ internal class MannaCore(
         manager.restore(drops, pinned)
         // R-DESP-05: a region left by a drop that ended while the server was down goes now.
         protections.retain(manager.drops.map { it.id }.toSet())
+        (containerTypes[FURNITURE] as? ContainerProvider)?.onClick(::furnitureClicked)
         manager.carry(carried)
         carriers.restore(manager.drops)
         plugin.server.pluginManager.registerEvents(carriers, plugin)
@@ -570,7 +597,20 @@ internal class MannaCore(
         }
     }
 
+    // A click on the furniture of a landed drop opens it like a click on its crate.
+    private fun furnitureClicked(
+        at: Location,
+        player: Player,
+    ) {
+        val drop =
+            manager.drops.firstOrNull {
+                it.point.world == at.world?.name && it.point.x.toInt() == at.blockX && it.point.z.toInt() == at.blockZ
+            } ?: return
+        openings.click(drop.id, player)
+    }
+
     private companion object {
+        const val FURNITURE = "furniture"
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val HALF = 0.5
 

@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.flare
 
+import dev.roxandi.manna.core.container.ItemResolver
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.CreateResult
 import dev.roxandi.manna.core.storage.DropPoint
@@ -70,6 +71,7 @@ internal class Flares(
     private val server: Server,
     private val host: FlareHost,
     private val clock: Clock,
+    private val items: ItemResolver = ItemResolver(),
 ) : Listener {
     private val pending = HashSet<String>()
     private val miniMessage = MiniMessage.miniMessage()
@@ -88,7 +90,7 @@ internal class Flares(
         flare: FlareDef,
         amount: Int,
     ): ItemStack {
-        val stack = ItemStack(Material.matchMaterial(flare.item.toString()) ?: Material.FIREWORK_ROCKET, amount)
+        val stack = items.create(flare.item.toString(), amount) ?: ItemStack(Material.FIREWORK_ROCKET, amount)
         stack.editMeta { meta ->
             flare.name?.let { meta.displayName(text(it)) }
             if (flare.lore.isNotEmpty()) meta.lore(flare.lore.map(::text))

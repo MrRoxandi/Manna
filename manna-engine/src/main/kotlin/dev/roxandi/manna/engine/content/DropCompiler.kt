@@ -157,6 +157,7 @@ internal class DropCompiler(
             title = reader.requiredText(tree["title"]),
             takeClicks = reader.list(tree["take_clicks"]).mapNotNull(reader::text),
             takeLimit = takeLimit(reader.requiredMap(tree["take_limit"])),
+            furniture = reader.text(tree["furniture"]),
         )
 
     private fun takeLimit(tree: MapNode): TakeLimit =

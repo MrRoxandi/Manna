@@ -1,6 +1,7 @@
 package dev.roxandi.manna.core.carrier
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.core.container.ItemResolver
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.DropText
 import dev.roxandi.manna.core.runtime.IntentApplier
@@ -38,6 +39,7 @@ internal class Carriers(
     private val isActive: (String) -> Boolean,
     /** The `{phase.label}` of a phase; the language files come with the in-game notifications (P1-08). */
     private val label: (DropPhase) -> String = { it.key },
+    private val items: ItemResolver = ItemResolver(),
 ) : IntentApplier,
     Listener {
     private val views = HashMap<DropId, Tracked>()
@@ -128,7 +130,7 @@ internal class Carriers(
         // R-CAR-02: the start stays two blocks under the top of the world.
         val roof = (bukkitWorld.maxHeight - 2 - ground.y).coerceAtLeast(0.0)
         val path = FallPath.of(carrier, carrier.fromHeight.toDouble().coerceAtMost(roof))
-        val view = CarrierView(drop.id.value, carrier, color(drop), ground, world, KEY)
+        val view = CarrierView(drop.id.value, carrier, color(drop), ground, world, KEY, items)
         val falling = carrier.type == CarrierKind.SKY_FALL && drop.state.phase == DropPhase.FALLING
         view.spawn(if (falling) path.heightAt(clock.nowMillis - drop.state.since) else 0.0)
         val tracked =

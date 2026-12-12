@@ -1,6 +1,7 @@
 package dev.roxandi.manna.api.provider
 
 import org.bukkit.Location
+import org.bukkit.entity.Player
 
 /**
  * Renders a drop container as furniture of another plugin, for `container.type: furniture`
@@ -29,4 +30,21 @@ public interface ContainerProvider {
      * @return true when something was removed; removing twice is not an error.
      */
     public fun remove(location: Location): Boolean
+
+    /**
+     * Places [furniture] at [location]; a provider with one furniture only may ignore the id.
+     *
+     * @param furniture the id of `container.furniture`, such as `craftengine:ns:crate`.
+     * @return true when the furniture was placed.
+     */
+    public fun place(
+        location: Location,
+        furniture: String,
+        rows: Int,
+        title: String,
+    ): Boolean = place(location, rows, title)
+
+    /** Tells the core who clicked the furniture at a location; a later listener replaces the former. */
+    public fun onClick(listener: (Location, Player) -> Unit) {
+    }
 }
