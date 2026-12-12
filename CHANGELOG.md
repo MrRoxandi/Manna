@@ -244,5 +244,6 @@ All notable changes to Manna are documented here. The format follows
 - `scatter` throws loot from the crate. Pickups use the same take limits as inventory clicks.
   `personal` divides whole loot entries among nearby players at opening and restores each player's share after restart.
 - Clicking an already opened crate now opens its inventory for the new viewer.
+- The Paper load test exercises three simulated personal inventories per drop and reports opens and takes.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

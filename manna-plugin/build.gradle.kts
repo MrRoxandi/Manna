@@ -144,6 +144,9 @@ val loadTest by tasks.registering(xyz.jpenilla.runpaper.task.RunServer::class) {
                 .asFile
                 .takeIf { it.exists() }
                 ?.readText() ?: throw GradleException("no load test report")
+        if (!Regex("personal_opens=[1-9][0-9]* personal_takes=[1-9][0-9]*").containsMatchIn(text)) {
+            throw GradleException("loadTest did not open and take personal loot")
+        }
         val max =
             Regex("max_ms=([0-9.]+)")
                 .find(text)
