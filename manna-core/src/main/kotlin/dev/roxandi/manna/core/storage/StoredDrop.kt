@@ -144,6 +144,7 @@ internal object DropCodec {
                 "enchant" to item.enchant.toSortedMap(),
                 "reward" to item.reward,
                 "icon" to item.icon,
+                "owner" to item.owner,
                 "loot" to true,
             )
         }
@@ -167,6 +168,7 @@ internal object DropCodec {
                     enchant = json.ints("enchant"),
                     reward = (json.entries["reward"]?.value as? ListNode)?.let { json.texts("reward") },
                     icon = json.text("icon"),
+                    owner = json.text("owner"),
                 )
             }
         return items.takeIf { it.isNotEmpty() } to taken

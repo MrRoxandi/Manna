@@ -469,6 +469,10 @@ internal class MannaCore(
         pinned: Map<String, ActiveDrop> = emptyMap(),
     ) {
         poolPoints += pools
+        // TODO(Q-88): only equal shares are defined by R-REV-21.
+        snapshot.drops.values.filter { (it.reveal.personalShare ?: 1.0) != 1.0 }.forEach {
+            logger.warning("${it.id}: only equal personal shares are supported; using equal shares")
+        }
         LootFiles.undecodable(snapshot.loot).forEach {
             logger.severe("MN-LOOT-002: a bytes entry of loot/$it.yml is not an item; a barrier stands in for it")
         }
@@ -477,6 +481,7 @@ internal class MannaCore(
         bridgesReady()
         manager.carry(carried)
         carriers.restore(manager.drops)
+        manager.drops.forEach(containers::restore)
         plugin.server.pluginManager.registerEvents(carriers, plugin)
         plugin.server.pluginManager.registerEvents(containers, plugin)
         plugin.server.pluginManager.registerEvents(checks, plugin)

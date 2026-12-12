@@ -34,6 +34,8 @@ internal data class LootItem(
     /** The actions of a reward; a reward is an icon in its slot (R-LOOT-06). */
     val reward: List<String>? = null,
     val icon: String? = null,
+    /** The UUID assigned at opening for personal loot, retained across restarts. */
+    val owner: String? = null,
 ) {
     /** What `reveal{item}` and `take` report as `item.name`. */
     val label: String get() = name ?: itemId ?: icon ?: "reward"

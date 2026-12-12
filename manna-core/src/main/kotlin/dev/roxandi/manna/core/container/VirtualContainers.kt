@@ -9,6 +9,7 @@ import dev.roxandi.manna.core.runtime.IntentApplier
 import dev.roxandi.manna.core.storage.AuditRow
 import dev.roxandi.manna.core.storage.Taken
 import dev.roxandi.manna.engine.domain.ContainerKind
+import dev.roxandi.manna.engine.domain.RevealMode
 import dev.roxandi.manna.engine.limit.AnomalyDetector
 import dev.roxandi.manna.engine.limit.AnomalySettings
 import dev.roxandi.manna.engine.limit.TakeDecision
@@ -17,7 +18,9 @@ import dev.roxandi.manna.engine.limit.TakeLimiter
 import dev.roxandi.manna.engine.machine.DropInput
 import dev.roxandi.manna.engine.machine.Intent
 import dev.roxandi.manna.engine.machine.StepResult
+import dev.roxandi.manna.engine.reveal.personalShares
 import dev.roxandi.quill.core.Clock
+import dev.roxandi.quill.core.SeededRandom
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.Sound
@@ -26,11 +29,14 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.EntityPickupItemEvent
+import org.bukkit.event.entity.ItemDespawnEvent
+import org.bukkit.event.entity.ItemMergeEvent
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.inventory.InventoryAction
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.inventory.InventoryDragEvent
+import org.bukkit.event.inventory.InventoryPickupItemEvent
 import org.bukkit.event.player.PlayerDropItemEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.Inventory
@@ -40,6 +46,7 @@ import org.bukkit.inventory.ItemStack
 /** The inventory of one drop: its own holder, no block (R-PROT-01). */
 internal class DropHolder(
     val dropId: DropId,
+    val owner: String? = null,
 ) : InventoryHolder {
     lateinit var contents: Inventory
         internal set
@@ -101,20 +108,31 @@ internal class VirtualContainers(
     private val rewards: RewardRunner,
 ) : IntentApplier,
     Listener {
-    private val holders = HashMap<DropId, DropHolder>()
+    private val holders = HashMap<DropId, MutableMap<String?, DropHolder>>()
+    private val scattered = ScatteredItems(server, items)
     private val limiters = HashMap<DropId, TakeLimiter>()
     private val anomalies =
         Anomalies(AnomalyDetector(anomalySettings), host::audit) { drop, player, flag, details ->
             host.anomaly(drop, player, flag, details)
         }
 
-    fun inventory(id: DropId): Inventory? = holders[id]?.contents
+    fun inventory(id: DropId): Inventory? = holders[id]?.get(null)?.contents
+
+    fun restore(drop: ActiveDrop) {
+        if (drop.type.reveal.mode == RevealMode.SCATTER) {
+            drop.state.revealedSlots.forEach { (slot, entry) -> scattered.put(drop, slot, entry.step.itemIndex) }
+        }
+    }
 
     override fun apply(
         drop: ActiveDrop,
         intents: List<Intent>,
     ) {
-        if (drop.type.container.type != ContainerKind.VIRTUAL) return
+        if (drop.type.container.type != ContainerKind.VIRTUAL && drop.type.reveal.mode !in SPECIAL_MODES) return
+        val personal = drop.type.reveal.mode == RevealMode.PERSONAL
+        if (personal && intents.any { it is Intent.FireEvent && it.event == "opened" }) {
+            assign(drop)
+        }
         intents.forEach { intent ->
             when (intent) {
                 is Intent.OpenContainerFor -> open(drop, intent.player)
@@ -127,25 +145,40 @@ internal class VirtualContainers(
         }
     }
 
+    private fun assign(drop: ActiveDrop) {
+        val loot = drop.loot ?: return
+        val point = drop.point
+        val world = server.getWorld(point.world) ?: return
+        val center = Location(world, point.x, point.y, point.z)
+        val players = world.players.filter { it.location.distance(center) <= drop.type.reveal.nearRadius }
+        val owners = personalShares(loot.items.size, players.map { it.uniqueId.toString() }, SeededRandom(drop.seed))
+        drop.prepare(loot.copy(items = loot.items.mapIndexed { i, item -> item.copy(owner = owners.getOrNull(i)) }))
+    }
+
     /** Opens the container of [drop] for [player], as a later click on the crate does (R-OPEN-06). */
     fun open(
         drop: ActiveDrop,
         player: String,
     ) {
         val viewer = server.getPlayerExact(player) ?: return
+        val mode = drop.type.reveal.mode
+        val owner = viewer.uniqueId.toString().takeIf { mode == RevealMode.PERSONAL }
+        val eligible = owner == null || drop.loot?.items?.any { it.owner == owner } == true
         val point = drop.point
         val at = Location(server.getWorld(point.world), point.x, point.y, point.z)
         // R-BRG-02: `manna-open` of the region says whether the crate may be opened here.
-        if (!protections.canOpen(at)) {
+        if (mode == RevealMode.SCATTER || !eligible) return
+        if (protections.canOpen(at)) {
+            viewer.openInventory(holder(drop, owner).contents)
+        } else {
             host.input(drop.id, DropInput.TakeAttempt(player, 0, "open", clock.nowMillis, "region"))
-            return
         }
-        viewer.openInventory(holder(drop).contents)
     }
 
     /** Closes every container, as the server stops (ARCHITECTURE 3.3); the loot stays in the database. */
     fun clear() {
         holders.keys.toList().forEach(::close)
+        scattered.clear()
     }
 
     // R-PROT-02…04: nothing moves in the container by itself; an allowed take is carried out by the server.
@@ -165,6 +198,7 @@ internal class VirtualContainers(
         }
         event.isCancelled = true
         val player = event.whoClicked as? Player ?: return
+        if (holder.owner != null && holder.owner != player.uniqueId.toString()) return
         val drop = host.drop(holder.dropId) ?: return
         val kind = takeKind(event.click, event.action, event.cursor) ?: return
         if (kind !in drop.type.container.takeClicks) return
@@ -210,8 +244,30 @@ internal class VirtualContainers(
         val stack = event.item.itemStack
         val origin = LootItems.origin(stack) ?: return
         event.isCancelled = true
-        event.item.remove()
-        suspect(origin, event.entity.name, stack)
+        val target = scattered[event.item]
+        if (target != null) {
+            val player = event.entity as? Player
+            val drop = host.drop(target.drop)
+            if (player != null && drop != null) take(drop, player, target.slot, "pickup")
+        } else {
+            event.item.remove()
+            suspect(origin, event.entity.name, stack)
+        }
+    }
+
+    @EventHandler
+    fun onDespawn(event: ItemDespawnEvent) {
+        if (scattered[event.entity] != null) event.isCancelled = true
+    }
+
+    @EventHandler
+    fun onHopper(event: InventoryPickupItemEvent) {
+        if (scattered[event.item] != null) event.isCancelled = true
+    }
+
+    @EventHandler
+    fun onMerge(event: ItemMergeEvent) {
+        if (scattered[event.entity] != null || scattered[event.target] != null) event.isCancelled = true
     }
 
     private fun dupeCheck(event: InventoryClickEvent) {
@@ -262,15 +318,13 @@ internal class VirtualContainers(
         name: String,
         slot: Int,
     ) {
-        val inventory = holders[drop.id]?.contents ?: return
-        val stack = inventory.getItem(slot) ?: return
+        val player = server.getPlayerExact(name) ?: return
+        val stack = removeStack(drop, player, slot) ?: return
         val origin = LootItems.origin(stack) ?: return
-        inventory.setItem(slot, null)
         val index = origin.substringAfter(':').toInt()
         val now = clock.nowMillis
         drop.takenBy[index] = Taken(name, now)
         host.audit(AuditRow(drop.id.value, name, "take", "${stack.type.key} x${stack.amount}", now))
-        val player = server.getPlayerExact(name) ?: return
         if (LootItems.isReward(stack)) {
             drop.loot
                 ?.items
@@ -283,6 +337,17 @@ internal class VirtualContainers(
             .addItem(LootItems.released(stack))
             .values
             .forEach { rest -> dropAtFeet(player, rest) }
+    }
+
+    private fun removeStack(
+        drop: ActiveDrop,
+        player: Player,
+        slot: Int,
+    ): ItemStack? {
+        if (drop.type.reveal.mode == RevealMode.SCATTER) return scattered.take(drop.id, slot)
+        val owner = player.uniqueId.toString().takeIf { drop.type.reveal.mode == RevealMode.PERSONAL }
+        val inventory = holders[drop.id]?.get(owner)?.contents
+        return inventory?.getItem(slot)?.also { inventory.setItem(slot, null) }
     }
 
     // R-PROT-02: what does not fit lies at the feet, the player's own for five seconds.
@@ -303,7 +368,22 @@ internal class VirtualContainers(
         drop: ActiveDrop,
         slot: Int,
         lootIndex: Int,
-    ) = place(drop, holder(drop).contents, slot, lootIndex)
+    ) {
+        when (drop.type.reveal.mode) {
+            RevealMode.SCATTER -> {
+                scattered.put(drop, slot, lootIndex)
+            }
+
+            RevealMode.PERSONAL -> {
+                val owner = drop.ownerOf(lootIndex) ?: return
+                holders[drop.id]?.get(owner)?.let { place(drop, it.contents, slot, lootIndex) }
+            }
+
+            else -> {
+                place(drop, holder(drop, null).contents, slot, lootIndex)
+            }
+        }
+    }
 
     private fun place(
         drop: ActiveDrop,
@@ -315,20 +395,24 @@ internal class VirtualContainers(
         if (slot in 0 until inventory.size) inventory.setItem(slot, LootItems.stack(drop.id.value, item, items))
     }
 
-    private fun holder(drop: ActiveDrop): DropHolder =
-        holders.getOrPut(drop.id) {
-            val holder = DropHolder(drop.id)
+    private fun holder(
+        drop: ActiveDrop,
+        owner: String?,
+    ): DropHolder =
+        holders.getOrPut(drop.id, ::HashMap).getOrPut(owner) {
+            val holder = DropHolder(drop.id, owner)
             val title = DropText.render(drop.type.container.title, drop, clock.nowMillis)
             holder.contents = server.createInventory(holder, drop.type.container.rows * SLOTS_PER_ROW, title)
-            fill(drop, holder.contents)
+            fill(drop, holder)
             holder
         }
 
     // The inventory is built from the state: the placeholders of the plan, then what is revealed and not taken.
     private fun fill(
         drop: ActiveDrop,
-        inventory: Inventory,
+        holder: DropHolder,
     ) {
+        val inventory = holder.contents
         val placeholder = LootItems.placeholder(drop.type.reveal.placeholders)
         if (placeholder != null) {
             drop.loot?.placeholders?.filter { it in 0 until inventory.size }?.forEach {
@@ -338,16 +422,25 @@ internal class VirtualContainers(
                 )
             }
         }
-        drop.state.revealedSlots.forEach { (slot, revealed) -> place(drop, inventory, slot, revealed.step.itemIndex) }
+        drop.state.revealedSlots.forEach { (slot, revealed) ->
+            val index = revealed.step.itemIndex
+            if (holder.owner == null || drop.ownerOf(index) == holder.owner) {
+                place(drop, inventory, slot, index)
+            }
+        }
     }
+
+    private fun ActiveDrop.ownerOf(index: Int) = loot?.items?.getOrNull(index)?.owner
 
     private fun close(id: DropId) {
         limiters -= id
         anomalies.forget(id)
-        val holder = holders.remove(id) ?: return
-        holder.contents.viewers
-            .toList()
-            .forEach { it.closeInventory() }
+        scattered.close(id)
+        holders.remove(id)?.values?.forEach { holder ->
+            holder.contents.viewers
+                .toList()
+                .forEach { it.closeInventory() }
+        }
     }
 
     private fun limit(drop: ActiveDrop): TakeLimit {
@@ -365,6 +458,7 @@ internal class VirtualContainers(
         private const val OWNER_TICKS = 100L
         private const val DUPE_SUSPECT = "dupe_suspect"
 
+        private val SPECIAL_MODES = setOf(RevealMode.SCATTER, RevealMode.PERSONAL)
         private val INTO_CONTAINER = setOf(InventoryAction.MOVE_TO_OTHER_INVENTORY, InventoryAction.COLLECT_TO_CURSOR)
 
         private val TAKE_ACTIONS =

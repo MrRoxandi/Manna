@@ -116,5 +116,5 @@ public data class RevealWave(
     public val pause: Long? = null,
 )
 
-/** `reveals.mode`: `stepwise` and `instant` are planned; `scatter` and `personal` wait for v0.4 (R-REV-09). */
+/** Timing of the plan: scatter and personal use stepwise timing with a different delivery mode. */
 public enum class RevealMode { STEPWISE, INSTANT }
