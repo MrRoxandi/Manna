@@ -69,6 +69,10 @@ on:
 Keep only the actions for plugins you use. Set `precise=true` to reveal the exact location.
 To keep the crate locked until the guards die, set `lock_until_guards_dead: true` under `phases.landed`.
 
+Location providers skip claims from Lands, Towny, GriefPrevention and HuskClaims by default.
+Set `avoid_claims: false` to allow claimed points. WorldGuard's `manna-spawn` flag still applies.
+The spawn condition `claimed()` is true if any connected claim plugin reports a claim at the landing point.
+
 ## Modules
 
 | Module                     | Purpose                                                                    |
@@ -77,6 +81,7 @@ To keep the crate locked until the guards die, set `lock_until_guards_dead: true
 | `manna-engine`             | Pure Kotlin: phase machine, schedules, loot, reveal plans, location choice |
 | `manna-discord`            | Discord webhooks: queue, rate limits, retries, message edits               |
 | `manna-core`               | The Paper runtime: drops in the world, storage, commands, localization     |
+| `manna-claims`             | Claim protection shared by the runtime and land claim bridges             |
 | `manna-plugin`             | The plugin jar and its built-in content                                    |
 | `manna-testkit`            | Fake worlds, terrain, players and webhook server for tests                 |
 | `manna-architecture-tests` | Architecture rules checked on every build                                  |

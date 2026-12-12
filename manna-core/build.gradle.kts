@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation(project(":manna-api"))
+    implementation(project(":manna-claims"))
     implementation(project(":manna-engine"))
     implementation(project(":manna-discord"))
     implementation(libs.cloud.paper)

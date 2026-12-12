@@ -15,11 +15,16 @@ rootProject.name = "Manna"
 
 include(
     "manna-api",
+    "manna-claims",
     "manna-engine",
     "manna-discord",
     "manna-bridge-placeholderapi",
     "manna-bridge-miniplaceholders",
     "manna-bridge-worldguard",
+    "manna-bridge-lands",
+    "manna-bridge-towny",
+    "manna-bridge-griefprevention",
+    "manna-bridge-huskclaims",
     "manna-bridge-craftengine",
     "manna-bridge-itemsadder",
     "manna-bridge-nexo",
@@ -50,6 +55,9 @@ dependencyResolutionManagement {
     }
     repositories {
         maven("https://jitpack.io")
+        maven("https://repo.incredibleplugins.com/releases/") { content { includeGroup("com.incredibleplugins") } }
+        maven("https://repo.glaremasters.me/repository/towny/") { content { includeGroup("com.palmergames.bukkit.towny") } }
+        maven("https://repo.william278.net/releases/") { content { includeGroup("net.william278.huskclaims") } }
         maven("https://repo.extendedclip.com/releases/")
         maven("https://repo.helpch.at/releases/")
         maven("https://maven.enginehub.org/repo/")

@@ -154,11 +154,13 @@ class RecordingTerrain(
         z: Int,
     ): CompletableFuture<String> = answered("block") { fake.fluid(x, y, z) ?: blocks[Triple(x, y, z)] ?: AIR }
 
-    override fun isClaimAllowed(
+    override fun canSpawnAt(
         world: String,
         x: Int,
+        y: Int,
         z: Int,
-    ): CompletableFuture<Boolean> = answered("claim") { (x to z) !in claims }
+        avoidClaims: Boolean,
+    ): CompletableFuture<Boolean> = answered("claim") { !avoidClaims || (x to z) !in claims }
 
     override fun playersAround(
         world: String,
