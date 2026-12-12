@@ -1,5 +1,5 @@
 config-version: 1
-mode: stepwise
+mode: personal
 interval: 1s..2s
 order: random
 slots: random

@@ -3,8 +3,10 @@ package dev.roxandi.manna.core.loadtest
 import dev.roxandi.manna.core.runtime.MannaCore
 import dev.roxandi.manna.core.runtime.PerfReport
 import dev.roxandi.manna.core.storage.DropPoint
+import dev.roxandi.manna.engine.domain.RevealMode
 import dev.roxandi.manna.engine.machine.DropInput
 import dev.roxandi.manna.engine.machine.DropPhase
+import dev.roxandi.manna.engine.machine.Intent
 import dev.roxandi.manna.engine.schedule.SpawnRequest
 import java.nio.file.Path
 import java.util.Locale
@@ -28,6 +30,8 @@ internal class LoadDriver(
 ) {
     private var tick = 0L
     private var spawned = 0
+    private var personalOpens = 0
+    private var personalTakes = 0
     private val minutes = ArrayList<PerfReport>()
     private val phases = ArrayList<Map<DropPhase, Int>>()
 
@@ -64,15 +68,32 @@ internal class LoadDriver(
         core.manager.drops.toList().forEach { drop ->
             when (drop.state.phase) {
                 DropPhase.LANDED, DropPhase.OPENING -> {
-                    core.manager.input(drop.id, DropInput.ContainerOpened(BOT, now))
+                    val result = core.manager.input(drop.id, DropInput.ContainerOpened(BOT, now))
+                    if (drop.type.reveal.mode == RevealMode.PERSONAL &&
+                        result?.intents?.any { it is Intent.OpenContainerFor } == true
+                    ) {
+                        val loot = checkNotNull(drop.loot)
+                        core.containers.assignPersonal(drop, loot, PLAYERS)
+                        PLAYERS.forEach { core.containers.holder(drop, it) }
+                        personalOpens++
+                    }
                 }
 
                 DropPhase.REVEALING, DropPhase.OPEN -> {
-                    val slot =
-                        drop.state.revealedSlots.keys
+                    val entry =
+                        drop.state.revealedSlots.entries
                             .firstOrNull()
-                    if (slot != null && takers-- > 0) {
-                        core.manager.input(drop.id, DropInput.TakeAttempt(BOT, slot, "left", now))
+                    if (entry != null && takers-- > 0) {
+                        val (slot, revealed) = entry
+                        val loot = checkNotNull(drop.loot)
+                        val owner = loot.items[revealed.step.itemIndex].owner
+                        val inventory = core.containers.inventory(drop.id, owner)
+                        val result = core.manager.input(drop.id, DropInput.TakeAttempt(owner ?: BOT, slot, "left", now))
+                        if (owner != null && result?.intents?.any { it is Intent.AllowTake } == true) {
+                            checkNotNull(inventory?.getItem(slot))
+                            inventory.setItem(slot, null)
+                            personalTakes++
+                        }
                     }
                 }
 
@@ -101,6 +122,8 @@ internal class LoadDriver(
             appendLine("# loadTest")
             appendLine()
             appendLine("$target drops, $MINUTES minutes after a ${minuteTicks / TICKS_PER_SECOND} s warm-up.")
+            appendLine("${PLAYERS.size} simulated players per personal drop.")
+            appendLine("personal_opens=$personalOpens personal_takes=$personalTakes")
             appendLine()
             appendLine("| Minute | Ticks | Max, ms | p99, ms | p95, ms | Mean, ms | Phases |")
             appendLine("| --- | --- | --- | --- | --- | --- | --- |")
@@ -137,6 +160,7 @@ internal class LoadDriver(
         const val HEIGHT = 100.0
         const val WORLD = "world"
         const val BOT = "loadtest-bot"
+        val PLAYERS = listOf("$BOT-1", "$BOT-2", "$BOT-3")
         const val NANOS_PER_MILLI = 1_000_000.0
         val TYPES = listOf("load_fast", "load_slow")
     }

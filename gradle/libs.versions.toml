@@ -19,6 +19,7 @@ worldedit = "7.3.0"
 craftengine = "26.11"
 itemsadder = "4.0.17"
 nexo = "1.31.0"
+vault = "1.7.1"
 lands = "8.0.0"
 towny = "0.101.1.0"
 griefprevention = "16.18.4"
@@ -66,6 +67,7 @@ worldedit = { module = "com.sk89q.worldedit:worldedit-core", version.ref = "worl
 craftengine-core = { module = "net.momirealms:craft-engine-core", version.ref = "craftengine" }
 itemsadder = { module = "beer.devs:itemsadder-api", version.ref = "itemsadder" }
 nexo = { module = "com.nexomc:nexo", version.ref = "nexo" }
+vault = { module = "com.github.MilkBowl:VaultAPI", version.ref = "vault" }
 lands = { module = "com.incredibleplugins:lands-api", version.ref = "lands" }
 towny = { module = "com.palmergames.bukkit.towny:towny", version.ref = "towny" }
 griefprevention = { module = "com.github.TechFortress:GriefPrevention", version.ref = "griefprevention" }

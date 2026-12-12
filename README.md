@@ -121,7 +121,7 @@ are commented and are the best reference: [`manna-plugin/src/main/resources/cont
 | --- | --- |
 | `/manna start <type> [here \| at <x y z> [world] \| near <player>] [--now] [--force]` | `manna.admin.start` |
 | `/manna stop <id \| all> [--keep-loot]` | `manna.admin.stop` |
-| `/manna list`, `/manna info <id>`, `/manna tp <id>` | `manna.admin.list` |
+| `/manna list`, `/manna packs`, `/manna info <id>`, `/manna tp <id>` | `manna.admin.list` |
 | `/manna schedule list \| pause \| resume \| skip \| next <id>` | `manna.admin.schedule` |
 | `/manna points add \| remove \| list \| show <pool>` | `manna.admin.points` |
 | `/manna loot roll <table> [N]` | `manna.admin.loot` |
@@ -134,6 +134,23 @@ are commented and are the best reference: [`manna-plugin/src/main/resources/cont
 `manna.admin.*` belongs to operators by default; `manna.player` belongs to everybody. `--force` skips the
 conditions of a type but never `limits.max_active`. A drop keeps the type it was born with when you reload.
 
+## Content packs
+
+Copy [winter](examples/packs/winter) to `plugins/Manna/packs/winter` on a server with RealisticSeasons
+and the bundled `wilds` location. Run `/manna validate`, then `/manna reload`. `/manna packs` lists loaded
+packs in patch order. Use quotes around a prefixed id, for example `/manna start "winter:frost"`.
+
+An unprefixed reference looks in its own pack before the root. A file under `patches/drops/common.yml`
+modifies the root drop; `patches/winter/drops/frost.yml` targets another pack. Lower priorities apply first.
+A missing `requires` dependency reports `QL-CFG-040` and leaves the previous snapshot active on reload.
+
+## Loot delivery
+
+Set `mode: personal` in a reveal plan to split whole entries evenly among players within `near_radius`
+when the crate opens. Each player sees only their own share. A seeded draw assigns any remainder.
+Only equal shares are supported. With `mode: scatter`, items fly out of the crate instead; use
+`scatter: { spread: 8 }` to set the launch speed.
+
 ## Building
 
 The Gradle wrapper is in the repository; Gradle provisions Java 21 when it is missing.
@@ -142,6 +159,7 @@ The Gradle wrapper is in the repository; Gradle provisions Java 21 when it is mi
 ./gradlew build                    # compile, tests, detekt, ktlint, coverage thresholds
 ./gradlew :manna-plugin:shadowJar  # the plugin jar in manna-plugin/build/libs/
 ./gradlew :manna-plugin:runServer  # a local Paper 1.21.11 server with the plugin
+./gradlew :manna-plugin:loadTest   # 100 drops with three simulated personal inventories per drop
 ```
 
 The code, the configuration keys, the diagnostics and the documentation are English.

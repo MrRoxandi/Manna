@@ -76,6 +76,7 @@ class MannaCommandsTest {
     private val free =
         EXAMPLES_COMPILED.snapshot!!.let { base ->
             base.copy(
+                packs = mapOf("winter" to "1.0"),
                 drops = base.drops.mapValues { (_, type) -> type.copy(conditions = emptyList()) },
                 schedules = base.schedules.mapValues { (_, schedule) -> schedule.copy(enabled = true) },
             )
@@ -176,6 +177,8 @@ class MannaCommandsTest {
     fun `a player without the permission sees no admin command, and every player has next and notify`() {
         core()
         assertThrows<CommandSyntaxException> { run("manna list", player) }
+        assertThrows<CommandSyntaxException> { run("manna packs", player) }
+        run("manna packs") shouldBe listOf("winter 1.0")
         assertThrows<CommandSyntaxException> { run("manna start common", player) }
         // The client sees only the branches it may use; the dispatcher itself suggests every literal.
         val source = Source(player, player.location)
@@ -190,6 +193,15 @@ class MannaCommandsTest {
         DropActions.isMuted(player) shouldBe true
         run("manna notify on", player) shouldBe listOf("notifications on")
         DropActions.isMuted(player) shouldBe false
+    }
+
+    @Test
+    fun `a suggested pack id can be used to start a drop`() {
+        val frost = free.drops.getValue("common").copy(id = "winter:frost")
+        core(free.copy(drops = mapOf(frost.id to frost)))
+        val argument = suggestions("manna start win").single()
+        argument shouldBe "\"winter:frost\""
+        run("manna start $argument here").joinToString() shouldContain "created"
     }
 
     @Test

@@ -8,6 +8,7 @@ All notable changes to Manna are documented here. The format follows
 
 ### Added
 
+- Internal Vault transaction adapter and WorldEdit block snapshot helpers. Runtime integration is pending.
 - Repository scaffolding: the Gradle modules `manna-api`, `manna-engine`, `manna-discord`, `manna-core`,
   `manna-plugin`, `manna-testkit`, `manna-architecture-tests` and `manna-benchmarks`, and build-logic with
   the `manna.kotlin`, `manna.test` and `manna.coverage` convention plugins, detekt and ktlint.
@@ -244,5 +245,8 @@ All notable changes to Manna are documented here. The format follows
 - `scatter` throws loot from the crate. Pickups use the same take limits as inventory clicks.
   `personal` divides whole loot entries among nearby players at opening and restores each player's share after restart.
 - Clicking an already opened crate now opens its inventory for the new viewer.
+- The Paper load test exercises three simulated personal inventories per drop and reports opens and takes.
+- Content packs can require enabled plugins by version, refer to local content and patch other packs.
+  `/manna packs` lists the loaded packs. See `examples/packs/winter` for a RealisticSeasons example.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

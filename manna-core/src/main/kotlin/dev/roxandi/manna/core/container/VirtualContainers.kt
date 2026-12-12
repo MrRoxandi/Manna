@@ -116,7 +116,10 @@ internal class VirtualContainers(
             host.anomaly(drop, player, flag, details)
         }
 
-    fun inventory(id: DropId): Inventory? = holders[id]?.get(null)?.contents
+    fun inventory(
+        id: DropId,
+        owner: String? = null,
+    ): Inventory? = holders[id]?.get(owner)?.contents
 
     fun restore(drop: ActiveDrop) {
         if (drop.type.reveal.mode == RevealMode.SCATTER) {
@@ -151,7 +154,15 @@ internal class VirtualContainers(
         val world = server.getWorld(point.world) ?: return
         val center = Location(world, point.x, point.y, point.z)
         val players = world.players.filter { it.location.distance(center) <= drop.type.reveal.nearRadius }
-        val owners = personalShares(loot.items.size, players.map { it.uniqueId.toString() }, SeededRandom(drop.seed))
+        assignPersonal(drop, loot, players.map { it.uniqueId.toString() })
+    }
+
+    fun assignPersonal(
+        drop: ActiveDrop,
+        loot: PreparedLoot,
+        players: List<String>,
+    ) {
+        val owners = personalShares(loot.items.size, players, SeededRandom(drop.seed))
         drop.prepare(loot.copy(items = loot.items.mapIndexed { i, item -> item.copy(owner = owners.getOrNull(i)) }))
     }
 
@@ -395,7 +406,7 @@ internal class VirtualContainers(
         if (slot in 0 until inventory.size) inventory.setItem(slot, LootItems.stack(drop.id.value, item, items))
     }
 
-    private fun holder(
+    internal fun holder(
         drop: ActiveDrop,
         owner: String?,
     ): DropHolder =
