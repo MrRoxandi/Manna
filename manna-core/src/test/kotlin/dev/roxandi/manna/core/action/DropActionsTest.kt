@@ -1,8 +1,10 @@
 package dev.roxandi.manna.core.action
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
 import dev.roxandi.manna.core.discord.DiscordNotifier
+import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.ConditionContext
 import dev.roxandi.manna.core.runtime.FactsCollector
@@ -72,6 +74,8 @@ class DropActionsTest {
     private lateinit var bars: Bossbars
     private lateinit var actions: DropActions
     private lateinit var webhook: FakeWebhookServer
+    private val protections = Protections()
+    private val logged = mutableListOf<String>()
     private lateinit var discord: DiscordNotifier
     private val savedRows = mutableListOf<DiscordRow>()
 
@@ -87,6 +91,17 @@ class DropActionsTest {
         val logger =
             java.util.logging.Logger
                 .getAnonymousLogger()
+        logger.addHandler(
+            object : java.util.logging.Handler() {
+                override fun publish(record: java.util.logging.LogRecord) {
+                    logged += record.message
+                }
+
+                override fun flush() = Unit
+
+                override fun close() = Unit
+            },
+        )
         actions =
             DropActions(
                 server,
@@ -127,6 +142,7 @@ class DropActionsTest {
                 clock,
                 logger,
                 "https://map.example.com/#{world}:{x}:{z}",
+                protections,
             )
     }
 
@@ -550,6 +566,71 @@ class DropActionsTest {
         sent[1].method shouldBe "PATCH"
         sent[1].path shouldBe "/webhook/messages/1"
         savedRows.last().messageId shouldBe "1"
+    }
+
+    @Test
+    @Tag("R-BRG-02")
+    @Tag("R-DESP-05")
+    fun `wg_region makes a region around the crate and the end of the drop removes it`() {
+        val calls = mutableListOf<String>()
+        protections.register(
+            object : RegionService {
+                override fun create(
+                    dropId: DropId,
+                    location: Location,
+                    radius: Int,
+                ) = true
+
+                override fun create(
+                    dropId: DropId,
+                    location: Location,
+                    radius: Int,
+                    height: Int,
+                    flags: Map<String, String>,
+                ): Boolean {
+                    calls += "create ${dropId.value} $radius $height ${location.blockX} $flags"
+                    return true
+                }
+
+                override fun remove(dropId: DropId) {
+                    calls += "remove ${dropId.value}"
+                }
+            },
+        )
+        on(
+            """
+            land:
+              - wg_region{radius=8, flags="pvp=deny,mob-spawning=deny"}
+              - wg_region
+            """,
+        )
+        val drop = drop()
+        fire("land", drop = drop)
+        drop.state = drop.state.copy(phase = DropPhase.ENDED)
+        actions.apply(drop, emptyList())
+
+        calls shouldBe
+            listOf(
+                "create common-1 8 16 0 {pvp=deny, mob-spawning=deny}",
+                "create common-1 16 16 0 {}",
+                "remove common-1",
+            )
+    }
+
+    @Test
+    @Tag("R-BRG-01")
+    fun `wg_region without the bridge warns once and the rest runs`() {
+        on(
+            """
+            land:
+              - wg_region{radius=8}
+              - wg_region{radius=8}
+            """,
+        )
+        fire("land")
+        fire("land")
+
+        logged.count { it.contains("MN-BRG-001") } shouldBe 1
     }
 
     @Test

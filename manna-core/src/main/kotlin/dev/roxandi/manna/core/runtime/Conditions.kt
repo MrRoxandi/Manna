@@ -110,6 +110,10 @@ internal data class SpawnFacts(
     val dimension: String,
     val spawnDistance: Double,
     val caller: String,
+    /** `region_flag(flag)` at the point; null when no bridge knows the flag (R-BRG-02). */
+    val regionFlag: (String) -> Boolean? = { null },
+    /** `in_region(id)` at the point. */
+    val inRegion: (String) -> Boolean = { false },
 )
 
 /**
@@ -187,6 +191,8 @@ internal class ConditionContext(
             "weather" -> facts.weather(point.world)
             "moon_phase" -> facts.moonPhase(point.world)
             "players_near" -> (args.firstOrNull() as? Number)?.let { playersNear(point, it.toDouble()) }
+            "region_flag" -> (args.firstOrNull() as? String)?.let(spawn.regionFlag) ?: false
+            "in_region" -> (args.firstOrNull() as? String)?.let(spawn.inRegion) ?: false
             else -> null
         }
     }

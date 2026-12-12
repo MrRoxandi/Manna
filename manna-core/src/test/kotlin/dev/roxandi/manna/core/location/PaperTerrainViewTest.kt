@@ -1,5 +1,7 @@
 package dev.roxandi.manna.core.location
 
+import dev.roxandi.manna.api.provider.ProtectionProvider
+import dev.roxandi.manna.core.protection.Protections
 import io.kotest.matchers.shouldBe
 import org.bukkit.Location
 import org.junit.jupiter.api.AfterEach
@@ -24,6 +26,25 @@ class PaperTerrainViewTest {
     @AfterEach
     fun tearDown() {
         MockBukkit.unmock()
+    }
+
+    @Test
+    @Tag("R-BRG-04")
+    fun `a point that a protection bridge refuses is not allowed as a claim`() {
+        val protections = Protections()
+        val view = PaperTerrainView(server, protections = protections)
+        view.isClaimAllowed("world", 0, 0).get() shouldBe true
+
+        protections.register(
+            object : ProtectionProvider {
+                override fun canSpawn(location: Location) = location.blockX != 5
+
+                override fun canOpen(location: Location) = true
+            },
+        )
+        view.isClaimAllowed("world", 0, 0).get() shouldBe true
+        view.isClaimAllowed("world", 5, 0).get() shouldBe false
+        view.isClaimAllowed("missing", 5, 0).get() shouldBe true
     }
 
     @Test

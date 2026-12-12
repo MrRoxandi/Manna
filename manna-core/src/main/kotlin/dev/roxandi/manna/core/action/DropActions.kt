@@ -1,6 +1,7 @@
 package dev.roxandi.manna.core.action
 
 import dev.roxandi.manna.core.discord.DiscordNotifier
+import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.IntentApplier
 import dev.roxandi.manna.engine.machine.DropPhase
@@ -69,6 +70,7 @@ internal class DropActions(
     private val clock: Clock,
     private val logger: Logger,
     private val mapUrl: String? = null,
+    private val protections: Protections = Protections(),
 ) : IntentApplier {
     private val runtime = ActionRuntime { logger.warning(it.message) }
     private val skipped = ConcurrentHashMap.newKeySet<String>()
@@ -78,7 +80,10 @@ internal class DropActions(
         intents: List<Intent>,
     ) {
         intents.filterIsInstance<Intent.FireEvent>().forEach { fire(drop, it) }
-        if (drop.state.phase == DropPhase.ENDED) bars.removeAll(drop)
+        if (drop.state.phase == DropPhase.ENDED) {
+            bars.removeAll(drop)
+            protections.removeRegion(drop.id)
+        }
     }
 
     fun fire(
@@ -198,6 +203,7 @@ internal class DropActions(
                 else -> emptyList()
             }
 
+        @Suppress("CyclomaticComplexMethod") // one branch per mechanic of the table
         override fun execute(
             mechanic: String,
             args: Map<String, Any>,
@@ -211,6 +217,7 @@ internal class DropActions(
                 "effect" -> Effects(here()).effect(players(targets, EFFECT_RADIUS), args)
                 "command" -> command(args)
                 "end" -> host.end(drop, args["reason"] as? String)
+                "wg_region" -> region(args)
                 "discord" -> (args["embed"] as? String)?.let { discord.send(drop, it, args["edit"] == true, values) }
                 in Effects.MECHANICS -> Effects(here()).run(mechanic, args, locations(targets))
                 else -> if (skipped.add(mechanic)) logger.warning("the mechanic $mechanic does not run in this version")
@@ -250,6 +257,23 @@ internal class DropActions(
             task: () -> Unit,
         ) {
             host.later(drop, ceil(delay.toMillis() / MILLIS_PER_TICK).toLong().coerceAtLeast(1), task)
+        }
+
+        // R-BRG-02: a temporary region around the crate; without the bridge the rule is off (MN-BRG-001).
+        private fun region(args: Map<String, Any>) {
+            val radius = (args["radius"] as? Number)?.toInt() ?: REGION_SIZE
+            val height = (args["height"] as? Number)?.toInt() ?: REGION_SIZE
+            val flags =
+                (args["flags"] as? String)
+                    .orEmpty()
+                    .split(',', ' ')
+                    .filter { '=' in it }
+                    .associate { it.substringBefore('=') to it.substringAfter('=') }
+            if (!protections.createRegion(drop.id, here(), radius, height, flags) && skipped.add("wg_region")) {
+                logger.warning(
+                    "MN-BRG-001: wg_region needs the WorldGuard bridge; the region of ${drop.id} was not made",
+                )
+            }
         }
 
         private fun here(): Location {
@@ -341,6 +365,7 @@ internal class DropActions(
         private val TEXTS = setOf("message", "broadcast", "actionbar", "title")
         private const val AREA_KEY = 3L
         private const val TOP_TAKERS = 3
+        private const val REGION_SIZE = 16
         private const val RGB = 0xFFFFFF
         private const val ROUND = 100.0
         private const val FULL_TURN = 360.0

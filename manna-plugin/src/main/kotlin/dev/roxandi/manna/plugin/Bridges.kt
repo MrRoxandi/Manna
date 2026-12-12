@@ -3,6 +3,7 @@ package dev.roxandi.manna.plugin
 import dev.roxandi.manna.api.MannaService
 import dev.roxandi.manna.bridge.miniplaceholders.MiniPlaceholdersBridge
 import dev.roxandi.manna.bridge.placeholderapi.PlaceholderApiBridge
+import dev.roxandi.manna.bridge.worldguard.WorldGuardBridge
 import org.bukkit.plugin.java.JavaPlugin
 
 /**
@@ -21,6 +22,10 @@ internal class Bridges(
         if (enabled(PAPI)) {
             val bridge = PlaceholderApiBridge(plugin, service)
             start(PAPI, bridge::enable, bridge::disable)
+        }
+        if (enabled(WG)) {
+            val bridge = WorldGuardBridge(service)
+            start(WG, bridge::enable) {}
         }
         if (enabled(MINI)) {
             val bridge = MiniPlaceholdersBridge(service)
@@ -46,5 +51,6 @@ internal class Bridges(
     private companion object {
         const val PAPI = "PlaceholderAPI"
         const val MINI = "MiniPlaceholders"
+        const val WG = "WorldGuard"
     }
 }

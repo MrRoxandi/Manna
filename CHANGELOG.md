@@ -185,5 +185,11 @@ All notable changes to Manna are documented here. The format follows
   `%manna_nearest_direction%` and `%manna_player_looted_today%`; MiniPlaceholders answers the same as `<manna_…>`. The
   condition words `papi('%…%')` and `placeholder('<…>')` are evaluated by the plugin; without it the condition is false
   and `MN-BRG-001` is logged once. The API gains `MannaService.placeholders` and `registerPlaceholderQuery`.
+- WorldGuard bridge (optional, started when WorldGuard is enabled): the flags `manna-spawn` and `manna-open` (allowed
+  unless set to deny) refuse a point or an opening, `region_flag(flag)` and `in_region(id)` read the regions at the
+  point in spawn and drop conditions, and the `wg_region{radius, height, flags}` mechanic makes a temporary region
+  around the crate that is removed when the drop ends and cleaned up at the next start. Without the bridge the
+  mechanic warns once as `MN-BRG-001`. The API gains `MannaService.registerProtectionProvider` and
+  `registerRegionService`.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

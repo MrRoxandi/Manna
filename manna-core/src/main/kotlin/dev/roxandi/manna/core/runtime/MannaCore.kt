@@ -21,6 +21,7 @@ import dev.roxandi.manna.core.location.PointService
 import dev.roxandi.manna.core.opening.OpeningHost
 import dev.roxandi.manna.core.opening.Openings
 import dev.roxandi.manna.core.placeholder.MannaPlaceholders
+import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.storage.AuditRow
 import dev.roxandi.manna.core.storage.Carried
 import dev.roxandi.manna.core.storage.DailyStats
@@ -78,6 +79,7 @@ internal class MannaCore(
     internal val clock: Clock,
     restartAt: () -> Instant?,
     bridge: (String, String) -> String? = { _, _ -> null },
+    internal val protections: Protections = Protections(),
     points: PointSource? = null,
     applier: IntentApplier = IntentApplier.logging(plugin.logger),
     load: LoadMeter = LoadMeter.of(plugin.server),
@@ -140,6 +142,7 @@ internal class MannaCore(
                 },
             clock = clock,
             rewards = rewards,
+            protections = protections,
             anomalySettings =
                 config.anomaly.let {
                     AnomalySettings(it.fastCount, it.fast.toMillis(), it.deniedCount, it.rhythm.toMillis())
@@ -292,6 +295,7 @@ internal class MannaCore(
             clock,
             logger,
             snapshot.config.discord.mapUrl,
+            protections,
         )
 
     /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */
@@ -299,7 +303,7 @@ internal class MannaCore(
 
     private val points: PointSource =
         points ?: PointService(
-            PaperTerrainView(plugin.server),
+            PaperTerrainView(plugin.server, protections = protections),
             clock,
             serverRandom(),
             logger,
@@ -337,6 +341,8 @@ internal class MannaCore(
         poolPoints += pools
         discord.restore(store.read { it.loadDiscord() }.get())
         manager.restore(drops, pinned)
+        // R-DESP-05: a region left by a drop that ended while the server was down goes now.
+        protections.retain(manager.drops.map { it.id }.toSet())
         manager.carry(carried)
         carriers.restore(manager.drops)
         plugin.server.pluginManager.registerEvents(carriers, plugin)
@@ -453,7 +459,16 @@ internal class MannaCore(
                 ?.toString() ?: ""
         val spawn = world?.spawnLocation
         val distance = spawn?.let { Location(world, point.x, point.y, point.z).distance(it) } ?: 0.0
-        return SpawnFacts(point, biome, dimension, distance, caller)
+        val at = Location(world, point.x, point.y, point.z)
+        return SpawnFacts(
+            point,
+            biome,
+            dimension,
+            distance,
+            caller,
+            regionFlag = { flag -> world?.let { protections.regionFlag(at, flag) } },
+            inRegion = { id -> world != null && protections.inRegion(at, id) },
+        )
     }
 
     /** The drop context of [drop] now (R-COND-02). */

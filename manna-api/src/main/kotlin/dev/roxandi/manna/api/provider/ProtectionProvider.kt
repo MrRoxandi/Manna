@@ -14,4 +14,19 @@ public interface ProtectionProvider {
 
     /** Whether players may open a drop at [location]. */
     public fun canOpen(location: Location): Boolean
+
+    /**
+     * The value of the flag [flag] of the regions at [location] for `region_flag(flag)` in conditions, or null when
+     * this provider has no such flag there.
+     */
+    public fun regionFlag(
+        location: Location,
+        flag: String,
+    ): Boolean? = null
+
+    /** Whether [location] is inside the region [id], for `in_region(id)` in conditions. */
+    public fun inRegion(
+        location: Location,
+        id: String,
+    ): Boolean = false
 }
