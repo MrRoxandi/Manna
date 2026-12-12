@@ -110,6 +110,13 @@ public class MannaContentCompiler(
                 compiled[id] = MannaActions.compile(drop.on, clock, schemas.values, sink, warn = warn)
             }
         }
+        // R-FLR-01: the handlers of a flare are kept under `flare:<id>`, which no type id can be.
+        snapshot.flares.forEach { (id, flare) ->
+            (flare.tree["on"] as? MapNode)?.let {
+                compiled["flare:$id"] =
+                    MannaActions.compile(it, clock, schemas.values, sink, warn = warn)
+            }
+        }
         return HandlerCompilation(compiled, sink.diagnostics)
     }
 

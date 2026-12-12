@@ -125,6 +125,18 @@ class PointServiceTest {
     }
 
     @Test
+    @Tag("R-LOC-06")
+    fun `a flare provider counts the offset from the caller and has no point without a world`() {
+        val flare = EXAMPLES_COMPILED.snapshot!!.flares.getValue("signal_flare")
+        val here = DropPoint("world", 100.0, 64.0, 100.0)
+        val point = service().pickFrom(flare.drop, "flare:Alex", flare.locations.copy(avoidClaims = false), here).get()
+
+        point.shouldNotBeNull()
+        hypot(point.x - 100.0, point.z - 100.0) shouldBe (hypot(point.x - 100.0, point.z - 100.0).coerceIn(19.0, 41.0))
+        service().pickFrom(flare.drop, "flare:Alex", flare.locations, here.copy(world = "missing")).get().shouldBeNull()
+    }
+
+    @Test
     @Tag("R-LOC-01")
     fun `a provider without a world or with a missing world gives no point`() {
         service().pick(type { it.copy(worlds = emptyList()) }, "schedule:test").get().shouldBeNull()

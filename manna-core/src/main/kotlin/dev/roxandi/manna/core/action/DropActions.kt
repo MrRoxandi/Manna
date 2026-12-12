@@ -89,8 +89,9 @@ internal class DropActions(
     fun fire(
         drop: ActiveDrop,
         event: Intent.FireEvent,
+        set: HandlerSet = host.handlers(drop),
     ) {
-        val handlers = host.handlers(drop).of(event.event).filter { matches(it, event.args) }
+        val handlers = set.of(event.event).filter { matches(it, event.args) }
         if (handlers.isEmpty()) return
         val values = ActionValues(drop, event.vars, host.conditions(drop)) { substitutions(drop) }
         val context = ActionContext(event.event, values)

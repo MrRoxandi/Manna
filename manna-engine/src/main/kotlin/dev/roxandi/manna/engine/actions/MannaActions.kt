@@ -203,6 +203,7 @@ public object MannaActions {
             ),
         )
         event(EventDef("flare_used", provides = mapOf("player" to String::class)))
+        event(EventDef("flare_denied", provides = mapOf("player" to String::class, "reason" to String::class)))
     }
 
     @Suppress("LongMethod")

@@ -1,10 +1,12 @@
 package dev.roxandi.manna.core.command
 
+import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.command.MannaCommands.Companion.DEBUG
+import dev.roxandi.manna.core.command.MannaCommands.Companion.FLARE
 import dev.roxandi.manna.core.command.MannaCommands.Companion.ID
 import dev.roxandi.manna.core.command.MannaCommands.Companion.LOOT
 import dev.roxandi.manna.core.command.MannaCommands.Companion.POINTS
@@ -424,6 +426,63 @@ internal class Admin(
             report.byKindNanos.entries
                 .sortedByDescending { it.value }
                 .map { (kind, nanos) -> "  $kind ${ms(nanos)}" }
+    }
+
+    // `/manna flare give <player> <flare> [amount]` (R-FLR-01).
+    fun flare(): ArgumentBuilder<CommandSourceStack, *> =
+        literal("flare").requires(perm(FLARE)).then(
+            literal("give").then(
+                word("player")
+                    .suggests(
+                        suggest {
+                            host.core
+                                ?.plugin
+                                ?.server
+                                ?.onlinePlayers
+                                ?.map { it.name }
+                                .orEmpty()
+                        },
+                    ).then(
+                        word("flare")
+                            .suggests(
+                                suggest {
+                                    host.core
+                                        ?.snapshot
+                                        ?.flares
+                                        ?.keys
+                                        .orEmpty()
+                                },
+                            ).executes { giveFlare(it, 1) }
+                            .then(
+                                integer(
+                                    "amount",
+                                ).executes { giveFlare(it, IntegerArgumentType.getInteger(it, "amount")) },
+                            ),
+                    ),
+            ),
+        )
+
+    private fun giveFlare(
+        context: Context,
+        amount: Int,
+    ): Int {
+        val core = core(context) ?: return 0
+        val flare = core.snapshot.flares[arg(context, "flare")]
+        val player = core.plugin.server.getPlayerExact(arg(context, "player"))
+        return when {
+            flare == null -> {
+                reply(context, listOf("no flare ${arg(context, "flare")}"))
+            }
+
+            player == null -> {
+                reply(context, listOf("${arg(context, "player")} is not online"))
+            }
+
+            else -> {
+                core.flares.give(player, flare, amount)
+                reply(context, listOf("gave $amount of ${flare.id} to ${player.name}"))
+            }
+        }
     }
 
     private fun optional(

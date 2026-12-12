@@ -16,6 +16,8 @@ import dev.roxandi.manna.core.container.RewardRunner
 import dev.roxandi.manna.core.container.VirtualContainers
 import dev.roxandi.manna.core.discord.DiscordNotifier
 import dev.roxandi.manna.core.discord.Summaries
+import dev.roxandi.manna.core.flare.FlareHost
+import dev.roxandi.manna.core.flare.Flares
 import dev.roxandi.manna.core.location.PaperTerrainView
 import dev.roxandi.manna.core.location.PointService
 import dev.roxandi.manna.core.opening.OpeningHost
@@ -33,6 +35,8 @@ import dev.roxandi.manna.core.storage.StoredDrop
 import dev.roxandi.manna.core.storage.StoredPoint
 import dev.roxandi.manna.engine.content.MannaCategories
 import dev.roxandi.manna.engine.domain.DropType
+import dev.roxandi.manna.engine.domain.FlareDef
+import dev.roxandi.manna.engine.domain.LocationDef
 import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.limit.AnomalySettings
 import dev.roxandi.manna.engine.machine.DropInput
@@ -64,6 +68,14 @@ internal fun interface PointSource {
         type: DropType,
         caller: String,
     ): CompletableFuture<DropPoint?>
+
+    /** The point of [definition] for a [caller] who stands at [from] (R-LOC-06); the type's own provider by default. */
+    fun pickFrom(
+        type: DropType,
+        caller: String,
+        definition: LocationDef,
+        from: DropPoint,
+    ): CompletableFuture<DropPoint?> = pick(type, caller)
 }
 
 /**
@@ -72,7 +84,7 @@ internal fun interface PointSource {
  */
 @Suppress("LongParameterList")
 internal class MannaCore(
-    private val plugin: Plugin,
+    internal val plugin: Plugin,
     val snapshot: MannaSnapshot,
     internal val handlers: Map<String, HandlerSet>,
     database: MannaDatabase,
@@ -258,6 +270,50 @@ internal class MannaCore(
             logger::warning,
         )
 
+    internal val flares =
+        Flares(
+            plugin.server,
+            object : FlareHost {
+                override val flares get() = snapshot.flares
+
+                override fun holds(
+                    flare: FlareDef,
+                    point: DropPoint,
+                    caller: String,
+                ) = conditions.all(
+                    ConditionKind.SPAWN,
+                    flare.conditions,
+                    ConditionContext(collect(), spawnFacts(point, caller)),
+                )
+
+                override fun pick(
+                    flare: FlareDef,
+                    caller: String,
+                    from: DropPoint,
+                ) = this@MannaCore.points.pickFrom(flare.drop, caller, flare.locations, from)
+
+                override fun create(
+                    flare: FlareDef,
+                    point: DropPoint,
+                    caller: String,
+                ) = manager.create(flare.drop, point, caller)
+
+                override fun used(
+                    flare: FlareDef,
+                    drop: ActiveDrop,
+                    player: String,
+                ) {
+                    val set = this@MannaCore.handlers["flare:${flare.id}"] ?: return
+                    actions.fire(drop, Intent.FireEvent("flare_used", mapOf("player" to player), emptyMap()), set)
+                }
+
+                override fun onMain(task: () -> Unit) = this@MannaCore.onMain(task)
+
+                override fun text(key: String) = lang.find(key)
+            },
+            clock,
+        )
+
     internal val summaries = Summaries(snapshot.notify.values, clock, store, discord)
 
     internal val actions =
@@ -349,6 +405,7 @@ internal class MannaCore(
         plugin.server.pluginManager.registerEvents(containers, plugin)
         plugin.server.pluginManager.registerEvents(checks, plugin)
         plugin.server.pluginManager.registerEvents(openings, plugin)
+        plugin.server.pluginManager.registerEvents(flares, plugin)
         schedules.start(scheduleStates)
         runtime.start()
     }
