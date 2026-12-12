@@ -21,6 +21,8 @@ include(
     "manna-bridge-miniplaceholders",
     "manna-bridge-worldguard",
     "manna-bridge-craftengine",
+    "manna-bridge-itemsadder",
+    "manna-bridge-nexo",
     "manna-bridge-bettermodel",
     "manna-bridge-roseloot",
     "manna-bridge-mythicmobs",
@@ -52,6 +54,7 @@ dependencyResolutionManagement {
         maven("https://repo.helpch.at/releases/")
         maven("https://maven.enginehub.org/repo/")
         maven("https://repo.momirealms.net/releases/")
+        maven("https://repo.nexomc.com/releases/") { content { includeGroup("com.nexomc") } }
         maven("https://repo.rosewooddev.io/repository/public/")
         maven("https://mvn.lumine.io/repository/maven-public/")
         maven("https://repo.bluecolored.de/releases/")

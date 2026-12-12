@@ -16,6 +16,8 @@ placeholderapi = "2.11.6"
 miniplaceholders = "2.3.0"
 worldguard = "7.0.12"
 craftengine = "26.11"
+itemsadder = "4.0.17"
+nexo = "1.31.0"
 bettermodel = "2.2.0"
 roseloot = "1.4.3"
 mythic = "5.9.5"
@@ -56,6 +58,8 @@ placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholder
 miniplaceholders = { module = "io.github.miniplaceholders:miniplaceholders-api", version.ref = "miniplaceholders" }
 worldguard = { module = "com.sk89q.worldguard:worldguard-bukkit", version.ref = "worldguard" }
 craftengine-core = { module = "net.momirealms:craft-engine-core", version.ref = "craftengine" }
+itemsadder = { module = "beer.devs:itemsadder-api", version.ref = "itemsadder" }
+nexo = { module = "com.nexomc:nexo", version.ref = "nexo" }
 craftengine-bukkit = { module = "net.momirealms:craft-engine-bukkit", version.ref = "craftengine" }
 bettermodel-api = { module = "io.github.toxicity188:bettermodel-api", version.ref = "bettermodel" }
 bettermodel-bukkit = { module = "io.github.toxicity188:bettermodel-bukkit-api", version.ref = "bettermodel" }

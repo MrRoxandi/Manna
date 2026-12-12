@@ -1,0 +1,27 @@
+package dev.roxandi.manna.bridge.nexo
+
+import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import org.bukkit.inventory.ItemStack
+import org.junit.jupiter.api.Test
+
+class ItemProviderContractTest {
+    @Test
+    fun `a known item round trips and unknown items return null`() {
+        val ruby = mockk<ItemStack>(relaxUnitFun = true)
+        every { ruby.maxStackSize } returns 16
+        val provider =
+            NexoItemsProvider(
+                { id -> ruby.takeIf { id == "ruby" } },
+                { stack -> "ruby".takeIf { stack === ruby } },
+            )
+
+        provider.create("nexo:ruby", 32) shouldBe ruby
+        verify { ruby.amount = 16 }
+        provider.identify(ruby) shouldBe "nexo:ruby"
+        provider.create("nexo:unknown", 1) shouldBe null
+        provider.identify(mockk()) shouldBe null
+    }
+}

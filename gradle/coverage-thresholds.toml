@@ -26,6 +26,14 @@ branch = 65
 line = 75
 branch = 65
 
+[modules."manna-bridge-itemsadder"]
+line = 75
+branch = 65
+
+[modules."manna-bridge-nexo"]
+line = 75
+branch = 65
+
 [modules."manna-bridge-craftengine"]
 line = 75
 branch = 65
