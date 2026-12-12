@@ -1,6 +1,8 @@
 package dev.roxandi.manna.bridge.itemsadder
 
 import dev.lone.itemsadder.api.CustomStack
+import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.api.registry.ItemProviders
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -24,7 +26,10 @@ class ItemProviderContractTest {
             every { CustomStack.byItemStack(ruby) } returns custom
             every { CustomStack.byItemStack(other) } returns null
 
-            val provider = ItemsAdderProvider()
+            val service = mockk<MannaService>()
+            every { service.itemProviders } returns ItemProviders()
+            ItemsAdderBridge(service).enable()
+            val provider = checkNotNull(service.itemProviders["itemsadder"])
             provider.create("itemsadder:market:ruby", 3) shouldBe ruby
             verify { ruby.amount = 3 }
             provider.identify(ruby) shouldBe "itemsadder:market:ruby"

@@ -1,5 +1,7 @@
 package dev.roxandi.manna.bridge.nexo
 
+import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.api.registry.ItemProviders
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -8,6 +10,14 @@ import org.bukkit.inventory.ItemStack
 import org.junit.jupiter.api.Test
 
 class ItemProviderContractTest {
+    @Test
+    fun `the bridge registers the nexo namespace`() {
+        val service = mockk<MannaService>()
+        every { service.itemProviders } returns ItemProviders()
+        NexoBridge(service).enable()
+        (service.itemProviders["nexo"] is NexoItemsProvider) shouldBe true
+    }
+
     @Test
     fun `a known item round trips and unknown items return null`() {
         val ruby = mockk<ItemStack>(relaxUnitFun = true)

@@ -5,10 +5,10 @@ import dev.roxandi.manna.bridge.bettermodel.BetterModelBridge
 import dev.roxandi.manna.bridge.bluemap.BlueMapBridge
 import dev.roxandi.manna.bridge.craftengine.CraftEngineBridge
 import dev.roxandi.manna.bridge.dynmap.DynmapBridge
-import dev.roxandi.manna.bridge.itemsadder.ItemsAdderProvider
+import dev.roxandi.manna.bridge.itemsadder.ItemsAdderBridge
 import dev.roxandi.manna.bridge.miniplaceholders.MiniPlaceholdersBridge
 import dev.roxandi.manna.bridge.mythicmobs.MythicMobsBridge
-import dev.roxandi.manna.bridge.nexo.NexoItemsProvider
+import dev.roxandi.manna.bridge.nexo.NexoBridge
 import dev.roxandi.manna.bridge.pl3xmap.Pl3xMapBridge
 import dev.roxandi.manna.bridge.placeholderapi.PlaceholderApiBridge
 import dev.roxandi.manna.bridge.realisticseasons.RealisticSeasonsBridge
@@ -38,8 +38,8 @@ internal class Bridges(
         listOf<Pair<String, () -> Unit>>(
             WG to { WorldGuardBridge(service).enable() },
             CRAFTENGINE to { CraftEngineBridge(plugin, service).enable() },
-            "ItemsAdder" to { service.itemProviders.register("itemsadder", ItemsAdderProvider()) },
-            "Nexo" to { service.itemProviders.register("nexo", NexoItemsProvider()) },
+            ITEMSADDER to { ItemsAdderBridge(service).enable() },
+            NEXO to { NexoBridge(service).enable() },
             BETTERMODEL to { BetterModelBridge(service, plugin.logger).enable() },
             ROSELOOT to { RoseLootBridge(service).enable() },
             MYTHICMOBS to { MythicMobsBridge(service).enable() },
@@ -79,6 +79,8 @@ internal class Bridges(
         const val MINI = "MiniPlaceholders"
         const val WG = "WorldGuard"
         const val CRAFTENGINE = "CraftEngine"
+        const val ITEMSADDER = "ItemsAdder"
+        const val NEXO = "Nexo"
         const val BETTERMODEL = "BetterModel"
         const val ROSELOOT = "RoseLoot"
         const val MYTHICMOBS = "MythicMobs"
