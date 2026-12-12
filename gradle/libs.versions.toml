@@ -16,6 +16,7 @@ placeholderapi = "2.11.6"
 miniplaceholders = "2.3.0"
 worldguard = "7.0.12"
 craftengine = "26.11"
+bettermodel = "2.2.0"
 
 junit = "6.1.3"
 kotest = "6.2.7"
@@ -49,6 +50,8 @@ miniplaceholders = { module = "io.github.miniplaceholders:miniplaceholders-api",
 worldguard = { module = "com.sk89q.worldguard:worldguard-bukkit", version.ref = "worldguard" }
 craftengine-core = { module = "net.momirealms:craft-engine-core", version.ref = "craftengine" }
 craftengine-bukkit = { module = "net.momirealms:craft-engine-bukkit", version.ref = "craftengine" }
+bettermodel-api = { module = "io.github.toxicity188:bettermodel-api", version.ref = "bettermodel" }
+bettermodel-bukkit = { module = "io.github.toxicity188:bettermodel-bukkit-api", version.ref = "bettermodel" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }

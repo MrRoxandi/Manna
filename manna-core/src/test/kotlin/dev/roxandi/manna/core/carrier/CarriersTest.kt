@@ -1,6 +1,7 @@
 package dev.roxandi.manna.core.carrier
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
 import dev.roxandi.manna.core.RecordingLogger
 import dev.roxandi.manna.core.runtime.ActiveDrop
@@ -9,6 +10,7 @@ import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.engine.carrier.FallPath
 import dev.roxandi.manna.engine.domain.CarrierKind
 import dev.roxandi.manna.engine.domain.DropType
+import dev.roxandi.manna.engine.domain.VisualKind
 import dev.roxandi.manna.engine.machine.DropPhase
 import dev.roxandi.manna.engine.machine.DropState
 import dev.roxandi.manna.engine.machine.Intent
@@ -261,6 +263,65 @@ class CarriersTest {
         val free = EntityDamageEvent(other, EntityDamageEvent.DamageCause.FIRE, damage(), 1.0)
         server.pluginManager.callEvent(free)
         free.isCancelled shouldBe false
+    }
+
+    @Test
+    @Tag("R-CAR-04")
+    fun `a model bridge draws the crate and plays the animation of each phase`() {
+        val calls = mutableListOf<String>()
+        val models =
+            object : VisualProvider {
+                override fun spawn(
+                    dropId: DropId,
+                    location: Location,
+                    model: String,
+                ) = model == "crate"
+
+                override fun animate(
+                    dropId: DropId,
+                    animation: String,
+                ): Boolean {
+                    calls += animation
+                    return true
+                }
+
+                override fun move(
+                    dropId: DropId,
+                    location: Location,
+                ) {
+                    calls += "move"
+                }
+
+                override fun remove(dropId: DropId) {
+                    calls += "remove"
+                }
+            }
+        carriers = Carriers(server, fake, clock, RecordingLogger(), isActive = { it in active }, models = { models })
+        val type =
+            type("common").let {
+                it.copy(
+                    carrier =
+                        it.carrier.copy(
+                            visual = it.carrier.visual.copy(type = VisualKind.MODEL, model = "crate"),
+                            parachute = null,
+                        ),
+                )
+            }
+        val drop = drop(type = type)
+        drop.enter(DropPhase.FALLING, Intent.SpawnCarrier)
+        drop.enter(DropPhase.LANDED, Intent.Land)
+        drop.enter(DropPhase.OPEN)
+        drop.enter(DropPhase.OPEN, Intent.FireEvent("looted", emptyMap(), emptyMap()))
+        drop.enter(DropPhase.ENDED, Intent.Cleanup)
+
+        calls.filter { it != "move" } shouldBe listOf("fall", "land", "open", "empty", "remove")
+        server.entities.filterIsInstance<BlockDisplay>().shouldHaveSize(0)
+
+        val unknown =
+            type.copy(carrier = type.carrier.copy(visual = type.carrier.visual.copy(model = "nothing")))
+        val other = drop(id = "d2", type = unknown, phase = DropPhase.LANDED)
+        other.enter(DropPhase.LANDED, Intent.SpawnCarrier)
+        server.entities.filterIsInstance<BlockDisplay>().isNotEmpty() shouldBe true
     }
 
     @Test

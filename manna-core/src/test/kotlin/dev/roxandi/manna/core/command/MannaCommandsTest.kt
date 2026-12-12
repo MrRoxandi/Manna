@@ -2,6 +2,8 @@ package dev.roxandi.manna.core.command
 
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.exceptions.CommandSyntaxException
+import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
 import dev.roxandi.manna.core.action.DropActions
 import dev.roxandi.manna.core.runtime.LoadMeter
@@ -315,6 +317,32 @@ class MannaCommandsTest {
         report[1] shouldStartWith "average "
         report.any { it.startsWith("rarity common: ") } shouldBe true
         run("manna loot roll nothing") shouldBe listOf("no table nothing")
+    }
+
+    @Test
+    @Tag("R-DESP-05")
+    fun `a region bridge that registers after the start still cleans up once the bridges are ready`() {
+        val core = core()
+        val kept = mutableListOf<Set<DropId>>()
+        core.protections.register(
+            object : RegionService {
+                override fun create(
+                    dropId: DropId,
+                    location: Location,
+                    radius: Int,
+                ) = false
+
+                override fun remove(dropId: DropId) = Unit
+
+                override fun retain(active: Set<DropId>) {
+                    kept += active
+                }
+            },
+        )
+
+        core.bridgesReady()
+
+        kept shouldBe listOf(emptySet<DropId>())
     }
 
     @Test

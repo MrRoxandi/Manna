@@ -33,6 +33,13 @@ public interface VisualProvider {
         animation: String,
     ): Boolean
 
+    /** Moves the model with its falling crate. */
+    public fun move(
+        dropId: DropId,
+        location: Location,
+    ) {
+    }
+
     /** Removes the model and its animation state; removing twice is not an error. */
     public fun remove(dropId: DropId)
 }

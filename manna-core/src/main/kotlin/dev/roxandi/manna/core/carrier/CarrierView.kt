@@ -1,5 +1,7 @@
 package dev.roxandi.manna.core.carrier
 
+import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.core.container.ItemResolver
 import dev.roxandi.manna.engine.domain.CarrierBeam
 import dev.roxandi.manna.engine.domain.DropCarrier
@@ -35,7 +37,11 @@ internal class CarrierView(
     private val world: CarrierWorld,
     private val key: NamespacedKey,
     private val items: ItemResolver = ItemResolver(),
+    private val models: VisualProvider? = null,
 ) {
+    /** True when the model bridge draws the crate instead of a display (R-CAR-04). */
+    private var modelled = false
+
     private val scale = carrier.visual.scale.toFloat()
     private val teleportTicks =
         carrier.updateEvery.ticks
@@ -53,7 +59,11 @@ internal class CarrierView(
     /** The crate [height] blocks above the ground, with the parachute while it falls. */
     fun spawn(height: Double) {
         this.height = height
-        if (crate == null) crate = spawnCrate(at(height))
+        if (crate == null && !modelled) {
+            val model = carrier.visual.model.takeIf { carrier.visual.type == VisualKind.MODEL }
+            modelled = model != null && models?.spawn(DropId(dropId), at(height), model) == true
+            if (!modelled) crate = spawnCrate(at(height))
+        }
         if (height > 0 && parachute == null && carrier.parachute != null) parachute = spawnParachute(at(height))
     }
 
@@ -61,13 +71,14 @@ internal class CarrierView(
     fun moveTo(height: Double) {
         this.height = height
         crate?.teleportTo(at(height))
+        if (modelled) models?.move(DropId(dropId), at(height))
         parachute?.teleportTo(at(height).add(0.0, carrier.parachute?.offsetY ?: 0.0, 0.0))
         hologram?.teleportTo(hologramAt())
     }
 
     /** Puts the crate on the ground, drops the parachute and adds the [Interaction] (R-CAR-08). */
     fun land() {
-        if (crate == null) spawn(0.0)
+        if (crate == null && !modelled) spawn(0.0)
         moveTo(0.0)
         parachute?.remove()
         parachute = null
@@ -114,11 +125,18 @@ internal class CarrierView(
             }
     }
 
+    /** Plays an animation of the model; nothing without one. */
+    fun animate(animation: String) {
+        if (modelled) models?.animate(DropId(dropId), animation)
+    }
+
     /** Where the trail starts: the crate. */
     fun position(): Location = at(height)
 
     fun remove() {
         entities.forEach(Entity::remove)
+        if (modelled) models?.remove(DropId(dropId))
+        modelled = false
         crate = null
         parachute = null
         beam = null
@@ -138,7 +156,7 @@ internal class CarrierView(
                 }
             }
 
-            // A model needs the BetterModel bridge (P3-02); without it the fallback block is shown (R-CAR-04).
+            // A model needs a model bridge; without it the fallback block is shown (R-CAR-04).
             VisualKind.BLOCK_DISPLAY, VisualKind.MODEL -> {
                 val block = if (visual.type == VisualKind.MODEL) visual.fallback else visual.block?.format()
                 world.spawn(location, BlockDisplay::class.java) {
