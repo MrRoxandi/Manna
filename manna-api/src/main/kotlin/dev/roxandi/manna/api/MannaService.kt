@@ -10,6 +10,7 @@ import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
 import dev.roxandi.manna.api.registry.LocationProviders
 import dev.roxandi.manna.api.registry.LootProviders
+import dev.roxandi.manna.api.registry.MobProviders
 import java.time.Instant
 
 /**
@@ -34,6 +35,9 @@ public interface MannaService {
 
     /** Loot providers by id (see [LootProviders]). */
     public val lootProviders: LootProviders
+
+    /** Mob providers by id (see [MobProviders]). */
+    public val mobProviders: MobProviders
 
     /** The values of the placeholders of DSL section 15, for the bridges of placeholder plugins. */
     public val placeholders: PlaceholderValues

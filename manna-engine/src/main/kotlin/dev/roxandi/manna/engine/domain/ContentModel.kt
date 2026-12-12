@@ -170,6 +170,7 @@ public data class LandedPhase(
     public val lock: QDuration,
     public val maxWait: QDuration,
     public val lockUntilGuardsDead: Boolean,
+    public val despawnGuards: Boolean = true,
 )
 
 /** `phases.opening`. */

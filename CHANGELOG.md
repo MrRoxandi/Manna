@@ -220,5 +220,9 @@ All notable changes to Manna are documented here. The format follows
   the drop as its origin. Built against RoseLoot 1.4.3. A table whose bridge is not there gives nothing and is warned
   once (`MN-BRG-001`). `LootProvider` gains `roll(table, location)`.
 - A stack stored by `loot from-chest` (`bytes:`) is no longer split into single items, one per slot.
+- Guards: `spawn_mob` spawns mobs around the crate, vanilla (`type`) or from MythicMobs (`mythic`, optional bridge,
+  built against 5.9.5). With `landed.lock_until_guards_dead` the crate stays locked while a guard lives,
+  `guards_alive()` counts them, and they are removed with the drop unless `landed.despawn_guards: false`. The API gains
+  `MannaService.mobProviders`; `MobProvider` now spawns one mob and the core tags and counts the guards.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

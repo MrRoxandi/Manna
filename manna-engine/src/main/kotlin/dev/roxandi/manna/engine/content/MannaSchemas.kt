@@ -187,6 +187,7 @@ public object MannaSchemas {
             key("lock", duration(), default = "0s")
             key("max_wait", duration(), default = "10m")
             key("lock_until_guards_dead", bool(), default = false)
+            key("despawn_guards", bool(), default = true)
         }
         key("opening", defaults = true) {
             key("mode", choice("none", "hold", "clicks"), default = "none")

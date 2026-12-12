@@ -1,31 +1,18 @@
 package dev.roxandi.manna.api.provider
 
-import dev.roxandi.manna.api.DropId
 import org.bukkit.Location
+import org.bukkit.entity.Entity
 
 /**
- * Spawns and counts drop guards through another plugin (R-BRG-05).
+ * Spawns the guards of a drop from a mob plugin, for `spawn_mob{mythic}` (R-BRG-05).
  *
- * Every spawned guard is tagged with the drop id, so `guards_alive()` and
- * `landed.lock_until_guards_dead` can follow it.
+ * The core tags every guard with the drop id and counts it, so `guards_alive()` and `landed.lock_until_guards_dead`
+ * work the same for any provider.
  */
-public interface MobProvider {
-    /**
-     * Spawns guards around [location] and tags them with [dropId].
-     *
-     * @param mythicId the mob id from `spawn_mob{mythic}`.
-     * @param count how many guards to spawn.
-     * @param radius the radius around [location] to spread them over.
-     * @return how many guards were spawned.
-     */
-    public fun spawnGuards(
-        dropId: DropId,
-        mythicId: String,
-        count: Int,
+public fun interface MobProvider {
+    /** Spawns one mob [mobId] at [location]; null when there is no such mob. */
+    public fun spawn(
+        mobId: String,
         location: Location,
-        radius: Int,
-    ): Int
-
-    /** The number of live guards tagged with [dropId]. */
-    public fun guardsAlive(dropId: DropId): Int
+    ): Entity?
 }

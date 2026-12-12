@@ -41,8 +41,9 @@ public object DropMachine {
         out: Emitter,
     ): DropState =
         when (input) {
-            is DropInput.Wake -> {
-                onWake(state, input.at, ctx, out)
+            // R-BRG-05: a wake by the guards, which also ends a lock that waited for them.
+            is DropInput.Wake, is DropInput.GuardsDead -> {
+                onWake(onGuards(state, input, ctx, out), input.at, ctx, out)
             }
 
             is DropInput.PlayersNear -> {
@@ -242,9 +243,10 @@ public object DropMachine {
         if (ctx.rules.carrier == CarrierKind.APPEAR) out.intent(Intent.SpawnCarrier, now)
         out.intent(Intent.Land, now)
         out.fire("land", vars(state, now, ctx) + ("loot_total" to ctx.lootTotal), now)
-        val unlocked = ctx.rules.lock == 0L
+        val guarded = ctx.rules.lockUntilGuardsDead
+        val unlocked = ctx.rules.lock == 0L && !guarded
         val waitEnd = now + ctx.rules.maxWait
-        val deadline = if (unlocked) waitEnd else minOf(now + ctx.rules.lock, waitEnd)
+        val deadline = if (unlocked || guarded) waitEnd else minOf(now + ctx.rules.lock, waitEnd)
         return state.copy(
             phase = DropPhase.LANDED,
             since = now,
@@ -262,7 +264,7 @@ public object DropMachine {
     ): DropState {
         val waitEnd = state.since + ctx.rules.maxWait
         if (now >= waitEnd) return end(state, EndReason.EXPIRED, now, ctx, out)
-        if (!state.unlocked) {
+        if (!state.unlocked && !ctx.rules.lockUntilGuardsDead) {
             val lockEnd = state.since + ctx.rules.lock
             if (now >= lockEnd) {
                 out.fire("unlock", vars(state, now, ctx), now)
@@ -270,6 +272,20 @@ public object DropMachine {
             }
         }
         return state
+    }
+
+    // The lock time still has to pass: the guards may die before it, or not be spawned at all.
+    private fun onGuards(
+        state: DropState,
+        input: DropInput,
+        ctx: MachineContext,
+        out: Emitter,
+    ): DropState {
+        val now = input.at
+        val waiting = input is DropInput.GuardsDead && state.phase == DropPhase.LANDED && !state.unlocked
+        if (!waiting || now < state.since + ctx.rules.lock) return state
+        out.fire("unlock", vars(state, now, ctx), now)
+        return state.copy(unlocked = true)
     }
 
     private fun onContainerOpened(
