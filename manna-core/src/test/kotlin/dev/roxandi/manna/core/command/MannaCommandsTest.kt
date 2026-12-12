@@ -235,6 +235,22 @@ class MannaCommandsTest {
     }
 
     @Test
+    @Tag("R-FLR-01")
+    fun `flare give hands flares to a player and tells what is wrong`() {
+        val core = core()
+        run("manna flare give Steve signal_flare 3") shouldBe listOf("gave 3 of signal_flare to Steve")
+        run("manna flare give Steve signal_flare") shouldBe listOf("gave 1 of signal_flare to Steve")
+        run("manna flare give Steve nothing") shouldBe listOf("no flare nothing")
+        run("manna flare give Nobody signal_flare") shouldBe listOf("Nobody is not online")
+        player.inventory.contents
+            .filterNotNull()
+            .sumOf { it.amount } shouldBe 4
+        suggestions("manna flare give Steve ") shouldBe listOf("signal_flare")
+        suggestions("manna flare give ") shouldContain "Steve"
+        core.flares.stack(core.snapshot.flares.getValue("signal_flare"), 1).amount shouldBe 1
+    }
+
+    @Test
     @Tag("R-CMD-03")
     fun `start --force skips the conditions of the type but never max_active`() {
         val strict = EXAMPLES_COMPILED.snapshot!!.let { it.copy(config = it.config.copy(maxActive = 1)) }

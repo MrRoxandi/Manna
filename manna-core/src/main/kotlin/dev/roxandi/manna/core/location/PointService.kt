@@ -4,8 +4,10 @@ import dev.roxandi.manna.core.runtime.PointSource
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.core.storage.StoredPoint
 import dev.roxandi.manna.engine.domain.DropType
+import dev.roxandi.manna.engine.domain.LocationDef
 import dev.roxandi.manna.engine.location.LocationSampler
 import dev.roxandi.manna.engine.location.PoolPoint
+import dev.roxandi.manna.engine.location.Position
 import dev.roxandi.manna.engine.location.SamplerContext
 import dev.roxandi.manna.engine.location.SamplerState
 import dev.roxandi.manna.engine.location.SamplingOutcome
@@ -35,10 +37,23 @@ internal class PointService(
     override fun pick(
         type: DropType,
         caller: String,
+    ): CompletableFuture<DropPoint?> = search(type, caller, type.locations, null)
+
+    override fun pickFrom(
+        type: DropType,
+        caller: String,
+        definition: LocationDef,
+        from: DropPoint,
+    ): CompletableFuture<DropPoint?> = search(type, caller, definition, from)
+
+    private fun search(
+        type: DropType,
+        caller: String,
+        definition: LocationDef,
+        from: DropPoint?,
     ): CompletableFuture<DropPoint?> {
-        val definition = type.locations
         val request = runCatching { samplerRequestOf(definition) }.getOrNull()
-        val worlds = definition.worlds
+        val worlds = definition.worlds.ifEmpty { listOfNotNull(from?.world) }
         if (request == null || worlds.isEmpty()) {
             logger.warning("$caller: the provider ${definition.provider} of ${type.id} cannot choose a point")
             return CompletableFuture.completedFuture(null)
@@ -57,7 +72,8 @@ internal class PointService(
                         it.weight.toInt().coerceAtLeast(1),
                     )
                 }
-        return sampler.sample(request, SamplerContext(world), state, pool).thenApply { outcome: SamplingOutcome ->
+        val context = SamplerContext(world, from?.let(::position))
+        return sampler.sample(request, context, state, pool).thenApply { outcome: SamplingOutcome ->
             when (outcome) {
                 is SamplingOutcome.Found -> {
                     val at = outcome.location
@@ -75,4 +91,6 @@ internal class PointService(
             }
         }
     }
+
+    private fun position(point: DropPoint) = Position(point.world, point.x.toInt(), point.y.toInt(), point.z.toInt())
 }

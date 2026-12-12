@@ -53,6 +53,7 @@ internal class MannaCommands(
             .then(literal("tp").requires(perm(LIST)).then(dropId().executes { admin.teleport(it) }))
             .then(admin.schedule())
             .then(admin.points())
+            .then(admin.flare())
             .then(literal("loot").requires(perm(LOOT)).then(admin.roll()))
             .then(
                 literal(
@@ -125,6 +126,7 @@ internal class MannaCommands(
         const val LOG = "manna.admin.log"
         const val DEFAULT_LOG_DAYS = 7
         const val DEBUG = "manna.admin.debug"
+        const val FLARE = "manna.admin.flare"
         const val PLAYER = "manna.player"
         const val ID = "id"
 

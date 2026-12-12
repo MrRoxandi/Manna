@@ -191,5 +191,11 @@ All notable changes to Manna are documented here. The format follows
   around the crate that is removed when the drop ends and cleaned up at the next start. Without the bridge the
   mechanic warns once as `MN-BRG-001`. The API gains `MannaService.registerProtectionProvider` and
   `registerRegionService`.
+- Flares (`flares/*.yml`): an item that carries `manna:flare` and makes a drop of its type at the caller on a right
+  click. The checks run in order (permission `manna.flare.<id>`, cooldown kept in the player's data, worlds,
+  conditions at the player, the point by the provider from the player's position, limits of the type); a refusal
+  tells its reason and keeps the item, and the item is spent only after the drop was made. `flare_used` runs the
+  handlers of the flare on the new drop, a denial sends `manna.flare_denied`. `/manna flare give <player> <flare>
+  [amount]` hands flares out.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main
