@@ -169,6 +169,78 @@ class PointServiceTest {
         reopened.close()
     }
 
+    private fun pregenerated(buffer: Int = 3): DropType {
+        val area = type { it }
+        return area.copy(
+            locations =
+                area.locations.copy(id = "ready", provider = "pregenerated", buffer = buffer, source = area.locations),
+        )
+    }
+
+    @Test
+    @Tag("R-LOC-08")
+    fun `the stock fills to the buffer and is what a pick gives`() {
+        val service = service()
+        val type = pregenerated()
+
+        repeat(5) { service.replenish(listOf(type, type { it })) }
+        val stocked = service.stocked("ready")
+        stocked.size shouldBe 3
+
+        service.pick(type, "schedule:test").get() shouldBe stocked.first()
+        service.stocked("ready") shouldBe stocked.drop(1)
+    }
+
+    @Test
+    @Tag("R-LOC-08")
+    fun `a point that turned to water is dropped as it is taken`() {
+        val service = service()
+        val type = pregenerated()
+        repeat(3) { service.replenish(listOf(type)) }
+        val stale = service.stocked("ready")
+        stale.forEach { world.getBlockAt(it.x.toInt(), it.y.toInt() - 1, it.z.toInt()).type = Material.WATER }
+
+        val point = service.pick(type, "schedule:test").get().shouldNotBeNull()
+
+        (point in stale) shouldBe false
+        service.stocked("ready") shouldBe emptyList()
+        logged shouldBe emptyList()
+    }
+
+    @Test
+    @Tag("R-LOC-08")
+    fun `an empty stock searches at once and a provider without a source gives nothing`() {
+        service().pick(pregenerated(), "schedule:test").get().shouldNotBeNull()
+
+        val bare = pregenerated().let { it.copy(locations = it.locations.copy(source = null)) }
+        service().replenish(listOf(bare))
+        service().pick(bare, "schedule:test").get().shouldBeNull()
+        logged.single() shouldContain "has no source"
+    }
+
+    @Test
+    @Tag("R-LOC-02")
+    fun `ids without a namespace and tags name the blocks and biomes of the server`() {
+        val tags =
+            TagMembers { biome, tag ->
+                if (biome &&
+                    tag == "minecraft:is_ocean"
+                ) {
+                    listOf("minecraft:ocean")
+                } else {
+                    null
+                }
+            }
+
+        terrainIds(listOf("water", "minecraft:lava", "#minecraft:is_ocean", "#nothing"), true, tags) shouldBe
+            listOf("minecraft:water", "minecraft:lava", "minecraft:ocean")
+        val grass = type { it.copy(radius = 20, avoid = listOf("grass_block")) }
+        service().pick(grass, "schedule:test").get().shouldBeNull()
+        val plains = type { it.copy(radius = 20, biomesExclude = listOf("plains")) }
+        service().pick(plains, "schedule:test").get().shouldBeNull()
+        SERVER_TAGS.of(false, "minecraft:no_such_tag") shouldBe null
+    }
+
     @Test
     @Tag("R-LOC-05")
     fun `near_player centers on a player and stays in the ring`() {

@@ -233,5 +233,9 @@ All notable changes to Manna are documented here. The format follows
   drop, exactly or as a zone that does not give the point away, and `map_marker_remove` or the end of the drop takes it
   off. squaremap and Pl3xMap draw circles and ignore `icon`. The API gains `MannaService.registerMapMarkerProvider`;
   `MapMarkerProvider.add` takes a `radius` instead of `precise`.
+- `provider: pregenerated`: a stock of `buffer` points is found ahead of time by the nested `source` provider, and each
+  point is checked again as it is taken. If no valid points remain, the source searches on demand.
+- `avoid`, `biomes` and `biomes_exclude` now match on a server: an id without a namespace and a `#tag` such as
+  `#minecraft:is_ocean` were never matched, so drops could land on water or in an excluded biome.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main
