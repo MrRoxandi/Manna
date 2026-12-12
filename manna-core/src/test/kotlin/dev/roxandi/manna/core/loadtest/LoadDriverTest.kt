@@ -11,8 +11,9 @@ import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import java.nio.file.Path
@@ -38,8 +39,9 @@ class LoadDriverTest {
         MockBukkit.unmock()
     }
 
-    @Test
-    fun `the driver keeps its drops, plays the players, writes the report and stops the server`() {
+    @ParameterizedTest
+    @EnumSource(value = RevealMode::class, names = ["STEPWISE", "PERSONAL"])
+    fun `the driver exercises the selected reveal mode and reports personal activity`(mode: RevealMode) {
         val clock = VirtualClock()
         val snapshot =
             EXAMPLES_COMPILED.snapshot!!.let { base ->
@@ -49,7 +51,7 @@ class LoadDriverTest {
                             type.copy(
                                 conditions = emptyList(),
                                 despawn = emptyList(),
-                                reveal = type.reveal.copy(mode = RevealMode.PERSONAL),
+                                reveal = type.reveal.copy(mode = mode),
                             )
                         },
                 )
@@ -88,7 +90,11 @@ class LoadDriverTest {
         core.manager.size shouldBe 5
         report.readText() shouldContain "max_ms="
         report.readText() shouldContain "3 simulated players per personal drop"
-        report.readText() shouldContain Regex("personal_opens=[1-9][0-9]*")
+        if (mode == RevealMode.PERSONAL) {
+            report.readText() shouldContain Regex("personal_opens=[1-9][0-9]* personal_takes=[1-9][0-9]*")
+        } else {
+            report.readText() shouldContain "personal_opens=0 personal_takes=0"
+        }
         lines.last() shouldContain "load test: max"
     }
 }
