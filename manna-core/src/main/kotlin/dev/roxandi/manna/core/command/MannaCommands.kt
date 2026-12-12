@@ -54,7 +54,7 @@ internal class MannaCommands(
             .then(admin.schedule())
             .then(admin.points())
             .then(admin.flare())
-            .then(literal("loot").requires(perm(LOOT)).then(admin.roll()))
+            .then(literal("loot").requires(perm(LOOT)).then(admin.roll()).then(admin.fromChest()))
             .then(
                 literal(
                     "validate",

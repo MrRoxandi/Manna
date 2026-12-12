@@ -202,5 +202,9 @@ All notable changes to Manna are documented here. The format follows
   `compass.on_end` makes it follow the next drop (`next`, the default) or takes it away (`remove`). Players with a
   compass in a hand, or within `nav.radius` blocks of a drop, see an arrow and the distance in the action bar. New
   config keys: `compass.on_end` and `nav.radius` (0 is off).
+- `/manna loot from-chest <table> [pool]` writes the items of the chest or barrel in view as a pool of `bytes` entries,
+  with all their components, into `loot/<table>.yml`: a new file is created, an existing one only gains lines, so its
+  comments stay. `/manna loot roll <table> [N]` now rolls 1000 times by default and reports the average count, how
+  often each entry fell and the spread of rarities. A `bytes` entry that is not an item is logged as `MN-LOOT-002`.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

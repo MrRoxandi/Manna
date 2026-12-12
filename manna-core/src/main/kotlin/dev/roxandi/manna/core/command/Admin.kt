@@ -23,6 +23,8 @@ import dev.roxandi.manna.core.command.MannaCommands.Companion.perm
 import dev.roxandi.manna.core.command.MannaCommands.Companion.reply
 import dev.roxandi.manna.core.command.MannaCommands.Companion.suggest
 import dev.roxandi.manna.core.command.MannaCommands.Companion.word
+import dev.roxandi.manna.core.container.LootFiles
+import dev.roxandi.manna.core.container.LootItem
 import dev.roxandi.manna.core.runtime.MannaCore
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.core.storage.StoredPoint
@@ -31,12 +33,17 @@ import dev.roxandi.manna.engine.schedule.SpawnRequest
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
+import org.bukkit.block.Container
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
+import kotlin.io.path.createDirectories
+import kotlin.io.path.exists
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
 
 private typealias Context = CommandContext<CommandSourceStack>
 
@@ -328,9 +335,53 @@ internal class Admin(
             )
         return literal("roll").requires(perm(LOOT)).then(
             table
-                .executes { roll(it, 1) }
+                .executes { roll(it, DEFAULT_ROLLS) }
                 .then(integer("n").executes { roll(it, it.getArgument("n", Int::class.java)) }),
         )
+    }
+
+    /** `loot from-chest <table> [pool]`: the chest the player looks at becomes a pool of `bytes` entries (R-CMD-05). */
+    fun fromChest(): ArgumentBuilder<CommandSourceStack, *> =
+        literal("from-chest").requires(perm(LOOT)).then(
+            word("table").executes { fromChest(it, null) }.then(
+                word("pool").executes { fromChest(it, arg(it, "pool")) },
+            ),
+        )
+
+    @Suppress("ReturnCount") // one answer per way it can fail
+    private fun fromChest(
+        context: Context,
+        pool: String?,
+    ): Int {
+        val core = core(context) ?: return 0
+        val table = arg(context, "table")
+        val player =
+            context.source.sender as? Player ?: return reply(context, listOf("only a player can look at a chest"))
+        if (!TABLE_ID.matches(table)) return reply(context, listOf("not a table id: $table"))
+        val stacks =
+            (player.getTargetBlockExact(CHEST_REACH)?.state as? Container)
+                ?.inventory
+                ?.contents
+                ?.filterNotNull()
+                ?.filter { !it.isEmpty }
+                .orEmpty()
+        if (stacks.isEmpty()) return reply(context, listOf("look at a chest or a barrel with items in it"))
+        val file =
+            core.plugin.dataFolder
+                .toPath()
+                .resolve("loot")
+                .resolve("$table.yml")
+        val existing = if (file.exists()) file.readText() else null
+        val text =
+            if (existing == null) {
+                LootFiles.create(pool, stacks)
+            } else {
+                LootFiles.append(existing, pool, stacks)
+                    ?: return reply(context, listOf("$table.yml has no block list under pools:"))
+            }
+        file.parent.createDirectories()
+        file.writeText(text)
+        return reply(context, listOf("wrote ${stacks.size} items to loot/$table.yml; /manna reload applies them"))
     }
 
     private fun roll(
@@ -345,10 +396,32 @@ internal class Admin(
                 core.loot.rollTable(id, base + it)
                     ?: return reply(context, listOf("no table $id"))
             }
-        val sums = rolls.flatten().groupingBy { it.label }.fold(0) { sum, item -> sum + item.amount }
-        val lines = sums.entries.sortedByDescending { it.value }.map { (label, amount) -> "$label x$amount" }
-        return reply(context, listOf("${rolls.size} rolls of $id") + lines)
+        return reply(context, listOf("${rolls.size} rolls of $id") + summary(rolls))
     }
+
+    // R-LOOT-09: the average count per roll, how often each entry fell and how the rarities were spread.
+    private fun summary(rolls: List<List<LootItem>>): List<String> {
+        val n = rolls.size.coerceAtLeast(1)
+        val items = rolls.flatten()
+        val entries = items.groupBy { it.label }.entries.sortedByDescending { it.value.size }
+        return listOf(
+            "average ${"%.2f".format(items.size.toDouble() / n)} entries, ${items.sumOf { it.amount } / n} items",
+        ) +
+            entries.map { (label, hits) ->
+                "$label: ${percent(
+                    hits.size,
+                    n,
+                )} of rolls, average x${"%.1f".format(hits.sumOf { it.amount }.toDouble() / hits.size)}"
+            } +
+            items.groupingBy { it.rarity }.eachCount().entries.sortedByDescending { it.value }.map { (rarity, count) ->
+                "rarity $rarity: ${percent(count, items.size)}"
+            }
+    }
+
+    private fun percent(
+        part: Int,
+        whole: Int,
+    ) = "%.1f%%".format(part * PERCENT / whole.coerceAtLeast(1))
 
     // R-COND-04: `restart-at <HH:mm | duration | cancel>` feeds `restart_soon(d)`.
     fun restartAt(): ArgumentBuilder<CommandSourceStack, *> =
@@ -496,6 +569,10 @@ internal class Admin(
     ): Double = context.getArgument(name, Double::class.java)
 
     private companion object {
+        val TABLE_ID = Regex("[a-z0-9_-]+")
+        const val DEFAULT_ROLLS = 1000
+        const val PERCENT = 100.0
+        const val CHEST_REACH = 6
         val FLAGS = listOf("--now", "--force", "--now --force")
         val CLOCK_TIME = Regex("(\\d{1,2}):(\\d{2})")
         val DURATION = Regex("(\\d+)([smhd])")

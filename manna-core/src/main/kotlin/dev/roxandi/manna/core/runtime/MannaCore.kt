@@ -11,6 +11,7 @@ import dev.roxandi.manna.core.carrier.PaperCarrierWorld
 import dev.roxandi.manna.core.compass.CompassHost
 import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.container.ContainerHost
+import dev.roxandi.manna.core.container.LootFiles
 import dev.roxandi.manna.core.container.LootItem
 import dev.roxandi.manna.core.container.LootItems
 import dev.roxandi.manna.core.container.LootPreparer
@@ -412,6 +413,9 @@ internal class MannaCore(
         pinned: Map<String, ActiveDrop> = emptyMap(),
     ) {
         poolPoints += pools
+        LootFiles.undecodable(snapshot.loot).forEach {
+            logger.severe("MN-LOOT-002: a bytes entry of loot/$it.yml is not an item; a barrier stands in for it")
+        }
         discord.restore(store.read { it.loadDiscord() }.get())
         manager.restore(drops, pinned)
         // R-DESP-05: a region left by a drop that ended while the server was down goes now.
