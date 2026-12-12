@@ -3,6 +3,7 @@ package dev.roxandi.manna.core.runtime
 import dev.roxandi.manna.api.TaskHandle
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import org.bukkit.Location
+import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import java.util.concurrent.CompletableFuture
 
@@ -10,6 +11,23 @@ import java.util.concurrent.CompletableFuture
 internal class FoliaDropScheduler(
     private val plugin: Plugin,
 ) : RuntimeScheduler {
+    override fun <T : Any> readPlayers(read: (Player) -> T): CompletableFuture<List<T>> {
+        val results =
+            plugin.server.onlinePlayers.map { player ->
+                val result = CompletableFuture<T?>()
+                val retired = Runnable { result.complete(null) }
+                val task =
+                    Runnable {
+                        runCatching { read(player) }
+                            .onSuccess { result.complete(it) }
+                            .onFailure { result.completeExceptionally(it) }
+                    }
+                if (!player.scheduler.execute(plugin, task, retired, 1L)) retired.run()
+                result
+            }
+        return CompletableFuture.allOf(*results.toTypedArray()).thenApply { results.mapNotNull { it.getNow(null) } }
+    }
+
     override fun <T> readAt(
         at: Location,
         read: () -> T,

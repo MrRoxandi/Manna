@@ -361,7 +361,7 @@ class ArchitectureTest {
         val RANDOM_CALLS =
             listOf("java.util.Random", "kotlin.random.Random.Default", "Math.random", "ThreadLocalRandom")
         val SCHEDULER_CALLS = listOf("Bukkit.getScheduler", "BukkitRunnable")
-        val FOLIA_CALLS = listOf(".regionScheduler", ".globalRegionScheduler", ".asyncScheduler")
+        val FOLIA_CALLS = listOf(".regionScheduler", ".globalRegionScheduler", ".asyncScheduler", ".scheduler.execute(")
 
         val DOMAIN_PACKAGE = Regex("""(^|\.)domain(\.|$)""")
         val RUNTIME_PACKAGE = Regex("""(^|\.)runtime(\.|$)""")

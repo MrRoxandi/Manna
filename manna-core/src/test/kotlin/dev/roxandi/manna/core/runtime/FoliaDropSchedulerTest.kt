@@ -6,10 +6,12 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.papermc.paper.threadedregions.scheduler.AsyncScheduler
+import io.papermc.paper.threadedregions.scheduler.EntityScheduler
 import io.papermc.paper.threadedregions.scheduler.GlobalRegionScheduler
 import io.papermc.paper.threadedregions.scheduler.RegionScheduler
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import org.bukkit.Location
+import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import org.junit.jupiter.api.Test
 import java.util.function.Consumer
@@ -22,6 +24,28 @@ class FoliaDropSchedulerTest {
     private val handle = mockk<ScheduledTask>(relaxed = true)
     private val callbacks = mutableListOf<Consumer<ScheduledTask>>()
     private val scheduler = FoliaDropScheduler(plugin)
+
+    @Test
+    fun `player reads wait for owners and omit retired or disconnected players`() {
+        val online = mockk<Player>()
+        val retired = mockk<Player>()
+        val gone = mockk<Player>()
+        val owner = mockk<EntityScheduler>()
+        val tasks = mutableListOf<Runnable>()
+        val cancelled = mutableListOf<Runnable>()
+        every { plugin.server.onlinePlayers } returns listOf(online, retired, gone)
+        every { online.scheduler } returns owner
+        every { retired.scheduler } returns owner
+        every { gone.scheduler } returns owner
+        every { owner.execute(plugin, capture(tasks), capture(cancelled), 1L) } returnsMany listOf(true, true, false)
+        every { online.name } returns "Alex"
+        val result = scheduler.readPlayers { it.name }
+        result.isDone shouldBe false
+        cancelled[1].run()
+        result.isDone shouldBe false
+        tasks.first().run()
+        result.join() shouldBe listOf("Alex")
+    }
 
     @Test
     fun `region reads complete only on their owning thread and propagate failures`() {

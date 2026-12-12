@@ -31,6 +31,23 @@ class PaperDropSchedulerTest {
     private val location get() = server.addSimpleWorld("world").spawnLocation
 
     @Test
+    fun `off thread terrain and player reads wait for the next main tick`() {
+        val at = location
+        server.addPlayer("Steve")
+        val (terrain, players) =
+            java.util.concurrent.CompletableFuture
+                .supplyAsync {
+                    scheduler.readAt(at) { server.isPrimaryThread } to
+                        scheduler.readPlayers { it.name to server.isPrimaryThread }
+                }.join()
+        terrain.isDone shouldBe false
+        players.isDone shouldBe false
+        server.scheduler.performOneTick()
+        terrain.join() shouldBe true
+        players.join() shouldBe listOf("Steve" to true)
+    }
+
+    @Test
     fun `runAt and runGlobal run on the next tick`() {
         scheduler.runAt(location, task)
         scheduler.runGlobal(task)

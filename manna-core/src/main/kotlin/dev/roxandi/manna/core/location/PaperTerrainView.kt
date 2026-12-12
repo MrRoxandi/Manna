@@ -9,7 +9,7 @@ import dev.roxandi.manna.engine.location.TerrainView
 import org.bukkit.HeightMap
 import org.bukkit.Location
 import org.bukkit.Server
-import org.bukkit.World
+import org.bukkit.entity.Player
 import java.util.concurrent.CompletableFuture
 import kotlin.math.hypot
 
@@ -20,9 +20,9 @@ import kotlin.math.hypot
  */
 internal class PaperTerrainView(
     private val server: Server,
+    private val scheduler: RuntimeScheduler,
     private val allowed: Set<String>? = null,
     private val protections: Protections = Protections(),
-    private val scheduler: RuntimeScheduler? = null,
 ) : TerrainView {
     override fun isWorldAllowed(world: String): CompletableFuture<Boolean> =
         done(server.getWorld(world) != null && (allowed == null || world in allowed))
@@ -32,14 +32,14 @@ internal class PaperTerrainView(
         x: Int,
         z: Int,
     ): CompletableFuture<Boolean> =
-        done(world(world)?.let { it.worldBorder.isInside(Location(it, x + HALF, 0.0, z + HALF)) } == true)
+        done(server.getWorld(world)?.let { it.worldBorder.isInside(Location(it, x + HALF, 0.0, z + HALF)) } == true)
 
     override fun distanceFromSpawn(
         world: String,
         x: Int,
         z: Int,
     ): CompletableFuture<Double> {
-        val spawn = world(world)?.spawnLocation ?: return done(0.0)
+        val spawn = server.getWorld(world)?.spawnLocation ?: return done(0.0)
         return done(hypot(x - spawn.x, z - spawn.z))
     }
 
@@ -48,16 +48,17 @@ internal class PaperTerrainView(
         x: Int,
         z: Int,
     ): CompletableFuture<Surface> {
-        val bukkit = world(world) ?: return CompletableFuture.failedFuture(IllegalStateException("no world $world"))
+        val bukkit =
+            server.getWorld(world) ?: return CompletableFuture.failedFuture(IllegalStateException("no world $world"))
         return bukkit.getChunkAtAsync(x shr CHUNK_SHIFT, z shr CHUNK_SHIFT).thenCompose {
-            readAt(Location(bukkit, x + HALF, 0.0, z + HALF)) {
+            scheduler.readAt(Location(bukkit, x + HALF, 0.0, z + HALF)) {
                 val top = bukkit.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES)
                 Surface(top.y, top.type.key.toString(), bukkit.getBiome(x, top.y, z).key.toString())
             }
         }
     }
 
-    override fun skyHeight(world: String): Int = world(world)?.maxHeight ?: 0
+    override fun skyHeight(world: String): Int = server.getWorld(world)?.maxHeight ?: 0
 
     override fun blockAt(
         world: String,
@@ -65,8 +66,8 @@ internal class PaperTerrainView(
         y: Int,
         z: Int,
     ): CompletableFuture<String> =
-        world(world)?.let { level ->
-            readAt(Location(level, x + HALF, y.toDouble(), z + HALF)) {
+        server.getWorld(world)?.let { level ->
+            scheduler.readAt(Location(level, x + HALF, y.toDouble(), z + HALF)) {
                 level
                     .getBlockAt(x, y, z)
                     .type.key
@@ -83,7 +84,7 @@ internal class PaperTerrainView(
     ): CompletableFuture<Boolean> {
         val level = server.getWorld(world) ?: return done(true)
         val at = Location(level, x + HALF, y.toDouble(), z + HALF)
-        return readAt(at) { protections.canSpawn(at, avoidClaims) }
+        return scheduler.readAt(at) { protections.canSpawn(at, avoidClaims) }
     }
 
     override fun playersAround(
@@ -92,40 +93,40 @@ internal class PaperTerrainView(
         z: Int,
         radius: Int,
     ): CompletableFuture<Int> =
-        done(
-            world(world)?.players.orEmpty().count { hypot(it.location.x - x, it.location.z - z) <= radius },
-        )
+        players(null).thenApply { all ->
+            all.count { it.world == world && hypot(it.at.x - x, it.at.z - z) <= radius }
+        }
 
     override fun playersNear(
         world: String,
         permission: String?,
         worlds: List<String>,
-    ): CompletableFuture<List<PlayerPosition>> {
-        val online = server.onlinePlayers.filter { worlds.isEmpty() || it.world.name in worlds }
-        return done(
+    ): CompletableFuture<List<PlayerPosition>> =
+        players(permission).thenApply { snapshots ->
+            val online = snapshots.filter { worlds.isEmpty() || it.world in worlds }
             online
-                .filter { permission == null || it.hasPermission(permission) }
+                .filter { it.allowed }
                 .map { player ->
-                    val at = player.location
+                    val at = player.at
                     PlayerPosition(
                         name = player.name,
-                        position = Position(at.world.name, at.blockX, at.blockY, at.blockZ),
+                        position = Position(player.world, at.blockX, at.blockY, at.blockZ),
                         permissions = setOfNotNull(permission),
                         playersAround =
                             online.count {
-                                it != player && it.world == player.world && it.location.distance(at) <= AROUND
+                                it !== player && it.world == player.world && it.at.distance(at) <= AROUND
                             },
                     )
-                },
-        )
+                }
+        }
+
+    private fun players(permission: String?): CompletableFuture<List<Sample>> {
+        val read = { player: Player ->
+            val at = player.location
+            Sample(player.name, at.world.name, at.toVector(), permission == null || player.hasPermission(permission))
+        }
+        return scheduler.readPlayers(read)
     }
-
-    private fun world(name: String): World? = server.getWorld(name)
-
-    private fun <T> readAt(
-        at: Location,
-        read: () -> T,
-    ): CompletableFuture<T> = scheduler?.readAt(at, read) ?: done(read())
 
     private companion object {
         const val CHUNK_SHIFT = 4
@@ -137,3 +138,10 @@ internal class PaperTerrainView(
 }
 
 private fun <T> done(value: T): CompletableFuture<T> = CompletableFuture.completedFuture(value)
+
+private class Sample(
+    val name: String,
+    val world: String,
+    val at: org.bukkit.util.Vector,
+    val allowed: Boolean,
+)

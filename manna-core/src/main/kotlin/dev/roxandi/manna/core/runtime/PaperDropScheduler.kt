@@ -3,12 +3,15 @@ package dev.roxandi.manna.core.runtime
 import dev.roxandi.manna.api.DropScheduler
 import dev.roxandi.manna.api.TaskHandle
 import org.bukkit.Location
+import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import org.bukkit.scheduler.BukkitTask
 import java.util.concurrent.CompletableFuture
 
 internal interface RuntimeScheduler : DropScheduler {
     fun runEveryTick(task: Runnable): TaskHandle
+
+    fun <T : Any> readPlayers(read: (Player) -> T): CompletableFuture<List<T>>
 
     fun <T> readAt(
         at: Location,
@@ -24,6 +27,11 @@ internal class PaperDropScheduler(
     private val plugin: Plugin,
 ) : RuntimeScheduler {
     private val scheduler get() = plugin.server.scheduler
+
+    override fun <T : Any> readPlayers(read: (Player) -> T): CompletableFuture<List<T>> =
+        CompletableFuture.supplyAsync({ plugin.server.onlinePlayers.map(read) }) {
+            if (plugin.server.isPrimaryThread) it.run() else runGlobal(it)
+        }
 
     override fun <T> readAt(
         at: Location,
