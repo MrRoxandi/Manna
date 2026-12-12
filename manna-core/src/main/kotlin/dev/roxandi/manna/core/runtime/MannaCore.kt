@@ -221,7 +221,7 @@ internal class MannaCore(
                     .toInt()
                     .coerceAtLeast(1),
             wake = { manager.wake(it) },
-            check = { checks.check(it) },
+            check = { if (playersReady) checks.check(it) },
             onTick = ::periodic,
             visuals = carriers::visuals,
         )
@@ -295,6 +295,8 @@ internal class MannaCore(
             plugin.server,
             manager,
             clock,
+            sample = { facts.sample },
+            global = ::onMain,
         ) { text, drop -> conditions.test(ConditionKind.DROP, text, dropContext(drop)) }
 
     internal val openings =
@@ -314,6 +316,10 @@ internal class MannaCore(
         )
 
     private val facts = FactsCollector(plugin.server, clock, serverRandom(), load, restartAt)
+    private var sampling: java.util.concurrent.CompletableFuture<Void>? = null
+
+    @Volatile
+    private var playersReady = scheduler is PaperDropScheduler
 
     internal val conditions =
         Conditions(clock) { logger.warning(it.message) }.also { conditions ->
@@ -484,6 +490,7 @@ internal class MannaCore(
         pinned: Map<String, ActiveDrop> = emptyMap(),
     ) {
         poolPoints += pools
+        refreshPlayers()
         // TODO(Q-88): only equal shares are defined by R-REV-21.
         snapshot.drops.values.filter { (it.reveal.personalShare ?: 1.0) != 1.0 }.forEach {
             logger.warning("${it.id}: only equal personal shares are supported; using equal shares")
@@ -555,7 +562,7 @@ internal class MannaCore(
 
     // A chunk answers on the main thread; anything else hops there before it touches the drops.
     private fun onMain(task: () -> Unit) {
-        if (plugin.server.isPrimaryThread) task() else scheduler.runGlobal(task)
+        if (scheduler is PaperDropScheduler && plugin.server.isPrimaryThread) task() else scheduler.runGlobal(task)
     }
 
     // R-COND-02: the conditions of the type read the spawn context of the point.
@@ -640,7 +647,22 @@ internal class MannaCore(
             guards.alive(drop.id),
         )
 
+    private fun refreshPlayers() {
+        if (scheduler is PaperDropScheduler || sampling?.isDone == false) return
+        sampling =
+            facts.refresh(scheduler).whenComplete { _, failure ->
+                playersReady = failure == null
+                if (failure != null) logger.warning("Player snapshot failed: ${failure.message}")
+            }
+    }
+
     private fun periodic(tick: Long) {
+        if (tick %
+            config.checks.period.ticks
+                .coerceAtLeast(1) == 0L
+        ) {
+            refreshPlayers()
+        }
         carriers.tick(tick)
         openings.tick()
         compasses.tick(tick)

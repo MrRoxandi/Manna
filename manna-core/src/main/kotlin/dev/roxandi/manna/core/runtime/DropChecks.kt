@@ -21,6 +21,8 @@ internal class DropChecks(
     private val server: Server,
     private val manager: DropManager,
     private val clock: Clock,
+    private val sample: () -> List<PlayerFact>?,
+    private val global: (() -> Unit) -> Unit,
     private val condition: (String, ActiveDrop) -> Boolean = { _, _ -> false },
 ) : Listener {
     private val watches = HashMap<DropId, DespawnWatch>()
@@ -57,25 +59,38 @@ internal class DropChecks(
     @EventHandler
     fun onChunkUnload(event: ChunkUnloadEvent) {
         val chunk = event.chunk
-        manager.drops
-            .filter { it.context.rules.chunkUnloadDespawns && it.point.world == chunk.world.name }
-            .filter {
-                (floor(it.point.x).toInt() shr CHUNK_SHIFT) == chunk.x &&
-                    (floor(it.point.z).toInt() shr CHUNK_SHIFT) == chunk.z
-            }.forEach { manager.input(it.id, DropInput.ChunkUnloaded(clock.nowMillis)) }
+        val world = chunk.world.name
+        val x = chunk.x
+        val z = chunk.z
+        global {
+            manager.drops
+                .filter { it.context.rules.chunkUnloadDespawns && it.point.world == world }
+                .filter {
+                    (floor(it.point.x).toInt() shr CHUNK_SHIFT) == x &&
+                        (floor(it.point.z).toInt() shr CHUNK_SHIFT) == z
+                }.forEach { manager.input(it.id, DropInput.ChunkUnloaded(clock.nowMillis)) }
+        }
     }
 
     private fun distances(drop: ActiveDrop): Map<String, Double> {
-        val world = server.getWorld(drop.point.world) ?: return emptyMap()
         val point = drop.point
-        return world.players.associate { player ->
+        sample()?.let { players ->
+            return players.filter { it.world == point.world }.associate {
+                it.name to distance(it.x - point.x, it.y - point.y, it.z - point.z)
+            }
+        }
+        val world = server.getWorld(point.world)
+        return world?.players.orEmpty().associate { player ->
             val at = player.location
-            val dx = at.x - point.x
-            val dy = at.y - point.y
-            val dz = at.z - point.z
-            player.name to Math.sqrt(dx * dx + dy * dy + dz * dz)
+            player.name to distance(at.x - point.x, at.y - point.y, at.z - point.z)
         }
     }
+
+    private fun distance(
+        dx: Double,
+        dy: Double,
+        dz: Double,
+    ) = Math.sqrt(dx * dx + dy * dy + dz * dz)
 
     // The players the machine follows: its `player_enter{r}` radii and the radius of the opening.
     private fun radius(drop: ActiveDrop): Double =
