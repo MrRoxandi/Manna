@@ -26,6 +26,10 @@ branch = 65
 line = 75
 branch = 65
 
+[modules."manna-bridge-worldedit"]
+line = 75
+branch = 65
+
 [modules."manna-bridge-lands"]
 line = 75
 branch = 65
