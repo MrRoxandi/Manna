@@ -15,6 +15,7 @@ import dev.roxandi.manna.core.storage.StoredDrop
 import dev.roxandi.manna.engine.content.MannaCompileResult
 import dev.roxandi.manna.engine.content.MannaContentCompiler
 import dev.roxandi.manna.engine.content.MannaDiagnosticCode
+import dev.roxandi.manna.engine.content.MannaEnvironment
 import dev.roxandi.manna.engine.domain.MannaConfig
 import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.schedule.ScheduleState
@@ -26,6 +27,12 @@ import org.bukkit.plugin.java.JavaPlugin
 import java.nio.file.Path
 import java.time.Instant
 import java.util.logging.Level
+
+private fun JavaPlugin.compileContentFiles(): MannaCompileResult {
+    val plugins = server.pluginManager.plugins.filter { it.isEnabled }
+    val environment = MannaEnvironment(dependencies = plugins.associate { it.name to it.pluginMeta.version })
+    return MannaContentCompiler(environment).compile(dataFolder.toPath())
+}
 
 /**
  * Runs the plugin lifecycle of ARCHITECTURE section 3. The order of the steps lives in one place, so they are never
@@ -47,7 +54,7 @@ public class MannaBootstrap(
                 ?.location
                 ?.let { Path.of(it.toURI()) }
         BundledContent.copy(code, plugin.dataFolder.toPath()).forEach { plugin.logger.info("created $it") }
-        start(MannaContentCompiler().compile(plugin.dataFolder.toPath()))
+        start(plugin.compileContentFiles())
         // TESTING section 8: the load test drives the core of a real server; a normal server never sets the property.
         val report = System.getProperty(LoadDriver.PROPERTY)
         val running = core
@@ -112,12 +119,11 @@ public class MannaBootstrap(
         object : CommandHost {
             override val core: MannaCore? get() = this@MannaBootstrap.core
 
-            override fun validate(): List<Diagnostic> =
-                MannaContentCompiler().compile(plugin.dataFolder.toPath()).diagnostics
+            override fun validate(): List<Diagnostic> = plugin.compileContentFiles().diagnostics
 
             // R-CMD-04: content with errors keeps the running snapshot; else the core restarts on the new one.
             override fun reload(): List<Diagnostic> {
-                val result = MannaContentCompiler().compile(plugin.dataFolder.toPath())
+                val result = plugin.compileContentFiles()
                 if (result.hasErrors()) return result.diagnostics
                 // R-DROP-09: the drops alive keep the types and the handlers they were born with.
                 val old = core

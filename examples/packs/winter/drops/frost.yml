@@ -1,0 +1,6 @@
+config-version: 1
+name: Frost cargo
+conditions:
+  - "season() == 'winter'"
+loot: frost
+locations: wilds

@@ -11,4 +11,6 @@ public data class MannaEnvironment(
     public val knownWorlds: Set<String>? = null,
     /** The height of the world, or null when MN-CAR-001 cannot check the top of the border. */
     public val worldMaxHeight: Int? = null,
+    /** Enabled plugins and their versions for pack requirements (R-CFG-03). */
+    public val dependencies: Map<String, String?> = emptyMap(),
 )

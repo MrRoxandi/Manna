@@ -74,20 +74,18 @@ public class MannaContentCompiler(
                 MannaConfig.defaults()
             }
 
-        val compiled =
-            ContentCompiler(
-                schemas,
-                config.constants,
-                checks = { snapshot, sink ->
-                    MannaLint(snapshot, reader, config, environment, configTree, sink).run()
-                },
-            ).compile(ContentSource(root, MannaCategories.all))
+        val source = ContentSource(root, MannaCategories.all, dependencies = environment.dependencies)
+        val compiled = ContentCompiler(schemas, config.constants).compile(source)
+        val content = compiled.snapshot?.let { resolvePackReferences(it, source) }
+        if (content != null) {
+            MannaLint(content, reader, config, environment, configTree, configSink).run()
+        }
         val diagnostics = configSink.diagnostics + compiled.diagnostics
-        val content = compiled.snapshot
         if (content == null || diagnostics.any { it.severity == Severity.ERROR }) {
             return MannaCompileResult(null, diagnostics)
         }
-        val domain = domain(content, config, configTree, reader)
+        val packs = source.packs.associate { it.id to it.version }
+        val domain = domain(content, config, configTree, reader).copy(packs = packs)
         val compiledHandlers = compileHandlers(domain)
         val all = diagnostics + compiledHandlers.diagnostics
         return if (all.any { it.severity == Severity.ERROR }) {

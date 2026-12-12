@@ -121,7 +121,7 @@ are commented and are the best reference: [`manna-plugin/src/main/resources/cont
 | --- | --- |
 | `/manna start <type> [here \| at <x y z> [world] \| near <player>] [--now] [--force]` | `manna.admin.start` |
 | `/manna stop <id \| all> [--keep-loot]` | `manna.admin.stop` |
-| `/manna list`, `/manna info <id>`, `/manna tp <id>` | `manna.admin.list` |
+| `/manna list`, `/manna packs`, `/manna info <id>`, `/manna tp <id>` | `manna.admin.list` |
 | `/manna schedule list \| pause \| resume \| skip \| next <id>` | `manna.admin.schedule` |
 | `/manna points add \| remove \| list \| show <pool>` | `manna.admin.points` |
 | `/manna loot roll <table> [N]` | `manna.admin.loot` |
@@ -133,6 +133,16 @@ are commented and are the best reference: [`manna-plugin/src/main/resources/cont
 
 `manna.admin.*` belongs to operators by default; `manna.player` belongs to everybody. `--force` skips the
 conditions of a type but never `limits.max_active`. A drop keeps the type it was born with when you reload.
+
+## Content packs
+
+Copy [winter](examples/packs/winter) to `plugins/Manna/packs/winter` on a server with RealisticSeasons
+and the bundled `wilds` location. Run `/manna validate`, then `/manna reload`. `/manna packs` lists loaded
+packs in patch order. Use quotes around a prefixed id, for example `/manna start "winter:frost"`.
+
+An unprefixed reference looks in its own pack before the root. A file under `patches/drops/common.yml`
+modifies the root drop; `patches/winter/drops/frost.yml` targets another pack. Lower priorities apply first.
+A missing `requires` dependency reports `QL-CFG-040` and leaves the previous snapshot active on reload.
 
 ## Loot delivery
 
