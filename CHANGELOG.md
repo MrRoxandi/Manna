@@ -238,4 +238,6 @@ All notable changes to Manna are documented here. The format follows
 - `avoid`, `biomes` and `biomes_exclude` now match on a server: an id without a namespace and a `#tag` such as
   `#minecraft:is_ocean` were never matched, so drops could land on water or in an excluded biome.
 
+- Optional Nexo and ItemsAdder bridges resolve `nexo:<id>` and `itemsadder:<namespace>:<id>` in item settings.
+
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

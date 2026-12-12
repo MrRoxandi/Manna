@@ -13,6 +13,8 @@ dependencies {
     implementation(project(":manna-bridge-miniplaceholders"))
     implementation(project(":manna-bridge-worldguard"))
     implementation(project(":manna-bridge-craftengine"))
+    implementation(project(":manna-bridge-itemsadder"))
+    implementation(project(":manna-bridge-nexo"))
     implementation(project(":manna-bridge-bettermodel"))
     implementation(project(":manna-bridge-roseloot"))
     implementation(project(":manna-bridge-mythicmobs"))
