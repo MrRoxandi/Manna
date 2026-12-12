@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":manna-bridge-placeholderapi"))
     implementation(project(":manna-bridge-miniplaceholders"))
     implementation(project(":manna-bridge-worldguard"))
+    implementation(project(":manna-bridge-worldedit"))
     implementation(project(":manna-bridge-lands"))
     implementation(project(":manna-bridge-towny"))
     implementation(project(":manna-bridge-griefprevention"))

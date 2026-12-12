@@ -112,6 +112,7 @@ public class MannaBootstrap(
                 bridge = { word, text -> services.query(word, text, null) },
                 protections = services.protections,
                 economy = { services.economy },
+                schematicProvider = { services.schematics },
                 itemProviders = services.itemProviders,
                 containerTypes = services.containers,
                 lootProviders = services.lootProviders,

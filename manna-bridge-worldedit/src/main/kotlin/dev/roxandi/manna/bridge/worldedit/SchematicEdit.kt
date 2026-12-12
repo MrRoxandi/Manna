@@ -37,7 +37,12 @@ internal class SchematicEdit(
 
     fun paste(world: Extent) {
         for (point in source.region) {
-            world.setBlock(point.add(offset), source.getFullBlock(point))
+            val target = point.add(offset)
+            val block = source.getFullBlock(point)
+            // WorldEdit also returns false when the requested block is already present.
+            check(world.setBlock(target, block) || world.getFullBlock(target) == block) {
+                "Could not set block at $target"
+            }
         }
     }
 }

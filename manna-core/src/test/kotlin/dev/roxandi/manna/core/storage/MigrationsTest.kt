@@ -45,8 +45,8 @@ class MigrationsTest {
     fun `a second run changes nothing`() {
         open().use { db ->
             Migrations(db.tables).run(db.database)
-            Migrations(db.tables).run(db.database) shouldBe 1
-            version(db) shouldBe 1
+            Migrations(db.tables).run(db.database) shouldBe 2
+            version(db) shouldBe 2
         }
     }
 
@@ -65,8 +65,31 @@ class MigrationsTest {
 
             Migrations(db.tables).run(db.database) shouldBe 0
 
-            version(db) shouldBe 1
+            version(db) shouldBe 2
             transaction(db.database) { legacy.selectAll().single()[legacy.text] shouldBe "kept" }
+        }
+    }
+
+    @Test
+    fun `version one upgrades and snapshots survive restart in reverse order until individually restored`() {
+        val first = SchematicUndo("drop", "world", 1, 2, -3, byteArrayOf(1, 2, 3))
+        open().use { db ->
+            transaction(db.database) {
+                SchemaUtils.create(db.tables.schemaVersion, *db.tables.original.toTypedArray())
+                db.tables.schemaVersion.insert { it[version] = 1 }
+            }
+            Migrations(db.tables).run(db.database) shouldBe 1
+            db.saveUndo(first)
+            db.saveUndo(SchematicUndo("drop", "world", 42, 2, -3, byteArrayOf(4)))
+            db.saveUndo(SchematicUndo("other", "world", 1, 2, -3, byteArrayOf(5)))
+        }
+        open().use { db ->
+            val edits = db.loadUndo("drop")
+            edits.map { it.x } shouldBe listOf(42, 1)
+            edits.last().bytes.toList() shouldBe first.bytes.toList()
+            db.deleteUndo(edits.first().id)
+            db.loadUndo("drop").single().x shouldBe 1
+            db.undoDrops().toSet() shouldBe setOf("drop", "other")
         }
     }
 

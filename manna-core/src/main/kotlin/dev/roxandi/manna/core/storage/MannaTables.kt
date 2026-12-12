@@ -24,7 +24,22 @@ internal class MannaTables(
     val statsDaily = StatsDaily(prefix)
 
     /** Every table but [schemaVersion], in the order of their creation. */
-    val all: List<Table> = listOf(drops, dropLoot, schedules, points, audit, discordMessages, statsDaily)
+    val original: List<Table> = listOf(drops, dropLoot, schedules, points, audit, discordMessages, statsDaily)
+    val undo = Undo(prefix)
+    val all: List<Table> = original + undo
+
+    class Undo(
+        prefix: String,
+    ) : Table("${prefix}schematic_undo") {
+        val id = long("edit_id").autoIncrement()
+        val drop = varchar("drop_id", ID).index()
+        val world = varchar("world_uuid", NAME)
+        val x = integer("x")
+        val y = integer("y")
+        val z = integer("z")
+        val bytes = blob("clipboard")
+        override val primaryKey = PrimaryKey(id)
+    }
 
     class SchemaVersion(
         prefix: String,
