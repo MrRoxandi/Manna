@@ -14,6 +14,14 @@ branch = 90
 line = 90
 branch = 85
 
+[modules."manna-bridge-placeholderapi"]
+line = 75
+branch = 65
+
+[modules."manna-bridge-miniplaceholders"]
+line = 75
+branch = 65
+
 [modules."manna-plugin"]
 line = 60
 branch = 50

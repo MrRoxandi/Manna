@@ -1,9 +1,11 @@
 package dev.roxandi.manna.core.bootstrap
 
 import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.api.placeholder.PlaceholderQuery
 import dev.roxandi.manna.core.sqlite
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.bukkit.entity.Player
 import org.jetbrains.exposed.v1.jdbc.deleteAll
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -95,6 +97,30 @@ class MannaBootstrapTest {
         plugin.isEnabled shouldBe false
         server.servicesManager.load(MannaService::class.java) shouldBe null
         assertDoesNotThrow { bootstrap.disable() }
+    }
+
+    @Test
+    @Tag("R-BRG-03")
+    fun `the service answers the placeholders while Manna runs and takes the query of a bridge`() {
+        val bootstrap = MannaBootstrap(plugin)
+        bootstrap.enable()
+        val service = service()
+        service.placeholders.resolve("active_count", null) shouldBe "0"
+        service.registerPlaceholderQuery(
+            object : PlaceholderQuery {
+                override val word = "papi"
+
+                override fun query(
+                    text: String,
+                    player: Player?,
+                ) = text.uppercase()
+            },
+        )
+        (service as MannaServices).query("papi", "abc", null) shouldBe "ABC"
+        service.query("placeholder", "abc", null) shouldBe null
+
+        bootstrap.disable()
+        service.placeholders.resolve("active_count", null) shouldBe null
     }
 
     private fun service(): MannaService =

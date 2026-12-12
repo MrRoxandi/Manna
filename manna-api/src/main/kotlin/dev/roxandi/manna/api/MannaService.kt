@@ -1,5 +1,7 @@
 package dev.roxandi.manna.api
 
+import dev.roxandi.manna.api.placeholder.PlaceholderQuery
+import dev.roxandi.manna.api.placeholder.PlaceholderValues
 import dev.roxandi.manna.api.registry.Carriers
 import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
@@ -29,6 +31,12 @@ public interface MannaService {
 
     /** Loot providers by id (see [LootProviders]). */
     public val lootProviders: LootProviders
+
+    /** The values of the placeholders of DSL section 15, for the bridges of placeholder plugins. */
+    public val placeholders: PlaceholderValues
+
+    /** Lets a bridge answer `papi()` or `placeholder()` in the conditions; a later query of a word wins. */
+    public fun registerPlaceholderQuery(query: PlaceholderQuery)
 
     /**
      * Announces the next known restart for `restart_soon(d)` (R-COND-04).

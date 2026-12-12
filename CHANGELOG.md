@@ -180,5 +180,10 @@ All notable changes to Manna are documented here. The format follows
   most and the items that were found once (`{stats.spawned}`, `{stats.looted}`, `{stats.expired}`, `{stats.items}`,
   `{stats.reasons}`, `{stats.by_type}`, `{stats.top_takers}`, `{stats.rare_items}`). When `defaults.anomaly_notify` names
   a `discord_embed` template, every anomaly flag sends it with `{player}`, `{flag}` and `{details}`.
+- Placeholder bridges (optional, started when their plugin is enabled): PlaceholderAPI answers `%manna_next_in%`,
+  `%manna_next_type%`, `%manna_active_count%`, `%manna_active_<n>_<field>%`, `%manna_nearest_distance%`,
+  `%manna_nearest_direction%` and `%manna_player_looted_today%`; MiniPlaceholders answers the same as `<manna_…>`. The
+  condition words `papi('%…%')` and `placeholder('<…>')` are evaluated by the plugin; without it the condition is false
+  and `MN-BRG-001` is logged once. The API gains `MannaService.placeholders` and `registerPlaceholderQuery`.
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

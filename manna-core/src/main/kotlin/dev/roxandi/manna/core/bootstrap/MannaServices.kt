@@ -1,12 +1,16 @@
 package dev.roxandi.manna.core.bootstrap
 
 import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.api.placeholder.PlaceholderQuery
+import dev.roxandi.manna.api.placeholder.PlaceholderValues
 import dev.roxandi.manna.api.registry.Carriers
 import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
 import dev.roxandi.manna.api.registry.LocationProviders
 import dev.roxandi.manna.api.registry.LootProviders
+import org.bukkit.entity.Player
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 /** The service Manna publishes while it is enabled; its registries live as long as the plugin does. */
 internal class MannaServices : MannaService {
@@ -19,6 +23,25 @@ internal class MannaServices : MannaService {
     override val itemProviders = ItemProviders()
 
     override val lootProviders = LootProviders()
+
+    /** What the running core answers to the placeholders; none while Manna is stopped. */
+    @Volatile
+    internal var source: PlaceholderValues? = null
+
+    override val placeholders = PlaceholderValues { key, player -> source?.resolve(key, player) }
+
+    private val queries = ConcurrentHashMap<String, PlaceholderQuery>()
+
+    override fun registerPlaceholderQuery(query: PlaceholderQuery) {
+        queries[query.word] = query
+    }
+
+    /** The query of [word] for the conditions, or null when no bridge answers it (R-BRG-01). */
+    internal fun query(
+        word: String,
+        text: String,
+        player: Player?,
+    ): String? = queries[word]?.query(text, player)
 
     /** The announced restart, read by `restart_soon(d)` once the engine exists (R-COND-04). */
     internal var restartAt: Instant? = null

@@ -92,6 +92,44 @@ class ConditionsTest {
         )
     }
 
+    @Test
+    @Tag("R-BRG-03")
+    fun `papi and placeholder ask the bridge`() {
+        conditions.bridge =
+            { word, text ->
+                if (word == "papi" &&
+                    text == "%x%"
+                ) {
+                    "yes"
+                } else if (word == "placeholder") {
+                    "<${text.length}>"
+                } else {
+                    null
+                }
+            }
+        val context = ConditionContext(facts())
+
+        conditions.test(ConditionKind.SCHEDULE, "papi('%x%') == 'yes'", context) shouldBe true
+        conditions.test(ConditionKind.SCHEDULE, "papi('%y%') == 'yes'", context) shouldBe false
+        conditions.test(ConditionKind.SCHEDULE, "placeholder('abc') == '<3>'", context) shouldBe true
+        conditions.formula("papi('%x%') == 'yes' ? 5 : 1", context) shouldBe 5.0
+    }
+
+    @Test
+    @Tag("R-BRG-01")
+    fun `a word of a bridge that is not there is false and reported once`() {
+        val missing = mutableListOf<String>()
+        conditions.onMissingBridge = { missing += it }
+        val context = ConditionContext(facts())
+
+        conditions.test(ConditionKind.SCHEDULE, "papi('%x%') == 'yes'", context) shouldBe false
+        conditions.test(ConditionKind.SCHEDULE, "papi('%x%') == 'no'", context) shouldBe false
+        conditions.test(ConditionKind.SCHEDULE, "placeholder('<x>') == 'yes'", context) shouldBe false
+
+        missing shouldBe listOf("papi", "placeholder")
+        conditions.test(ConditionKind.SCHEDULE, "online >= 2", context) shouldBe true
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource(
         delimiter = '|',

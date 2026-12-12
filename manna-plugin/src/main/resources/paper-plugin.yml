@@ -40,3 +40,13 @@ permissions:
   manna.flare.*:
     description: Every flare.
     default: true
+dependencies:
+  server:
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    MiniPlaceholders:
+      load: BEFORE
+      required: false
+      join-classpath: true
