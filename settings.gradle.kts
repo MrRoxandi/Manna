@@ -21,6 +21,8 @@ include(
     "manna-bridge-placeholderapi",
     "manna-bridge-miniplaceholders",
     "manna-bridge-worldguard",
+    "manna-bridge-worldedit",
+    "manna-bridge-vault",
     "manna-bridge-lands",
     "manna-bridge-towny",
     "manna-bridge-griefprevention",

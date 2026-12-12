@@ -1,0 +1,15 @@
+plugins {
+    id("manna.kotlin")
+    id("manna.test")
+}
+
+dependencies {
+    implementation(project(":manna-api"))
+    compileOnly(libs.paper.api)
+    compileOnly(libs.worldeditBukkit) { isTransitive = false }
+    testImplementation(libs.paper.api)
+    testImplementation(libs.worldeditBukkit) { isTransitive = false }
+    compileOnly(libs.worldedit)
+    testImplementation(libs.worldedit)
+    testImplementation(libs.mockk)
+}

@@ -62,6 +62,10 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
+    WorldEdit:
+      load: BEFORE
+      required: false
+      join-classpath: true
     WorldGuard:
       load: BEFORE
       required: false
@@ -99,6 +103,10 @@ dependencies:
       required: false
       join-classpath: true
     ItemsAdder:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    Vault:
       load: BEFORE
       required: false
       join-classpath: true

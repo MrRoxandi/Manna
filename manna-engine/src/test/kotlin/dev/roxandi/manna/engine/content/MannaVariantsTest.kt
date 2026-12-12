@@ -19,6 +19,27 @@ import java.time.Duration
 
 class MannaVariantsTest {
     @Test
+    fun `a negative flare price rejects the whole snapshot`(
+        @TempDir root: Path,
+    ) {
+        write(root, "config.yml", "config-version: 1")
+        writeDrop(root)
+        write(
+            root,
+            "flares/test.yml",
+            """
+            config-version: 2
+            item: minecraft:stick
+            drop: test
+            price: -1
+            """,
+        )
+        val result = compileRoot(root)
+        result.snapshot shouldBe null
+        result.diagnostics.any { it.code == MannaDiagnosticCode.FLARE_PRICE } shouldBe true
+    }
+
+    @Test
     @Tag("R-CFG-10")
     fun `a bare config and a bare drop fall back to the defaults of the document`(
         @TempDir root: Path,
@@ -66,7 +87,8 @@ class MannaVariantsTest {
             root,
             "flares/called.yml",
             """
-            config-version: 1
+            config-version: 2
+            price: 2.5
             item: minecraft:firework_rocket
             drop: test
             announce: {area: 100}
@@ -96,17 +118,15 @@ class MannaVariantsTest {
             ?.provider shouldBe "pool"
         snapshot.locations.getValue("wilds").biomes shouldBe null
         val called = snapshot.flares.getValue("called")
+        called.price shouldBe 2.5
+        val ref = snapshot.flares.getValue("ref")
+        ref.price shouldBe 0.0
         called.locations.provider shouldBe "caller"
         called.worlds shouldBe listOf("world")
         called.announce shouldNotBe null
-        snapshot.flares
-            .getValue("ref")
-            .locations.provider shouldBe "pool"
-        snapshot.flares
-            .getValue("ref")
-            .announce
-            .enabled shouldBe true
-        snapshot.flares.getValue("ref").worlds shouldBe null
+        ref.locations.provider shouldBe "pool"
+        ref.announce.enabled shouldBe true
+        ref.worlds shouldBe null
     }
 
     @Test

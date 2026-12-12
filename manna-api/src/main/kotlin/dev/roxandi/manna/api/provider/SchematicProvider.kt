@@ -6,16 +6,18 @@ import org.bukkit.Location
  * Pastes and rolls back a schematic around a drop, provided by a WorldEdit bridge (ARCHITECTURE 10).
  */
 public interface SchematicProvider {
-    /**
-     * Pastes [schematic] at [location].
-     *
-     * @return a handle for [undo], or null when the paste failed.
-     */
-    public fun paste(
-        schematic: String,
-        location: Location,
-    ): String?
+    /** Loads a file on a worker thread without accessing the world. */
+    public fun load(file: String): Schematic
 
-    /** Rolls back what [handle] pasted; returning twice is not an error. */
-    public fun undo(handle: String)
+    /** Decodes a durable snapshot on a worker thread. */
+    public fun decode(bytes: ByteArray): Schematic
+}
+
+/** A prepared clipboard. Both operations run in the region owning the anchor. */
+public interface Schematic {
+    /** Captures all affected blocks relative to [at], including block entity data. */
+    public fun snapshot(at: Location): ByteArray
+
+    /** Applies the clipboard at [at]. Throws on failure so recovery can retry. */
+    public fun paste(at: Location)
 }

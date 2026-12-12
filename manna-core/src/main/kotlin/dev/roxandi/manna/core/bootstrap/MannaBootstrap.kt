@@ -19,14 +19,34 @@ import dev.roxandi.manna.engine.content.MannaEnvironment
 import dev.roxandi.manna.engine.domain.MannaConfig
 import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.schedule.ScheduleState
+import dev.roxandi.quill.core.ConfigMigration
+import dev.roxandi.quill.core.ConfigMigrator
 import dev.roxandi.quill.core.Diagnostic
 import dev.roxandi.quill.core.Severity
+import dev.roxandi.quill.core.SystemClock
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import org.bukkit.plugin.ServicePriority
 import org.bukkit.plugin.java.JavaPlugin
 import java.nio.file.Path
 import java.time.Instant
 import java.util.logging.Level
+
+internal fun migrateFlares(root: java.nio.file.Path) {
+    val folder = root.resolve("flares")
+    if (!java.nio.file.Files
+            .isDirectory(folder)
+    ) {
+        return
+    }
+    // Version 2 adds an optional price. Its schema default keeps existing flares free.
+    val migrator = ConfigMigrator(listOf(ConfigMigration(1, 2) { it }), SystemClock())
+    java.nio.file.Files.newDirectoryStream(folder, "*.yml").use { files ->
+        for (file in files) {
+            val errors = migrator.migrate(file)
+            check(errors.isEmpty()) { errors.joinToString { it.message } }
+        }
+    }
+}
 
 private fun JavaPlugin.compileContentFiles(): MannaCompileResult {
     val plugins = server.pluginManager.plugins.filter { it.isEnabled }
@@ -54,6 +74,7 @@ public class MannaBootstrap(
                 ?.location
                 ?.let { Path.of(it.toURI()) }
         BundledContent.copy(code, plugin.dataFolder.toPath()).forEach { plugin.logger.info("created $it") }
+        migrateFlares(plugin.dataFolder.toPath())
         start(plugin.compileContentFiles())
         // TESTING section 8: the load test drives the core of a real server; a normal server never sets the property.
         val report = System.getProperty(LoadDriver.PROPERTY)
@@ -90,6 +111,8 @@ public class MannaBootstrap(
                 restartAt = { services.restartAt },
                 bridge = { word, text -> services.query(word, text, null) },
                 protections = services.protections,
+                economy = { services.economy },
+                schematicProvider = { services.schematics },
                 itemProviders = services.itemProviders,
                 containerTypes = services.containers,
                 lootProviders = services.lootProviders,

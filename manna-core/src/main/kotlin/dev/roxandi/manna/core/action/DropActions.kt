@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.action
 
+import dev.roxandi.manna.api.provider.EconomyProvider
 import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.discord.DiscordNotifier
 import dev.roxandi.manna.core.guard.Guards
@@ -7,6 +8,8 @@ import dev.roxandi.manna.core.map.MapMarkers
 import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.IntentApplier
+import dev.roxandi.manna.engine.actions.MannaActions
+import dev.roxandi.manna.engine.content.MannaSchemas
 import dev.roxandi.manna.engine.machine.DropPhase
 import dev.roxandi.manna.engine.machine.Intent
 import dev.roxandi.quill.actions.ActionContext
@@ -15,7 +18,14 @@ import dev.roxandi.quill.actions.ActionRuntime
 import dev.roxandi.quill.actions.Handler
 import dev.roxandi.quill.actions.HandlerSet
 import dev.roxandi.quill.core.Clock
+import dev.roxandi.quill.core.DiagnosticSink
+import dev.roxandi.quill.core.ListNode
+import dev.roxandi.quill.core.MapEntry
+import dev.roxandi.quill.core.MapNode
+import dev.roxandi.quill.core.ScalarNode
+import dev.roxandi.quill.core.ScalarType
 import dev.roxandi.quill.core.SeededRandom
+import dev.roxandi.quill.core.SourcePos
 import dev.roxandi.quill.core.value.QDuration
 import dev.roxandi.quill.expr.ExprContext
 import net.kyori.adventure.bossbar.BossBar
@@ -77,9 +87,26 @@ internal class DropActions(
     private val compasses: Compasses,
     private val guards: Guards,
     private val maps: MapMarkers,
+    private val economy: () -> EconomyProvider? = { null },
+    private val schematics: Schematics? = null,
 ) : IntentApplier {
     private val runtime = ActionRuntime { logger.warning(it.message) }
     private val skipped = ConcurrentHashMap.newKeySet<String>()
+
+    // Restored rewards carry their original lines, even when the loot table has since changed.
+    fun reward(
+        drop: ActiveDrop,
+        taker: Player,
+        lines: List<String>,
+    ) {
+        val pos = SourcePos("reward:${drop.id}", 1, 1)
+        val key = ScalarNode("take", ScalarType.STRING, pos)
+        val entry = MapEntry(key, ListNode(lines.map { key.copy(value = it) }, pos))
+        val sink = DiagnosticSink()
+        val set = MannaActions.compile(MapNode(mapOf("take" to entry), pos), clock, MannaSchemas.values(), sink)
+        sink.diagnostics.forEach { logger.warning(it.message) }
+        fire(drop, Intent.FireEvent("take", mapOf("taker" to taker.name), emptyMap()), set)
+    }
 
     override fun apply(
         drop: ActiveDrop,
@@ -226,24 +253,104 @@ internal class DropActions(
             ctx: ActionContext,
         ) {
             when (mechanic) {
-                in TEXTS -> say(mechanic, args, targets)
-                "bossbar" -> (args["template"] as? String)?.let { bars.show(drop, it, values) }
-                "bossbar_remove" -> (args["template"] as? String)?.let { bars.remove(drop, it) }
-                "effect" -> Effects(here()).effect(players(targets, EFFECT_RADIUS), args)
-                "command" -> command(args)
-                "end" -> host.end(drop, args["reason"] as? String)
-                "wg_region" -> region(args)
-                "give_compass" -> giveCompass(args, targets)
-                "spawn_mob" -> spawnMobs(args, targets)
-                "map_marker" -> mark(args)
-                "map_marker_remove" -> maps.remove(drop.id)
-                "discord" -> (args["embed"] as? String)?.let { discord.send(drop, it, args["edit"] == true, values) }
-                in Effects.MECHANICS -> Effects(here()).run(mechanic, args, locations(targets))
-                else -> if (skipped.add(mechanic)) logger.warning("the mechanic $mechanic does not run in this version")
+                in TEXTS -> {
+                    say(mechanic, args, targets)
+                }
+
+                "bossbar" -> {
+                    (args["template"] as? String)?.let { bars.show(drop, it, values) }
+                }
+
+                "bossbar_remove" -> {
+                    (args["template"] as? String)?.let { bars.remove(drop, it) }
+                }
+
+                "effect" -> {
+                    Effects(here()).effect(players(targets, EFFECT_RADIUS), args)
+                }
+
+                "command" -> {
+                    command(args)
+                }
+
+                "paste_schematic" -> {
+                    paste(args, targets)
+                }
+
+                "money" -> {
+                    credit(args, targets)
+                }
+
+                "end" -> {
+                    host.end(drop, args["reason"] as? String)
+                }
+
+                "wg_region" -> {
+                    region(args)
+                }
+
+                "give_compass" -> {
+                    giveCompass(args, targets)
+                }
+
+                "spawn_mob" -> {
+                    spawnMobs(args, targets)
+                }
+
+                "map_marker" -> {
+                    mark(args)
+                }
+
+                "map_marker_remove" -> {
+                    maps.remove(drop.id)
+                }
+
+                "discord" -> {
+                    (args["embed"] as? String)?.let { discord.send(drop, it, args["edit"] == true, values) }
+                }
+
+                in Effects.MECHANICS -> {
+                    Effects(here()).run(mechanic, args, locations(targets))
+                }
+
+                else -> {
+                    if (skipped.add(mechanic)) logger.warning("the mechanic $mechanic does not run in this version")
+                }
             }
         }
 
         // `message`, `broadcast`, `actionbar` and `title` to their targets or to their default audience.
+        private fun credit(
+            args: Map<String, Any>,
+            targets: List<Any>,
+        ) {
+            val amount = (args["amount"] as? Number)?.toDouble() ?: return
+            val recipients =
+                if (targets.isEmpty()) {
+                    listOfNotNull((values.vars["taker"] as? String)?.let(::player))
+                } else {
+                    targets.filterIsInstance<Player>()
+                }
+            recipients.distinctBy { it.uniqueId }.forEach {
+                if (!amount.isFinite() || amount <= 0 || economy()?.deposit(it, amount) != true) {
+                    logger.warning("Cannot credit $amount to ${it.name} for ${drop.id}")
+                }
+            }
+        }
+
+        private fun paste(
+            args: Map<String, Any>,
+            targets: List<Any>,
+        ) {
+            val file = requireNotNull(args["file"] as? String)
+            val offset = (args["offset"] as? String ?: "0,0,0").split(',').map { it.trim().toInt().toDouble() }
+            require(offset.size == AXES) { "Expected offset=x,y,z" }
+            locations(targets).forEach {
+                val at = it.clone().add(offset[0], offset[1], offset[2])
+                schematics?.paste(drop.id.value, at, file, args["undo"] != false)
+            }
+        }
+
         private fun say(
             mechanic: String,
             args: Map<String, Any>,
@@ -417,6 +524,7 @@ internal class DropActions(
             }
         }
 
+        private const val AXES = 3
         private val TEXTS = setOf("message", "broadcast", "actionbar", "title")
         private const val AREA_KEY = 3L
         private const val TOP_TAKERS = 3

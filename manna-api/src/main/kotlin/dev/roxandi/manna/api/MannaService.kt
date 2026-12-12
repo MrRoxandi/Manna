@@ -2,9 +2,11 @@ package dev.roxandi.manna.api
 
 import dev.roxandi.manna.api.placeholder.PlaceholderQuery
 import dev.roxandi.manna.api.placeholder.PlaceholderValues
+import dev.roxandi.manna.api.provider.EconomyProvider
 import dev.roxandi.manna.api.provider.MapMarkerProvider
 import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.api.provider.RegionService
+import dev.roxandi.manna.api.provider.SchematicProvider
 import dev.roxandi.manna.api.provider.SeasonProvider
 import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.api.registry.Carriers
@@ -46,6 +48,12 @@ public interface MannaService {
 
     /** Lets a bridge answer `papi()` or `placeholder()` in the conditions; a later query of a word wins. */
     public fun registerPlaceholderQuery(query: PlaceholderQuery)
+
+    /** Replaces the economy used for paid flares and money rewards. */
+    public fun registerEconomyProvider(provider: EconomyProvider)
+
+    /** Registers the bridge used for schematic edits and recovery. */
+    public fun registerSchematicProvider(provider: SchematicProvider)
 
     /** Lets a bridge of a protection plugin judge spawns and openings (R-LOC-02, R-BRG-04). */
     public fun registerProtectionProvider(provider: ProtectionProvider)
