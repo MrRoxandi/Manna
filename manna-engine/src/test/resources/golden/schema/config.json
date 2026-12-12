@@ -2112,6 +2112,64 @@
         }
       ]
     },
+    "compass": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "on_end": {
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ],
+                  "description": "Text such as \"x\"."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": "next"
+            }
+          },
+          "patternProperties": {
+            "^.+[+!-]$": {}
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
+    "nav": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "radius": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "A whole number such as 3."
+                },
+                {
+                  "$ref": "#/$defs/inherited"
+                }
+              ],
+              "default": 0
+            }
+          },
+          "patternProperties": {
+            "^.+[+!-]$": {}
+          }
+        },
+        {
+          "$ref": "#/$defs/inherited"
+        }
+      ]
+    },
     "defaults": {
       "anyOf": [
         {

@@ -74,6 +74,8 @@ internal class ConfigCompiler(
                 ),
             anomalyNotify = reader.text(reader.child(tree["defaults"], "anomaly_notify")),
             constants = constants(reader.map(tree["constants"])),
+            compassOnEnd = reader.text(reader.child(tree["compass"], "on_end"), "next"),
+            navRadius = reader.int(reader.child(tree["nav"], "radius"), 0),
         )
     }
 

@@ -197,5 +197,10 @@ All notable changes to Manna are documented here. The format follows
   tells its reason and keeps the item, and the item is spent only after the drop was made. `flare_used` runs the
   handlers of the flare on the new drop, a denial sends `manna.flare_denied`. `/manna flare give <player> <flare>
   [amount]` hands flares out.
+- Compass and navigation: the `give_compass{target=this|nearest}` mechanic hands out a compass marked `manna:tracker`
+  that points at its drop or at the nearest one, with the target set every 2 seconds. When its drop has ended,
+  `compass.on_end` makes it follow the next drop (`next`, the default) or takes it away (`remove`). Players with a
+  compass in a hand, or within `nav.radius` blocks of a drop, see an arrow and the distance in the action bar. New
+  config keys: `compass.on_end` and `nav.radius` (0 is off).
 
 [Unreleased]: https://github.com/MrRoxandi/Manna/commits/main

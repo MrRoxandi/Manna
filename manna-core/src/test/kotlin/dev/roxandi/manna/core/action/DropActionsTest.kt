@@ -3,6 +3,8 @@ package dev.roxandi.manna.core.action
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.compass.CompassHost
+import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.discord.DiscordNotifier
 import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
@@ -46,6 +48,7 @@ import io.kotest.matchers.string.shouldNotContain
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Location
 import org.bukkit.entity.Firework
+import org.bukkit.persistence.PersistentDataType
 import org.bukkit.potion.PotionEffectType
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -75,6 +78,8 @@ class DropActionsTest {
     private lateinit var actions: DropActions
     private lateinit var webhook: FakeWebhookServer
     private val protections = Protections()
+    private val compassDrops = mutableListOf<ActiveDrop>()
+    private lateinit var compasses: Compasses
     private val logged = mutableListOf<String>()
     private lateinit var discord: DiscordNotifier
     private val savedRows = mutableListOf<DiscordRow>()
@@ -86,6 +91,19 @@ class DropActionsTest {
         near = server.addPlayer("Steve").also { it.teleport(Location(world, 5.0, 64.0, 0.0)) }
         far = server.addPlayer("Alex").also { it.teleport(Location(world, 500.0, 64.0, 0.0)) }
         bars = Bossbars(server, snapshot.notify, lang)
+        compasses =
+            Compasses(
+                server,
+                object : CompassHost {
+                    override val drops get() = compassDrops
+
+                    override fun find(id: DropId) = compassDrops.firstOrNull { it.id == id }
+
+                    override fun text(key: String): String? = null
+                },
+                "next",
+                0,
+            )
         webhook = FakeWebhookServer()
         discord = notifier(listOf(DiscordRow("x", "x", null, null)).let { emptyList() })
         val logger =
@@ -143,6 +161,7 @@ class DropActionsTest {
                 logger,
                 "https://map.example.com/#{world}:{x}:{z}",
                 protections,
+                compasses,
             )
     }
 
@@ -615,6 +634,32 @@ class DropActionsTest {
                 "create common-1 16 16 0 {}",
                 "remove common-1",
             )
+    }
+
+    @Test
+    @Tag("R-NTF-05")
+    fun `give_compass hands a tracker of this drop or of the nearest to the players around`() {
+        on(
+            """
+            land:
+              - give_compass{target=this}
+              - give_compass @players{r=16}
+            """,
+        )
+        val drop = drop()
+        compassDrops += drop
+        fire("land", drop = drop)
+
+        val trackers =
+            near.inventory.contents
+                .filterNotNull()
+                .map { it.persistentDataContainer.get(Compasses.TRACKER, PersistentDataType.STRING) }
+        trackers.size shouldBe 2
+        trackers shouldContain drop.id.value
+        trackers shouldContain Compasses.NEAREST
+        far.inventory.contents
+            .filterNotNull()
+            .size shouldBe 0
     }
 
     @Test

@@ -8,6 +8,8 @@ import dev.roxandi.manna.core.action.Lang
 import dev.roxandi.manna.core.carrier.CarrierWorld
 import dev.roxandi.manna.core.carrier.Carriers
 import dev.roxandi.manna.core.carrier.PaperCarrierWorld
+import dev.roxandi.manna.core.compass.CompassHost
+import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.container.ContainerHost
 import dev.roxandi.manna.core.container.LootItem
 import dev.roxandi.manna.core.container.LootItems
@@ -314,6 +316,20 @@ internal class MannaCore(
             clock,
         )
 
+    internal val compasses =
+        Compasses(
+            plugin.server,
+            object : CompassHost {
+                override val drops get() = manager.drops
+
+                override fun find(id: DropId) = manager.find(id)
+
+                override fun text(key: String) = lang.find(key)
+            },
+            snapshot.config.compassOnEnd,
+            snapshot.config.navRadius,
+        )
+
     internal val summaries = Summaries(snapshot.notify.values, clock, store, discord)
 
     internal val actions =
@@ -352,6 +368,7 @@ internal class MannaCore(
             logger,
             snapshot.config.discord.mapUrl,
             protections,
+            compasses,
         )
 
     /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */
@@ -535,6 +552,7 @@ internal class MannaCore(
     private fun periodic(tick: Long) {
         carriers.tick(tick)
         openings.tick()
+        compasses.tick(tick)
         if (tick % flushTicks == 0L) store.flush()
         if (tick % PURGE_EVERY_TICKS == 0L) {
             // R-AUD-01: the audit keeps `storage.audit_days` days.

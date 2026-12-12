@@ -43,6 +43,12 @@
     },
     "constants": {
       "wilds_radius": 3000
+    },
+    "compass": {
+      "on_end": "next"
+    },
+    "nav": {
+      "radius": 0
     }
   },
   "notify/countdown_bar.yml": {
