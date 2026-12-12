@@ -149,7 +149,12 @@ internal class MannaCore(
             models = visuals,
         )
 
-    internal val scheduler = PaperDropScheduler(plugin)
+    internal val scheduler: RuntimeScheduler =
+        if (runCatching { Class.forName("io.papermc.paper.threadedregions.RegionizedServer") }.isSuccess) {
+            FoliaDropScheduler(plugin)
+        } else {
+            PaperDropScheduler(plugin)
+        }
 
     val containers =
         VirtualContainers(
@@ -433,7 +438,7 @@ internal class MannaCore(
 
     private val points: PointSource =
         points ?: PointService(
-            PaperTerrainView(plugin.server, protections = protections),
+            PaperTerrainView(plugin.server, protections = protections, scheduler = scheduler),
             clock,
             serverRandom(),
             logger,

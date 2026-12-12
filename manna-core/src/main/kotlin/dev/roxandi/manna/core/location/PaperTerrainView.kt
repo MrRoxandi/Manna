@@ -1,6 +1,7 @@
 package dev.roxandi.manna.core.location
 
 import dev.roxandi.manna.core.protection.Protections
+import dev.roxandi.manna.core.runtime.RuntimeScheduler
 import dev.roxandi.manna.engine.location.PlayerPosition
 import dev.roxandi.manna.engine.location.Position
 import dev.roxandi.manna.engine.location.Surface
@@ -21,6 +22,7 @@ internal class PaperTerrainView(
     private val server: Server,
     private val allowed: Set<String>? = null,
     private val protections: Protections = Protections(),
+    private val scheduler: RuntimeScheduler? = null,
 ) : TerrainView {
     override fun isWorldAllowed(world: String): CompletableFuture<Boolean> =
         done(server.getWorld(world) != null && (allowed == null || world in allowed))
@@ -47,9 +49,11 @@ internal class PaperTerrainView(
         z: Int,
     ): CompletableFuture<Surface> {
         val bukkit = world(world) ?: return CompletableFuture.failedFuture(IllegalStateException("no world $world"))
-        return bukkit.getChunkAtAsync(x shr CHUNK_SHIFT, z shr CHUNK_SHIFT).thenApply {
-            val top = bukkit.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES)
-            Surface(top.y, top.type.key.toString(), bukkit.getBiome(x, top.y, z).key.toString())
+        return bukkit.getChunkAtAsync(x shr CHUNK_SHIFT, z shr CHUNK_SHIFT).thenCompose {
+            readAt(Location(bukkit, x + HALF, 0.0, z + HALF)) {
+                val top = bukkit.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES)
+                Surface(top.y, top.type.key.toString(), bukkit.getBiome(x, top.y, z).key.toString())
+            }
         }
     }
 
@@ -61,15 +65,14 @@ internal class PaperTerrainView(
         y: Int,
         z: Int,
     ): CompletableFuture<String> =
-        world(world)?.let {
-            done(
-                it
+        world(world)?.let { level ->
+            readAt(Location(level, x + HALF, y.toDouble(), z + HALF)) {
+                level
                     .getBlockAt(x, y, z)
                     .type.key
-                    .toString(),
-            )
-        }
-            ?: CompletableFuture.failedFuture(IllegalStateException("no world $world"))
+                    .toString()
+            }
+        } ?: CompletableFuture.failedFuture(IllegalStateException("no world $world"))
 
     override fun canSpawnAt(
         world: String,
@@ -79,7 +82,8 @@ internal class PaperTerrainView(
         avoidClaims: Boolean,
     ): CompletableFuture<Boolean> {
         val level = server.getWorld(world) ?: return done(true)
-        return done(protections.canSpawn(Location(level, x + HALF, y.toDouble(), z + HALF), avoidClaims))
+        val at = Location(level, x + HALF, y.toDouble(), z + HALF)
+        return readAt(at) { protections.canSpawn(at, avoidClaims) }
     }
 
     override fun playersAround(
@@ -118,7 +122,10 @@ internal class PaperTerrainView(
 
     private fun world(name: String): World? = server.getWorld(name)
 
-    private fun <T> done(value: T): CompletableFuture<T> = CompletableFuture.completedFuture(value)
+    private fun <T> readAt(
+        at: Location,
+        read: () -> T,
+    ): CompletableFuture<T> = scheduler?.readAt(at, read) ?: done(read())
 
     private companion object {
         const val CHUNK_SHIFT = 4
@@ -128,3 +135,5 @@ internal class PaperTerrainView(
         const val AROUND = 64.0
     }
 }
+
+private fun <T> done(value: T): CompletableFuture<T> = CompletableFuture.completedFuture(value)

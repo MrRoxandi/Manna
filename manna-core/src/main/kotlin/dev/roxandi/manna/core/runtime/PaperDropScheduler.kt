@@ -5,6 +5,16 @@ import dev.roxandi.manna.api.TaskHandle
 import org.bukkit.Location
 import org.bukkit.plugin.Plugin
 import org.bukkit.scheduler.BukkitTask
+import java.util.concurrent.CompletableFuture
+
+internal interface RuntimeScheduler : DropScheduler {
+    fun runEveryTick(task: Runnable): TaskHandle
+
+    fun <T> readAt(
+        at: Location,
+        read: () -> T,
+    ): CompletableFuture<T>
+}
 
 /**
  * The [DropScheduler] of Paper: one main thread owns every region, so the location only matters to Folia
@@ -12,8 +22,18 @@ import org.bukkit.scheduler.BukkitTask
  */
 internal class PaperDropScheduler(
     private val plugin: Plugin,
-) : DropScheduler {
+) : RuntimeScheduler {
     private val scheduler get() = plugin.server.scheduler
+
+    override fun <T> readAt(
+        at: Location,
+        read: () -> T,
+    ): CompletableFuture<T> =
+        if (plugin.server.isPrimaryThread) {
+            CompletableFuture.completedFuture(read())
+        } else {
+            CompletableFuture.supplyAsync(read) { runAt(at, it) }
+        }
 
     override fun runAt(
         location: Location,
@@ -31,7 +51,7 @@ internal class PaperDropScheduler(
     override fun runAsync(task: Runnable): TaskHandle = PaperTask(scheduler.runTaskAsynchronously(plugin, task))
 
     /** Runs [task] on the main thread once every tick, from the next one; the heartbeat of [MannaRuntime]. */
-    fun runEveryTick(task: Runnable): TaskHandle = PaperTask(scheduler.runTaskTimer(plugin, task, 1L, 1L))
+    override fun runEveryTick(task: Runnable): TaskHandle = PaperTask(scheduler.runTaskTimer(plugin, task, 1L, 1L))
 
     override fun cancel(handle: TaskHandle) {
         (handle as? PaperTask)?.task?.cancel()

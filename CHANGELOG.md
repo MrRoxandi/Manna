@@ -8,6 +8,7 @@ All notable changes to Manna are documented here. The format follows
 
 ### Added
 
+- Regional scheduling for terrain and spawn protection checks. Full Folia support is still pending.
 - Repository scaffolding: the Gradle modules `manna-api`, `manna-engine`, `manna-discord`, `manna-core`,
   `manna-plugin`, `manna-testkit`, `manna-architecture-tests` and `manna-benchmarks`, and build-logic with
   the `manna.kotlin`, `manna.test` and `manna.coverage` convention plugins, detekt and ktlint.

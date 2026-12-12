@@ -120,16 +120,18 @@ class ArchitectureTest {
 
     @Test
     @Tag("R-ARCH-07")
-    fun `scheduling goes through PaperDropScheduler`() {
+    fun `scheduling goes through the platform drop schedulers`() {
         val violations =
             mainFiles().flatMap { file ->
-                if (file.name.contains("PaperDropScheduler")) {
-                    emptyList()
-                } else {
-                    SCHEDULER_CALLS.filter { file.hasCode(it) }.map { "${file.path}: $it" }
-                }
+                val forbidden =
+                    when (file.name.removeSuffix(".kt")) {
+                        "PaperDropScheduler" -> FOLIA_CALLS
+                        "FoliaDropScheduler" -> SCHEDULER_CALLS
+                        else -> SCHEDULER_CALLS + FOLIA_CALLS
+                    }
+                forbidden.filter { file.hasCode(it) }.map { "${file.path}: $it" }
             }
-        withClue(rule(7, "Bukkit.getScheduler and BukkitRunnable belong to PaperDropScheduler")) {
+        withClue(rule(7, "scheduler calls belong to the corresponding platform drop scheduler")) {
             violations.shouldBeEmpty()
         }
     }
@@ -359,6 +361,7 @@ class ArchitectureTest {
         val RANDOM_CALLS =
             listOf("java.util.Random", "kotlin.random.Random.Default", "Math.random", "ThreadLocalRandom")
         val SCHEDULER_CALLS = listOf("Bukkit.getScheduler", "BukkitRunnable")
+        val FOLIA_CALLS = listOf(".regionScheduler", ".globalRegionScheduler", ".asyncScheduler")
 
         val DOMAIN_PACKAGE = Regex("""(^|\.)domain(\.|$)""")
         val RUNTIME_PACKAGE = Regex("""(^|\.)runtime(\.|$)""")
