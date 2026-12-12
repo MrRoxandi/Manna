@@ -46,6 +46,22 @@ branch = 65
 line = 75
 branch = 65
 
+[modules."manna-bridge-bluemap"]
+line = 75
+branch = 65
+
+[modules."manna-bridge-squaremap"]
+line = 75
+branch = 65
+
+[modules."manna-bridge-dynmap"]
+line = 75
+branch = 65
+
+[modules."manna-bridge-pl3xmap"]
+line = 75
+branch = 65
+
 [modules."manna-plugin"]
 line = 60
 branch = 50

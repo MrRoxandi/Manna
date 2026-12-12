@@ -3,6 +3,7 @@ package dev.roxandi.manna.core.action
 import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.discord.DiscordNotifier
 import dev.roxandi.manna.core.guard.Guards
+import dev.roxandi.manna.core.map.MapMarkers
 import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.IntentApplier
@@ -75,6 +76,7 @@ internal class DropActions(
     private val protections: Protections = Protections(),
     private val compasses: Compasses,
     private val guards: Guards,
+    private val maps: MapMarkers,
 ) : IntentApplier {
     private val runtime = ActionRuntime { logger.warning(it.message) }
     private val skipped = ConcurrentHashMap.newKeySet<String>()
@@ -158,6 +160,16 @@ internal class DropActions(
             .take(TOP_TAKERS)
             .joinToString("\n") { "${it.key} ${it.value}" }
 
+    // The middle of the announced square: moved by the seed of the drop, so a map gives away no more than `{area}`.
+    private fun areaCentre(drop: ActiveDrop): Pair<Double, Double> {
+        val side =
+            drop.type.announce.area
+                .coerceAtLeast(1)
+        val random = SeededRandom(drop.seed).fork(AREA_KEY)
+        val x = drop.point.x + random.nextInt(side) - side / 2.0
+        return x to drop.point.z + random.nextInt(side) - side / 2.0
+    }
+
     /**
      * `{area}` (R-NTF-02): the point itself when `announce.precise`, else the side of the world and the distance from
      * its spawn to the centre of a square of `announce.area` that holds the point, moved by the seed of the drop.
@@ -168,9 +180,7 @@ internal class DropActions(
         val side =
             drop.type.announce.area
                 .coerceAtLeast(1)
-        val random = SeededRandom(drop.seed).fork(AREA_KEY)
-        val x = point.x + random.nextInt(side) - side / 2.0
-        val z = point.z + random.nextInt(side) - side / 2.0
+        val (x, z) = areaCentre(drop)
         val spawn = server.getWorld(point.world)?.spawnLocation
         val dx = x - (spawn?.x ?: 0.0)
         val dz = z - (spawn?.z ?: 0.0)
@@ -225,6 +235,8 @@ internal class DropActions(
                 "wg_region" -> region(args)
                 "give_compass" -> giveCompass(args, targets)
                 "spawn_mob" -> spawnMobs(args, targets)
+                "map_marker" -> mark(args)
+                "map_marker_remove" -> maps.remove(drop.id)
                 "discord" -> (args["embed"] as? String)?.let { discord.send(drop, it, args["edit"] == true, values) }
                 in Effects.MECHANICS -> Effects(here()).run(mechanic, args, locations(targets))
                 else -> if (skipped.add(mechanic)) logger.warning("the mechanic $mechanic does not run in this version")
@@ -290,6 +302,22 @@ internal class DropActions(
                     "MN-BRG-001: wg_region needs the WorldGuard bridge; the region of ${drop.id} was not made",
                 )
             }
+        }
+
+        // R-BRG-06: the exact point, or a zone that holds it when the marker is not `precise`.
+        private fun mark(args: Map<String, Any>) {
+            val precise = args["precise"] as? Boolean ?: drop.type.announce.precise
+            val at = here()
+            var radius = 0
+            if (!precise) {
+                val (x, z) = areaCentre(drop)
+                at.x = x
+                at.z = z
+                // Half the diagonal of the square, so the point is inside the circle wherever it lies.
+                radius = (drop.type.announce.area * HALF_DIAGONAL).roundToInt().coerceAtLeast(1)
+            }
+            val label = values.fill(lang.text(args["label"]?.toString() ?: drop.type.name))
+            maps.add(drop.id, at, args["icon"]?.toString() ?: "", label, radius)
         }
 
         private fun spawnMobs(
@@ -402,6 +430,7 @@ internal class DropActions(
             listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
         private const val HALF = 0.5
         private const val MOB_RADIUS = 4
+        const val HALF_DIAGONAL = 0.71
         private const val DEFAULT_RADIUS = 32.0
         private const val MESSAGE_RADIUS = 32.0
         private const val TITLE_RADIUS = 64.0

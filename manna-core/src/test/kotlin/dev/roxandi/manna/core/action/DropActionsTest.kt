@@ -1,6 +1,7 @@
 package dev.roxandi.manna.core.action
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.provider.MapMarkerProvider
 import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.api.registry.MobProviders
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
@@ -8,6 +9,7 @@ import dev.roxandi.manna.core.compass.CompassHost
 import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.discord.DiscordNotifier
 import dev.roxandi.manna.core.guard.Guards
+import dev.roxandi.manna.core.map.MapMarkers
 import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.ConditionContext
@@ -80,6 +82,24 @@ class DropActionsTest {
     private lateinit var actions: DropActions
     private lateinit var webhook: FakeWebhookServer
     private val protections = Protections()
+    private val marks = mutableListOf<String>()
+    private val map =
+        object : MapMarkerProvider {
+            override fun add(
+                dropId: DropId,
+                location: Location,
+                icon: String,
+                label: String,
+                radius: Int,
+            ): Boolean {
+                marks += "${dropId.value} ${location.blockX} ${location.blockZ} $icon $label $radius"
+                return true
+            }
+
+            override fun remove(dropId: DropId) {
+                marks += "remove ${dropId.value}"
+            }
+        }
     private val compassDrops = mutableListOf<ActiveDrop>()
     private lateinit var compasses: Compasses
     private val logged = mutableListOf<String>()
@@ -165,6 +185,7 @@ class DropActionsTest {
                 protections,
                 compasses,
                 Guards(server, MobProviders(), { null }) { warnings += it },
+                MapMarkers(listOf(map)) { warnings += it },
             )
     }
 
@@ -259,6 +280,28 @@ class DropActionsTest {
 
         near.said() shouldBe listOf("Alex opened Common cargo.", "common-1 Alex")
         far.said() shouldBe listOf("common-1 Alex")
+    }
+
+    @Test
+    @Tag("R-BRG-06")
+    fun `a marker is exact or a zone that holds the point, and can be removed`() {
+        on(
+            """
+            opened:
+              - map_marker{icon=chest, label=Crate, precise=true}
+              - map_marker{precise=false}
+              - map_marker_remove{}
+            """,
+        )
+
+        fire("opened")
+
+        marks.first() shouldBe "common-1 0 0 chest Crate 0"
+        val zone = marks[1].split(" ")
+        // The area of the common drop is 200 blocks: the circle reaches the point from wherever its middle was moved.
+        zone.last() shouldBe "142"
+        (kotlin.math.hypot(zone[1].toDouble(), zone[2].toDouble()) <= 142) shouldBe true
+        marks.last() shouldBe "remove common-1"
     }
 
     @Test
