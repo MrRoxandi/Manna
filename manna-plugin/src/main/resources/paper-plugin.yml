@@ -3,6 +3,7 @@ version: '${version}'
 main: dev.roxandi.manna.plugin.MannaPlugin
 loader: dev.roxandi.manna.plugin.MannaPluginLoader
 api-version: '1.21.4'
+folia-supported: true
 description: Air drops that fall, land and reveal their loot gradually.
 authors:
   - Roxandi

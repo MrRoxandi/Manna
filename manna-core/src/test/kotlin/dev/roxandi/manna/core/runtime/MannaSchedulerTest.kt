@@ -31,6 +31,31 @@ class MannaSchedulerPaperTest {
     }
 
     @Test
+    fun `reload invalidates queued work but lets shutdown cleanup finish`() {
+        val queued = mutableListOf<Runnable>()
+        every { bukkit.runTask(plugin, capture(queued)) } returns task
+        every { bukkit.runTaskLater(plugin, capture(queued), 5L) } returns task
+        every { server.isPrimaryThread } returns false
+        val seen = mutableListOf<String>()
+        scheduler.runGlobal { seen += "stale" }
+        scheduler.runAtLater(mockk(), 5L) { seen += "late" }
+        scheduler.forPlayer(mockk()) { seen += "player" }
+        scheduler.beginShutdown()
+        scheduler.runGlobal { seen += "cleanup" }
+        scheduler.close()
+        queued.forEach(Runnable::run)
+        seen shouldBe listOf("cleanup")
+        scheduler.readPlayers { it.name }.isCancelled shouldBe true
+    }
+
+    @Test
+    fun `failed Paper reads never publish partial player counts`() {
+        every { server.isPrimaryThread } returns true
+        every { server.onlinePlayers } returns listOf(mockk<Player>())
+        scheduler.readPlayers<String> { error("permission failure") }.isCompletedExceptionally shouldBe true
+    }
+
+    @Test
     fun `player effects run inline on the main thread and hop to it otherwise`() {
         val player = mockk<Player>()
         every { server.isPrimaryThread } returns true
@@ -112,6 +137,33 @@ class MannaSchedulerFoliaTest {
 
     init {
         every { plugin.server } returns server
+    }
+
+    @Test
+    fun `regional reads fan out before waiting and omit only retired entities`() {
+        val players = List(3) { mockk<Player>() }
+        val owner = mockk<EntityScheduler>()
+        every { server.onlinePlayers } returns players
+        players.forEachIndexed { index, player ->
+            every { server.isOwnedByCurrentRegion(player) } returns false
+            every { player.scheduler } returns owner
+            every { player.name } returns "p$index"
+        }
+        val tasks = mutableListOf<Runnable>()
+        val retired = mutableListOf<Runnable>()
+        every { owner.execute(plugin, capture(tasks), capture(retired), 1L) } returns true
+        val result = scheduler.readPlayers { it.name }
+        tasks.size shouldBe 3
+        tasks[2].run()
+        retired[1].run()
+        result.isDone shouldBe false
+        tasks[0].run()
+        result.join() shouldBe listOf("p0", "p2")
+        val cancelled = scheduler.readPlayers { it.name }
+        scheduler.close()
+        cancelled.isCancelled shouldBe true
+        tasks.last().run()
+        verify(exactly = 1) { players[2].name }
     }
 
     @Test

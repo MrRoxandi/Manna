@@ -614,6 +614,7 @@ internal class MannaCore(
     fun stop(timeoutMillis: Long = STOP_TIMEOUT_MILLIS) {
         if (stopped) return
         stopped = true
+        scheduler.beginShutdown()
         schematics.stop()
         runtime.stop()
         manager.stopAll()

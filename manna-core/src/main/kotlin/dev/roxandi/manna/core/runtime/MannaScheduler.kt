@@ -3,7 +3,6 @@ package dev.roxandi.manna.core.runtime
 import com.github.shynixn.mccoroutine.folia.asyncDispatcher
 import com.github.shynixn.mccoroutine.folia.entityDispatcher
 import com.github.shynixn.mccoroutine.folia.globalRegionDispatcher
-import com.github.shynixn.mccoroutine.folia.launch
 import com.github.shynixn.mccoroutine.folia.regionDispatcher
 import com.github.shynixn.mccoroutine.folia.scope
 import dev.roxandi.manna.api.DropScheduler
@@ -22,6 +21,7 @@ import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import org.bukkit.scheduler.BukkitTask
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.launch as scopeLaunch
 
@@ -78,11 +78,10 @@ internal interface RuntimeScheduler : DropScheduler {
         block: () -> T,
     ): T
 
-    /** Runs a blocking read (chunk, database, HTTP) away from the server threads. */
-    suspend fun <T> async(block: () -> T): T
-
     /** Cancels the tasks of this runtime; the plugin session of MCCoroutine stays alive for the next core. */
     fun close()
+
+    fun beginShutdown()
 }
 
 /**
@@ -95,6 +94,30 @@ internal class MannaScheduler(
     folia: Boolean = foliaLoaded(plugin),
 ) : RuntimeScheduler {
     override val isPaper: Boolean = !folia
+
+    @Volatile
+    private var closed = false
+
+    @Volatile
+    private var shuttingDown = false
+    private val reads = ConcurrentHashMap.newKeySet<CompletableFuture<*>>()
+
+    // Only cleanup posted synchronously by stop may outlive this runtime.
+    @Volatile
+    private var cleanupThread: Thread? = null
+
+    private fun guarded(task: Runnable): Runnable =
+        if (cleanupThread === Thread.currentThread()) task else Runnable { if (!shuttingDown) task.run() }
+
+    override fun beginShutdown() {
+        shuttingDown = true
+        reads.forEach { it.cancel(false) }
+        cleanupThread = Thread.currentThread()
+    }
+
+    override fun onCoordinator(task: () -> Unit) {
+        if (!shuttingDown || cleanupThread === Thread.currentThread()) super.onCoordinator(task)
+    }
 
     /** The regionised API exists on Paper too, so the platform check decides which native call keeps tick semantics. */
     private val sessionScope =
@@ -113,29 +136,56 @@ internal class MannaScheduler(
         retired: (() -> Unit)?,
         task: Runnable,
     ) {
+        val work = guarded(task)
         if (isPaper) {
-            if (server.isPrimaryThread) task.run() else server.scheduler.runTask(plugin, task)
+            if (server.isPrimaryThread) work.run() else server.scheduler.runTask(plugin, work)
             return
         }
         if (server.isOwnedByCurrentRegion(player)) {
-            task.run()
+            work.run()
             return
         }
-        if (!player.scheduler.execute(plugin, task, { retired?.invoke() }, 1L)) retired?.invoke()
+        val gone = guarded { retired?.invoke() }
+        if (!player.scheduler.execute(plugin, work, gone, 1L)) gone.run()
     }
 
     override fun <T : Any> readPlayers(read: (Player) -> T): CompletableFuture<List<T>> {
-        if (isPaper && server.isPrimaryThread) {
-            return CompletableFuture.completedFuture(
-                server.onlinePlayers.mapNotNull { runCatching { read(it) }.getOrNull() },
-            )
-        }
-        return future {
-            val answers = ArrayList<T>()
-            for (player in server.onlinePlayers) {
-                runCatching { onEntity(player) { read(player) } }.onSuccess(answers::add)
+        val result = CompletableFuture<List<T>>()
+        reads.add(result)
+        result.whenComplete { _, _ -> reads.remove(result) }
+        if (shuttingDown) result.cancel(false)
+        if (result.isDone) return result
+        if (isPaper) {
+            onCoordinator { completeRead(result) { server.onlinePlayers.map(read) } }
+        } else {
+            val answers =
+                server.onlinePlayers.map { player ->
+                    val answer = CompletableFuture<T?>()
+                    forPlayer(player, { answer.complete(null) }) {
+                        if (!result.isDone) completeRead(answer) { read(player) }
+                    }
+                    answer
+                }
+            CompletableFuture.allOf(*answers.toTypedArray()).whenComplete { _, error ->
+                if (error == null) {
+                    result.complete(answers.mapNotNull { it.getNow(null) })
+                } else {
+                    result.completeExceptionally(error)
+                }
             }
-            answers
+        }
+        return result
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun <T> completeRead(
+        result: CompletableFuture<T>,
+        read: () -> T,
+    ) {
+        try {
+            result.complete(read())
+        } catch (failure: Exception) {
+            result.completeExceptionally(failure)
         }
     }
 
@@ -154,9 +204,10 @@ internal class MannaScheduler(
         task: Runnable,
     ): TaskHandle =
         if (isPaper) {
-            PaperTask(server.scheduler.runTask(plugin, task))
+            PaperTask(server.scheduler.runTask(plugin, guarded(task)))
         } else {
-            FoliaTask(server.regionScheduler.run(plugin, location, { task.run() }))
+            val work = guarded(task)
+            FoliaTask(server.regionScheduler.run(plugin, location) { work.run() })
         }
 
     override fun runAtLater(
@@ -166,38 +217,41 @@ internal class MannaScheduler(
     ): TaskHandle {
         if (delayTicks <= 0) return runAt(location, task)
         return if (isPaper) {
-            PaperTask(server.scheduler.runTaskLater(plugin, task, delayTicks))
+            PaperTask(server.scheduler.runTaskLater(plugin, guarded(task), delayTicks))
         } else {
-            FoliaTask(server.regionScheduler.runDelayed(plugin, location, { task.run() }, delayTicks))
+            val work = guarded(task)
+            FoliaTask(server.regionScheduler.runDelayed(plugin, location, { work.run() }, delayTicks))
         }
     }
 
     override fun runGlobal(task: Runnable): TaskHandle =
         if (isPaper) {
-            PaperTask(server.scheduler.runTask(plugin, task))
+            PaperTask(server.scheduler.runTask(plugin, guarded(task)))
         } else {
-            FoliaTask(server.globalRegionScheduler.run(plugin) { task.run() })
+            val work = guarded(task)
+            FoliaTask(server.globalRegionScheduler.run(plugin) { work.run() })
         }
 
     override fun runAsync(task: Runnable): TaskHandle =
         if (isPaper) {
-            PaperTask(server.scheduler.runTaskAsynchronously(plugin, task))
+            PaperTask(server.scheduler.runTaskAsynchronously(plugin, guarded(task)))
         } else {
             launch(plugin.asyncDispatcher) { task.run() }
         }
 
     override fun runEveryTick(task: Runnable): TaskHandle =
         if (isPaper) {
-            PaperTask(server.scheduler.runTaskTimer(plugin, task, 1L, 1L))
+            PaperTask(server.scheduler.runTaskTimer(plugin, guarded(task), 1L, 1L))
         } else {
-            FoliaTask(server.globalRegionScheduler.runAtFixedRate(plugin, { task.run() }, 1L, 1L))
+            val work = guarded(task)
+            FoliaTask(server.globalRegionScheduler.runAtFixedRate(plugin, { work.run() }, 1L, 1L))
         }
 
     override fun launch(
         context: CoroutineContext,
         block: suspend CoroutineScope.() -> Unit,
     ): TaskHandle {
-        if (!plugin.isEnabled) return CancelledTask
+        if (shuttingDown || !plugin.isEnabled) return CancelledTask
         return CoroutineTask(sessionScope.value.scopeLaunch(context, CoroutineStart.DEFAULT, block))
     }
 
@@ -217,8 +271,6 @@ internal class MannaScheduler(
         return withContext(plugin.regionDispatcher(location)) { block() }
     }
 
-    override suspend fun <T> async(block: () -> T): T = withContext(plugin.asyncDispatcher) { block() }
-
     override fun cancel(handle: TaskHandle) {
         when (handle) {
             is FoliaTask -> handle.task.cancel()
@@ -229,6 +281,11 @@ internal class MannaScheduler(
     }
 
     override fun close() {
+        if (closed) return
+        closed = true
+        shuttingDown = true
+        cleanupThread = null
+        reads.forEach { it.cancel(false) }
         if (sessionScope.isInitialized()) sessionScope.value.cancel("Manna runtime stopped")
     }
 
@@ -263,6 +320,10 @@ internal class MannaScheduler(
                 }
             }
         if (handle === CancelledTask) result.cancel(false)
+        if (handle is CoroutineTask) {
+            handle.job.invokeOnCompletion { if (it is CancellationException) result.cancel(false) }
+            result.whenComplete { _, _ -> if (result.isCancelled) handle.job.cancel() }
+        }
         return result
     }
 

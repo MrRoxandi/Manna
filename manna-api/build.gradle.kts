@@ -45,11 +45,13 @@ publishing {
             maven {
                 name = "mannaApi"
                 setUrl(repo)
-                credentials {
-                    username = providers.gradleProperty("mannaApiRepoUser").orNull
-                        ?: System.getenv("MANNA_REPO_USER")
-                    password = providers.gradleProperty("mannaApiRepoPassword").orNull
-                        ?: System.getenv("MANNA_REPO_PASSWORD")
+                if (url.scheme != "file") {
+                    credentials {
+                        username = providers.gradleProperty("mannaApiRepoUser").orNull
+                            ?: System.getenv("MANNA_REPO_USER")
+                        password = providers.gradleProperty("mannaApiRepoPassword").orNull
+                            ?: System.getenv("MANNA_REPO_PASSWORD")
+                    }
                 }
             }
         }
