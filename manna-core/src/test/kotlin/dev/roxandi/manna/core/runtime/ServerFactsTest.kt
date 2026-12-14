@@ -58,7 +58,7 @@ class ServerFactsTest {
         val steve = server.addPlayer("Steve")
         steve.addAttachment(plugin, "manna.vip", true)
         val facts = FactsCollector(server, clock, serverRandom(7), load) { restartAt }
-        val scheduler = PaperDropScheduler(plugin)
+        val scheduler = MannaScheduler(plugin, folia = false)
         facts.refresh(scheduler).join()
         steve.teleport(Location(nether, 5.0, 70.0, 5.0))
         steve.addAttachment(plugin, "manna.vip", false)

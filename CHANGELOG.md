@@ -8,8 +8,19 @@ All notable changes to Manna are documented here. The format follows
 
 ### Added
 
+- MCCoroutine Folia 2.23.0 behind the internal scheduler: one adapter drives Paper and Folia with the
+  same public `DropScheduler`. `manna-core` owns a coroutine scope per runtime and cancels it on
+  disable or reload; the Paper library loader supplies MCCoroutine and kotlinx-coroutines 1.11.0.
+- One coordinator owns the active drops: everything that changes a drop goes through the global
+  region thread (Paper main thread), while terrain and protection reads run in the region of the
+  point and player effects run on the thread of the player.
+- Per-player container views built from the authoritative drop state. A click is cancelled
+  synchronously, the coordinator reserves the slot exactly once and the winner receives the item on
+  their own thread; a stale confirmation changes nothing and a failed delivery returns the slot.
+  Cleanup and reload close every open view.
 - Regional scheduling for terrain, spawn protection checks and carrier updates. Location sampling
-  reads player positions on their owner threads. Full Folia support is still pending.
+  reads player positions on their owner threads. Full Folia support still needs the manual game
+  scenario on a real Folia server.
 - Vault integration for paid flares and `money{amount=...}` rewards. Flare format 2 defaults to free.
   Reward icons now execute their actions with the player who took them.
 - WorldEdit `paste_schematic` with reverse-order rollback and restart recovery. Database schema 2
@@ -34,9 +45,9 @@ All notable changes to Manna are documented here. The format follows
   module with code has no tests.
 - Konsist architecture tests enforce the module boundaries: no Paper API in the engine and discord modules,
   no direct YAML or expression engine use, plugin APIs only in bridge modules, no CraftBukkit or NMS,
-  clock and randomness only through their abstractions, scheduling only through `PaperDropScheduler`,
-  HTTP only in the discord module, KDoc on the public API, no mutable global state and no `runtime`
-  imports from `domain` code.
+  clock and randomness only through their abstractions, scheduling only through the single
+  `MannaScheduler` adapter, HTTP only in the discord module, KDoc on the public API, no mutable global
+  state and no `runtime` imports from `domain` code.
 - GitHub Actions: lint, tests, architecture tests, coverage with a pull-request comment, build and the
   plugin jar as an artifact; Dependabot for Gradle and GitHub Actions.
 - `LICENSE` (GPL-3.0-or-later), README, changelog, `CODEOWNERS` and editor configuration.

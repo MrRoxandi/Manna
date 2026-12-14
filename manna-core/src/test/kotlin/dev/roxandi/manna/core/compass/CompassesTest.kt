@@ -2,6 +2,7 @@ package dev.roxandi.manna.core.compass
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.TestPlayerDispatch
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.SnapshotCatalog
 import dev.roxandi.manna.core.storage.DropPoint
@@ -78,7 +79,7 @@ class CompassesTest {
     private fun compasses(
         onEnd: String = "next",
         radius: Int = 0,
-    ) = Compasses(server, host, onEnd, radius)
+    ) = Compasses(host, onEnd, radius, TestPlayerDispatch(server))
 
     private fun tracker(index: Int = 0) =
         alex.inventory.contents

@@ -128,6 +128,7 @@ internal class MannaCore(
     load: LoadMeter = LoadMeter.of(plugin.server),
     carrierWorld: CarrierWorld? = null,
     rewards: RewardRunner? = null,
+    schedulerOverride: RuntimeScheduler? = null,
 ) {
     private val logger = plugin.logger
     private val itemResolver = ItemResolver(itemProviders) { logger.warning(it) }
@@ -140,11 +141,45 @@ internal class MannaCore(
     val store = DropStore(database, logger)
     private val flushTicks = (config.storage.flush.ticks).coerceAtLeast(1)
 
-    internal val scheduler: RuntimeScheduler =
-        if (runCatching { Class.forName("io.papermc.paper.threadedregions.RegionizedServer") }.isSuccess) {
-            FoliaDropScheduler(plugin)
-        } else {
-            PaperDropScheduler(plugin)
+    internal val scheduler: RuntimeScheduler = schedulerOverride ?: MannaScheduler(plugin)
+
+    internal val players: PlayerDispatch =
+        object : PlayerDispatch {
+            override fun onCoordinator(task: () -> Unit) = this@MannaCore.onMain(task)
+
+            override fun forPlayer(
+                player: Player,
+                task: () -> Unit,
+            ) {
+                scheduler.forPlayer(player, null, Runnable(task))
+            }
+
+            override fun region(
+                location: Location,
+                task: () -> Unit,
+            ) {
+                if (scheduler.isPaper) task() else scheduler.runAt(location, Runnable(task))
+            }
+
+            override fun online(): List<Player> {
+                val snapshot = facts.sample
+                if (snapshot != null) return snapshot.mapNotNull { plugin.server.getPlayerExact(it.name) }
+                return if (scheduler.isPaper) plugin.server.onlinePlayers.toList() else emptyList()
+            }
+
+            override fun near(
+                point: DropPoint,
+                radius: Double,
+            ): List<Player> = nearNames(point, radius).mapNotNull { plugin.server.getPlayerExact(it) }
+
+            @Suppress("ReturnCount")
+            override fun locationOf(player: Player): Location? {
+                facts.sample?.firstOrNull { it.name == player.name }?.let {
+                    val world = plugin.server.getWorld(it.world) ?: return null
+                    return Location(world, it.x, it.y, it.z)
+                }
+                return if (scheduler.isPaper) player.location else null
+            }
         }
 
     val carriers =
@@ -156,7 +191,7 @@ internal class MannaCore(
             isActive = { manager.find(DropId(it)) != null },
             items = itemResolver,
             models = visuals,
-            region = { at, action -> if (scheduler is FoliaDropScheduler) scheduler.runAt(at, action) else action() },
+            region = { at, action -> if (!scheduler.isPaper) scheduler.runAt(at, action) else action() },
         )
 
     private val schematics = Schematics(plugin.server, scheduler, store, logger, schematicProvider)
@@ -174,6 +209,7 @@ internal class MannaCore(
                     ): StepResult? = manager.input(id, input)
 
                     override fun audit(row: AuditRow) {
+                        if (stopped) return
                         store.audit(listOf(row))
                         if (row.action == "take" && row.player != null) placeholders.taken(row.player, 1)
                     }
@@ -198,6 +234,32 @@ internal class MannaCore(
                     ) {
                         scheduler.runAtLater(location, ticks, task)
                     }
+
+                    override fun onCoordinator(task: () -> Unit) = this@MannaCore.onMain(task)
+
+                    override fun forPlayer(
+                        player: Player,
+                        retired: (() -> Unit)?,
+                        task: () -> Unit,
+                    ) {
+                        scheduler.forPlayer(player, retired, Runnable(task))
+                    }
+
+                    override fun region(
+                        location: Location,
+                        task: () -> Unit,
+                    ) {
+                        if (scheduler.isPaper) task() else scheduler.runAt(location, Runnable(task))
+                    }
+
+                    override fun taken(drop: DropId) {
+                        if (!stopped) manager.save(drop)
+                    }
+
+                    override fun playersNear(
+                        point: DropPoint,
+                        radius: Double,
+                    ): List<String> = nearNames(point, radius)
                 },
             clock = clock,
             rewards = rewards ?: RewardRunner { drop, taker, lines -> actions.reward(drop, taker, lines) },
@@ -226,7 +288,15 @@ internal class MannaCore(
             visuals = carriers::visuals,
         )
 
-    internal val guards = Guards(plugin.server, mobProviders, { manager.find(it) }, logger::warning)
+    internal val guards =
+        Guards(
+            plugin.server,
+            mobProviders,
+            { manager.find(it) },
+            logger::warning,
+            region = { at, task -> if (scheduler.isPaper) task() else scheduler.runAt(at, Runnable(task)) },
+            onCoordinator = { task -> onMain(task) },
+        )
 
     internal val mapMarkers = MapMarkers(maps, logger::warning)
 
@@ -259,6 +329,7 @@ internal class MannaCore(
             logger = logger,
             preparer = loot,
             checks = runtime.checks,
+            owner = { scheduler.isCoordinatorThread() },
             hooks =
                 object : DropHooks {
                     override fun ground(
@@ -311,15 +382,26 @@ internal class MannaCore(
                     id: DropId,
                     input: DropInput,
                 ) = manager.input(id, input)
+
+                override fun onCoordinator(task: () -> Unit) = this@MannaCore.onMain(task)
+
+                override fun forPlayer(
+                    player: Player,
+                    task: () -> Unit,
+                ) {
+                    scheduler.forPlayer(player, null, Runnable(task))
+                }
             },
             clock,
         )
 
     private val facts = FactsCollector(plugin.server, clock, serverRandom(), load, restartAt)
     private var sampling: java.util.concurrent.CompletableFuture<Void>? = null
+    private val listeners = ArrayList<org.bukkit.event.Listener>()
+    private var stopped = false
 
     @Volatile
-    private var playersReady = scheduler is PaperDropScheduler
+    private var playersReady = scheduler.isPaper
 
     internal val conditions =
         Conditions(clock) { logger.warning(it.message) }.also { conditions ->
@@ -331,7 +413,7 @@ internal class MannaCore(
     private val lang =
         Lang(snapshot.trees[MannaCategories.LANG].orEmpty(), snapshot.config.language) { logger.warning(it) }
 
-    internal val bossbars = Bossbars(plugin.server, snapshot.notify, lang)
+    internal val bossbars = Bossbars(snapshot.notify, lang, players)
 
     internal val discord =
         DiscordNotifier(
@@ -383,6 +465,17 @@ internal class MannaCore(
 
                 override fun onMain(task: () -> Unit) = this@MannaCore.onMain(task)
 
+                override fun forPlayer(
+                    player: Player,
+                    task: () -> Unit,
+                ) {
+                    scheduler.forPlayer(player, null, Runnable(task))
+                }
+
+                override fun cancel(drop: ActiveDrop) {
+                    manager.stop(drop.id, "flare_denied")
+                }
+
                 override fun text(key: String) = lang.find(key)
             },
             clock,
@@ -392,7 +485,6 @@ internal class MannaCore(
 
     internal val compasses =
         Compasses(
-            plugin.server,
             object : CompassHost {
                 override val drops get() = manager.drops
 
@@ -402,6 +494,7 @@ internal class MannaCore(
             },
             snapshot.config.compassOnEnd,
             snapshot.config.navRadius,
+            players,
         )
 
     internal val summaries = Summaries(snapshot.notify.values, clock, store, discord)
@@ -447,6 +540,7 @@ internal class MannaCore(
             mapMarkers,
             economy,
             schematics,
+            players,
         )
 
     /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */
@@ -510,13 +604,16 @@ internal class MannaCore(
         plugin.server.pluginManager.registerEvents(openings, plugin)
         plugin.server.pluginManager.registerEvents(flares, plugin)
         plugin.server.pluginManager.registerEvents(guards, plugin)
-        plugin.server.worlds.forEach { guards.adopt(it.entities) }
+        listeners += listOf(carriers, containers, checks, openings, flares, guards)
+        if (scheduler.isPaper) plugin.server.worlds.forEach { guards.adopt(it.entities) }
         schedules.start(scheduleStates)
         runtime.start()
     }
 
     /** Stops the heartbeat, writes every drop and closes the storage within [timeoutMillis] (ARCHITECTURE 3.3). */
     fun stop(timeoutMillis: Long = STOP_TIMEOUT_MILLIS) {
+        if (stopped) return
+        stopped = true
         schematics.stop()
         runtime.stop()
         manager.stopAll()
@@ -524,8 +621,14 @@ internal class MannaCore(
         openings.clear()
         bossbars.clear()
         carriers.clear()
+        listeners.forEach {
+            org.bukkit.event.HandlerList
+                .unregisterAll(it)
+        }
+        listeners.clear()
         store.saveSchedules(schedules.states)
         discord.stop()
+        scheduler.close()
         store.close(timeoutMillis)
     }
 
@@ -554,19 +657,17 @@ internal class MannaCore(
                 when {
                     failure != null -> logger.log(Level.WARNING, "${request.caller}: the point search failed", failure)
                     point == null -> reply("${request.caller}: no point for ${type.id}")
-                    else -> create(type, point, request.caller, force, now, reply)
+                    else -> evaluate(type, point, request.caller, force, now, reply)
                 }
             }
         }
     }
 
     // A chunk answers on the main thread; anything else hops there before it touches the drops.
-    private fun onMain(task: () -> Unit) {
-        if (scheduler is PaperDropScheduler && plugin.server.isPrimaryThread) task() else scheduler.runGlobal(task)
-    }
+    private fun onMain(task: () -> Unit) = scheduler.onCoordinator(task)
 
-    // R-COND-02: the conditions of the type read the spawn context of the point.
-    private fun create(
+    // R-COND-02: the spawn conditions of the point are evaluated in its region, then the coordinator creates the drop.
+    private fun evaluate(
         type: DropType,
         point: DropPoint,
         caller: String,
@@ -574,9 +675,29 @@ internal class MannaCore(
         now: Boolean,
         reply: (String) -> Unit,
     ) {
-        val context = ConditionContext(collect(), spawnFacts(point, caller))
+        val at = plugin.server.getWorld(point.world)?.let { Location(it, point.x, point.y, point.z) }
+        val decide = {
+            val context = ConditionContext(collect(), spawnFacts(point, caller))
+            val holds = force || conditions.all(ConditionKind.SPAWN, type.conditions, context)
+            onMain { create(type, point, caller, holds, now, reply) }
+        }
+        if (at == null) {
+            decide()
+        } else {
+            players.region(at) { decide() }
+        }
+    }
+
+    private fun create(
+        type: DropType,
+        point: DropPoint,
+        caller: String,
+        conditionsHold: Boolean,
+        now: Boolean,
+        reply: (String) -> Unit,
+    ) {
         val result =
-            if (force || conditions.all(ConditionKind.SPAWN, type.conditions, context)) {
+            if (conditionsHold) {
                 manager.create(type, point, caller, now)
             } else {
                 CreateResult.Refused("its conditions do not hold at $point")
@@ -588,6 +709,30 @@ internal class MannaCore(
     }
 
     private fun collect(): ServerFacts = facts.collect(manager.counts())
+
+    @Suppress("ReturnCount")
+    private fun nearNames(
+        point: DropPoint,
+        radius: Double,
+    ): List<String> {
+        val snapshot = facts.sample
+        if (snapshot != null) {
+            return snapshot
+                .filter { it.world == point.world }
+                .filter { distance(it.x - point.x, it.y - point.y, it.z - point.z) <= radius }
+                .map { it.name }
+        }
+        if (!scheduler.isPaper) return emptyList()
+        val world = plugin.server.getWorld(point.world) ?: return emptyList()
+        val center = Location(world, point.x, point.y, point.z)
+        return world.players.filter { it.location.distance(center) <= radius }.map { it.name }
+    }
+
+    private fun distance(
+        dx: Double,
+        dy: Double,
+        dz: Double,
+    ): Double = Math.sqrt(dx * dx + dy * dy + dz * dz)
 
     // R-SCH-05: a formula weight weighs its value on the snapshot; the text keeps the `=` of the config.
     private fun ScheduleDef.withFormulas(): ScheduleDef =
@@ -648,7 +793,7 @@ internal class MannaCore(
         )
 
     private fun refreshPlayers() {
-        if (scheduler is PaperDropScheduler || sampling?.isDone == false) return
+        if (scheduler.isPaper || sampling?.isDone == false) return
         sampling =
             facts.refresh(scheduler).whenComplete { _, failure ->
                 playersReady = failure == null

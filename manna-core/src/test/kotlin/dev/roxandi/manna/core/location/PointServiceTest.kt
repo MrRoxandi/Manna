@@ -83,7 +83,7 @@ class PointServiceTest {
     private fun service(): PointService {
         val scheduler =
             dev.roxandi.manna.core.runtime
-                .PaperDropScheduler(MockBukkit.createMockPlugin())
+                .MannaScheduler(MockBukkit.createMockPlugin(), folia = false)
         return PointService(
             PaperTerrainView(server, scheduler),
             clock,

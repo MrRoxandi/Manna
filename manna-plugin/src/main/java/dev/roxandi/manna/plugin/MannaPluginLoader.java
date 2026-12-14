@@ -23,7 +23,10 @@ public final class MannaPluginLoader implements PluginLoader {
                     "com.zaxxer:HikariCP:7.1.0",
                     "org.xerial:sqlite-jdbc:3.55.0.0",
                     "org.mariadb.jdbc:mariadb-java-client:4.0.0",
-                    "org.postgresql:postgresql:42.7.15");
+                    "org.postgresql:postgresql:42.7.15",
+                    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0",
+                    "com.github.shynixn.mccoroutine:mccoroutine-folia-api:2.23.0",
+                    "com.github.shynixn.mccoroutine:mccoroutine-folia-core:2.23.0");
 
     @Override
     public void classloader(final PluginClasspathBuilder classpathBuilder) {

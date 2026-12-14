@@ -7,6 +7,7 @@ import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.DropText
 import dev.roxandi.manna.core.runtime.IntentApplier
 import dev.roxandi.manna.core.storage.AuditRow
+import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.core.storage.Taken
 import dev.roxandi.manna.engine.domain.ContainerKind
 import dev.roxandi.manna.engine.domain.RevealMode
@@ -21,6 +22,7 @@ import dev.roxandi.manna.engine.machine.StepResult
 import dev.roxandi.manna.engine.reveal.personalShares
 import dev.roxandi.quill.core.Clock
 import dev.roxandi.quill.core.SeededRandom
+import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.Sound
@@ -42,10 +44,14 @@ import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
-/** The inventory of one drop: its own holder, no block (R-PROT-01). */
+/** The inventory of one drop shown to one player: its own holder, no block (R-PROT-01). */
 internal class DropHolder(
     val dropId: DropId,
+    /** The whole inventory is one player's view; only [owner] sees the personal entries. */
+    val player: UUID,
     val owner: String? = null,
 ) : InventoryHolder {
     lateinit var contents: Inventory
@@ -59,7 +65,7 @@ internal interface ContainerHost {
     /** The active drop [id], or null. */
     fun drop(id: DropId): ActiveDrop?
 
-    /** Feeds [input] to the machine of [id], as the drop manager does. */
+    /** Feeds [input] to the machine of [id]; the caller is already on the coordinator thread. */
     fun input(
         id: DropId,
         input: DropInput,
@@ -75,12 +81,37 @@ internal interface ContainerHost {
         details: String,
     )
 
+    /** Runs [task] on the owner thread of the drops (Paper main, Folia global region). */
+    fun onCoordinator(task: () -> Unit)
+
+    /** Runs [task] on the thread that owns [player]; [retired] runs when that thread is gone. */
+    fun forPlayer(
+        player: Player,
+        retired: (() -> Unit)? = null,
+        task: () -> Unit,
+    )
+
+    /** Runs [task] in the region of [location] (a protection or block read). */
+    fun region(
+        location: Location,
+        task: () -> Unit,
+    )
+
     /** Runs [task] after [ticks] ticks, in the region of [location]. */
     fun later(
         location: Location,
         ticks: Long,
         task: () -> Unit,
     )
+
+    /** Persists the state of [drop] after a confirmed take (R-PERS-01). */
+    fun taken(drop: DropId)
+
+    /** The names of the players within [radius] of [point], from the last world snapshot. */
+    fun playersNear(
+        point: DropPoint,
+        radius: Double,
+    ): List<String>
 }
 
 /** Runs the actions of a taken reward (R-LOOT-06); the action host arrives with P1-08. */
@@ -93,9 +124,10 @@ internal fun interface RewardRunner {
 }
 
 /**
- * The `virtual` containers of the active drops (R-PROT-01…08): a shared inventory per drop, created when someone opens
- * it and filled from the state of the drop, so a restart shows what was revealed and not taken (R-PERS-02). Every click
- * in it is cancelled; an allowed take that passes the limits is moved to the player by the server (R-PROT-02).
+ * The `virtual` containers of the active drops (R-PROT-01…08). The authoritative slot of a drop stays in its state; a
+ * player sees a private view built on their own thread (R-PROT-02, S-05). A click is cancelled synchronously, the
+ * coordinator reserves the slot without suspending, the winner receives the item on their thread, and the confirmation
+ * is applied once. A stale callback or a second click finds the slot reserved or taken and changes nothing.
  */
 @Suppress("TooManyFunctions") // one handler per intent and per inventory event
 internal class VirtualContainers(
@@ -108,7 +140,7 @@ internal class VirtualContainers(
     private val rewards: RewardRunner,
 ) : IntentApplier,
     Listener {
-    private val holders = HashMap<DropId, MutableMap<String?, DropHolder>>()
+    private val views = ConcurrentHashMap<DropId, ConcurrentHashMap<UUID, DropHolder>>()
     private val scattered = ScatteredItems(server, items)
     private val limiters = HashMap<DropId, TakeLimiter>()
     private val anomalies =
@@ -116,14 +148,25 @@ internal class VirtualContainers(
             host.anomaly(drop, player, flag, details)
         }
 
+    /** The view of [id] that is already open; a bridge container and a cleaned-up drop have none. */
+    @Suppress("ReturnCount")
     fun inventory(
         id: DropId,
         owner: String? = null,
-    ): Inventory? = holders[id]?.get(owner)?.contents
+    ): Inventory? {
+        val existing = views[id] ?: return null
+        if (owner != null) return existing.values.firstOrNull { it.owner == owner }?.contents
+        return existing.values.firstOrNull()?.contents
+    }
 
     fun restore(drop: ActiveDrop) {
         if (drop.type.reveal.mode == RevealMode.SCATTER) {
-            drop.state.revealedSlots.forEach { (slot, entry) -> scattered.put(drop, slot, entry.step.itemIndex) }
+            val point = drop.point
+            val at = server.getWorld(point.world)?.let { Location(it, point.x, point.y, point.z) }
+            if (at == null) return
+            host.region(at) {
+                drop.state.revealedSlots.forEach { (slot, entry) -> scattered.put(drop, slot, entry.step.itemIndex) }
+            }
         }
     }
 
@@ -136,25 +179,47 @@ internal class VirtualContainers(
         if (personal && intents.any { it is Intent.FireEvent && it.event == "opened" }) {
             assign(drop)
         }
+        var changed = false
         intents.forEach { intent ->
             when (intent) {
-                is Intent.OpenContainerFor -> open(drop, intent.player)
-                is Intent.PutItem -> put(drop, intent.slot, intent.lootIndex)
-                is Intent.AllowTake -> give(drop, intent.player, intent.slot)
-                is Intent.DenyTake -> refuse(intent.player)
-                Intent.Cleanup -> close(drop.id)
-                else -> Unit
+                is Intent.OpenContainerFor -> {
+                    open(drop, intent.player)
+                }
+
+                is Intent.PutItem -> {
+                    put(drop, intent.slot, intent.lootIndex)
+                    changed = true
+                }
+
+                is Intent.AllowTake -> {
+                    reserveAndDeliver(drop, intent.player, intent.slot)
+                    changed = true
+                }
+
+                is Intent.DenyTake -> {
+                    refuse(intent.player)
+                }
+
+                Intent.Cleanup -> {
+                    close(drop.id)
+                }
+
+                else -> {}
             }
         }
+        if (changed) refresh(drop)
     }
 
     private fun assign(drop: ActiveDrop) {
         val loot = drop.loot ?: return
-        val point = drop.point
-        val world = server.getWorld(point.world) ?: return
-        val center = Location(world, point.x, point.y, point.z)
-        val players = world.players.filter { it.location.distance(center) <= drop.type.reveal.nearRadius }
-        assignPersonal(drop, loot, players.map { it.uniqueId.toString() })
+        val players =
+            host
+                .playersNear(
+                    drop.point,
+                    drop.type.reveal.nearRadius
+                        .toDouble(),
+                ).mapNotNull { server.getPlayerExact(it)?.uniqueId?.toString() }
+        assignPersonal(drop, loot, players)
     }
 
     fun assignPersonal(
@@ -167,33 +232,52 @@ internal class VirtualContainers(
     }
 
     /** Opens the container of [drop] for [player], as a later click on the crate does (R-OPEN-06). */
+    @Suppress("ReturnCount")
     fun open(
         drop: ActiveDrop,
         player: String,
     ) {
         val viewer = server.getPlayerExact(player) ?: return
         val mode = drop.type.reveal.mode
+        if (mode == RevealMode.SCATTER) return
         val owner = viewer.uniqueId.toString().takeIf { mode == RevealMode.PERSONAL }
-        val eligible = owner == null || drop.loot?.items?.any { it.owner == owner } == true
+        if (owner != null && drop.loot?.items?.none { it.owner == owner } == true) return
         val point = drop.point
-        val at = Location(server.getWorld(point.world), point.x, point.y, point.z)
-        // R-BRG-02: `manna-open` of the region says whether the crate may be opened here.
-        if (mode == RevealMode.SCATTER || !eligible) return
-        if (protections.canOpen(at)) {
-            viewer.openInventory(holder(drop, owner).contents)
-        } else {
-            host.input(drop.id, DropInput.TakeAttempt(player, 0, "open", clock.nowMillis, "region"))
+        val at = server.getWorld(point.world)?.let { Location(it, point.x, point.y, point.z) } ?: return
+        // R-BRG-02: `manna-open` of the region says whether the crate may be opened here; the read is a region read.
+        host.region(at) {
+            if (protections.canOpen(at)) {
+                show(drop, viewer, owner)
+            } else {
+                host.onCoordinator {
+                    host.input(drop.id, DropInput.TakeAttempt(player, 0, "open", clock.nowMillis, "region"))
+                }
+            }
+        }
+    }
+
+    private fun show(
+        drop: ActiveDrop,
+        viewer: Player,
+        owner: String?,
+    ) {
+        val snapshot = snapshot(drop, owner)
+        val title = DropText.render(drop.type.container.title, drop, clock.nowMillis)
+        host.forPlayer(viewer) {
+            val holder = holder(drop, viewer.uniqueId, owner, snapshot, title)
+            fill(holder, snapshot)
+            viewer.openInventory(holder.contents)
         }
     }
 
     /** Closes every container, as the server stops (ARCHITECTURE 3.3); the loot stays in the database. */
     fun clear() {
-        holders.keys.toList().forEach(::close)
+        views.keys.toList().forEach(::close)
         scattered.clear()
     }
 
     // R-PROT-02…04: nothing moves in the container by itself; an allowed take is carried out by the server.
-    @Suppress("ReturnCount") // each guard is one rule of R-PROT-02…04
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // each guard is one rule of R-PROT-02…04
     @EventHandler(priority = EventPriority.LOWEST)
     fun onClick(event: InventoryClickEvent) {
         val holder = event.view.topInventory.holder as? DropHolder
@@ -209,13 +293,19 @@ internal class VirtualContainers(
         }
         event.isCancelled = true
         val player = event.whoClicked as? Player ?: return
+        if (holder.player != player.uniqueId) return
         if (holder.owner != null && holder.owner != player.uniqueId.toString()) return
-        val drop = host.drop(holder.dropId) ?: return
+        val drop = host.drop(holder.dropId)
+        if (drop == null) {
+            host.onCoordinator { close(holder.dropId) }
+            return
+        }
         val kind = takeKind(event.click, event.action, event.cursor) ?: return
         if (kind !in drop.type.container.takeClicks) return
-        val stack = event.currentItem
-        if (stack == null || stack.isEmpty || LootItems.isPlaceholder(stack)) return
-        take(drop, player, event.slot, kind)
+        val slot = event.slot
+        val shown = drop.state.revealedSlots[slot] ?: return
+        if (LootItems.isPlaceholder(event.currentItem) || event.currentItem?.isEmpty != false) return
+        host.onCoordinator { take(drop, player.uniqueId, player.name, slot, shown.step.itemIndex, kind) }
     }
 
     // R-PROT-03: dragging never touches the container.
@@ -229,7 +319,10 @@ internal class VirtualContainers(
     @EventHandler
     fun onClose(event: InventoryCloseEvent) {
         val holder = event.inventory.holder as? DropHolder ?: return
-        host.input(holder.dropId, DropInput.ContainerClosed(event.player.name, clock.nowMillis))
+        if ((event.view.topInventory.holder as? DropHolder) !== holder) return
+        host.onCoordinator {
+            host.input(holder.dropId, DropInput.ContainerClosed(event.player.name, clock.nowMillis))
+        }
     }
 
     // R-PROT-07: a marked item outside its container is a dupe attempt; it is removed and journaled.
@@ -258,8 +351,13 @@ internal class VirtualContainers(
         val target = scattered[event.item]
         if (target != null) {
             val player = event.entity as? Player
-            val drop = host.drop(target.drop)
-            if (player != null && drop != null) take(drop, player, target.slot, "pickup")
+            val drop = target.drop
+            if (player != null) {
+                host.onCoordinator {
+                    val live = host.drop(drop) ?: return@onCoordinator
+                    take(live, player.uniqueId, player.name, target.slot, target.index, "pickup")
+                }
+            }
         } else {
             event.item.remove()
             suspect(origin, event.entity.name, stack)
@@ -299,69 +397,178 @@ internal class VirtualContainers(
         host.audit(AuditRow(dropId, player, "dupe", "${stack.type.key} from $origin", clock.nowMillis, DUPE_SUSPECT))
     }
 
-    // R-PROT-05: the limits come first; the machine then says whether the slot still holds the item (R-PROT-06).
+    // R-PROT-05, R-PROT-06: limits and reservation happen on the coordinator, without a suspension between the check
+    // and the reservation, so exactly one request wins a slot.
+    @Suppress("ReturnCount")
     private fun take(
         drop: ActiveDrop,
-        player: Player,
+        player: UUID,
+        name: String,
         slot: Int,
+        index: Int,
         kind: String,
     ) {
+        if (drop.state.isEnded) return
+        val current = drop.state.revealedSlots[slot] ?: return
+        if (current.step.itemIndex != index) return
+        if (index in drop.takenBy || drop.reservedBy(index) != null) return
+        val owner = drop.ownerOf(index)
+        if (drop.type.reveal.mode == RevealMode.PERSONAL && owner != player.toString()) return
         val now = clock.nowMillis
-        val shown = drop.state.revealedSlots[slot]?.revealedAt ?: now
+        val shown = current.revealedAt
         val limiter = limiters.getOrPut(drop.id) { TakeLimiter(limit(drop)) }
-        val decision = limiter.check(player.name, now, shown)
+        val decision = limiter.check(name, now, shown)
         val refused = (decision as? TakeDecision.Deny)?.reason?.key
         if (refused != null) {
-            host.audit(AuditRow(drop.id.value, player.name, "deny", "slot $slot: $refused", now))
-            anomalies.denied(drop.id, player.name, now)
+            host.audit(AuditRow(drop.id.value, name, "deny", "slot $slot: $refused", now))
+            anomalies.denied(drop.id, name, now)
         }
-        val result = host.input(drop.id, DropInput.TakeAttempt(player.name, slot, kind, now, refused)) ?: return
-        if (result.intents.any { it is Intent.AllowTake && it.player == player.name && it.slot == slot }) {
-            limiter.record(player.name, now)
-            anomalies.take(drop.id, player.name, now - shown, now)
+        val result =
+            host.input(
+                drop.id,
+                DropInput.TakeAttempt(name, slot, kind, now, refused),
+            ) ?: return
+        if (result.intents.any { it is Intent.AllowTake && it.player == name && it.slot == slot }) {
+            limiter.record(name, now)
+            anomalies.take(drop.id, name, now - shown, now)
         }
     }
 
-    // R-PROT-06: the slot is cleared and the entry marked taken before the player gets the item, in one task.
-    @Suppress("ReturnCount") // a slot, a mark or a player that is gone ends the take where it is
-    private fun give(
+    // The machine allowed the take and already removed the slot; the plan still knows which entry it held.
+    @Suppress("ReturnCount")
+    private fun reserveAndDeliver(
         drop: ActiveDrop,
         name: String,
         slot: Int,
     ) {
-        val player = server.getPlayerExact(name) ?: return
-        val stack = removeStack(drop, player, slot) ?: return
-        val origin = LootItems.origin(stack) ?: return
-        val index = origin.substringAfter(':').toInt()
-        val now = clock.nowMillis
-        drop.takenBy[index] = Taken(name, now)
-        host.audit(AuditRow(drop.id.value, name, "take", "${stack.type.key} x${stack.amount}", now))
-        if (LootItems.isReward(stack)) {
-            drop.loot
-                ?.items
-                ?.getOrNull(index)
-                ?.reward
-                ?.let { rewards.run(drop, player, it) }
+        val step = drop.context.revealSteps.firstOrNull { it.slot == slot } ?: return
+        val index = step.itemIndex
+        val viewer = server.getPlayerExact(name)
+        if (viewer == null) {
+            drop.restoreSlot(step, clock.nowMillis, name)
+            host.taken(drop.id)
+            refresh(drop)
             return
         }
-        player.inventory
-            .addItem(LootItems.released(stack))
-            .values
-            .forEach { rest -> dropAtFeet(player, rest) }
+        val token = drop.reserve(index) ?: return
+        val item = drop.loot?.items?.getOrNull(index)
+        if (item == null) {
+            drop.release(index, token)
+            drop.restoreSlot(step, clock.nowMillis, name)
+            host.taken(drop.id)
+            refresh(drop)
+            return
+        }
+        val stack = LootItems.stack(drop.id.value, item, items)
+        val point = drop.point
+        if (drop.type.reveal.mode == RevealMode.SCATTER) {
+            val at = server.getWorld(point.world)?.let { Location(it, point.x, point.y, point.z) }
+            if (at == null) {
+                drop.release(index, token)
+                return
+            }
+            host.region(at) {
+                scattered.remove(drop.id, slot)?.remove()
+                host.onCoordinator { deliver(drop, viewer, name, slot, index, token, item, stack) }
+            }
+            return
+        }
+        deliver(drop, viewer, name, slot, index, token, item, stack)
     }
 
-    private fun removeStack(
+    /**
+     * The load test takes a slot without a client: the reservation and the confirmation are the real ones, only the
+     * inventory transfer is skipped because there is no player to receive it.
+     */
+    @Suppress("ReturnCount")
+    fun takeWithoutPlayer(
         drop: ActiveDrop,
-        player: Player,
+        name: String,
         slot: Int,
-    ): ItemStack? {
-        if (drop.type.reveal.mode == RevealMode.SCATTER) return scattered.take(drop.id, slot)
-        val owner = player.uniqueId.toString().takeIf { drop.type.reveal.mode == RevealMode.PERSONAL }
-        val inventory = holders[drop.id]?.get(owner)?.contents
-        return inventory?.getItem(slot)?.also { inventory.setItem(slot, null) }
+    ): Boolean {
+        val step = drop.context.revealSteps.firstOrNull { it.slot == slot } ?: return false
+        val index = step.itemIndex
+        val token = drop.reserve(index) ?: return false
+        confirm(drop, index, token, name, delivered = true)
+        return true
     }
 
-    // R-PROT-02: what does not fit lies at the feet, the player's own for five seconds.
+    @Suppress("TooGenericExceptionCaught") // an inventory may throw a runtime failure after it changed
+    private fun deliver(
+        drop: ActiveDrop,
+        viewer: Player,
+        name: String,
+        slot: Int,
+        index: Int,
+        token: String,
+        item: LootItem,
+        stack: ItemStack,
+    ) {
+        host.forPlayer(
+            viewer,
+            retired = { host.onCoordinator { confirm(drop, index, token, name, delivered = false) } },
+        ) {
+            views[drop.id]?.get(viewer.uniqueId)?.contents?.setItem(slot, null)
+            if (item.reward != null) {
+                rewards.run(drop, viewer, item.reward)
+                host.onCoordinator { confirm(drop, index, token, name, delivered = true) }
+                return@forPlayer
+            }
+            val leftover =
+                try {
+                    viewer.inventory.addItem(LootItems.released(stack))
+                } catch (failure: RuntimeException) {
+                    host.audit(
+                        AuditRow(
+                            drop.id.value,
+                            name,
+                            "delivery_error",
+                            "${stack.type.key} x${stack.amount}: ${failure.message}",
+                            clock.nowMillis,
+                        ),
+                    )
+                    // The inventory may have changed before the failure: keep the entry taken, never repeat it.
+                    host.onCoordinator { confirm(drop, index, token, name, delivered = true) }
+                    return@forPlayer
+                }
+            leftover.values.forEach { dropAtFeet(viewer, it) }
+            host.onCoordinator { confirm(drop, index, token, name, delivered = true) }
+        }
+    }
+
+    // The one confirmation of a reservation: a second or stale one finds no reservation and changes nothing.
+    private fun confirm(
+        drop: ActiveDrop,
+        index: Int,
+        token: String,
+        name: String,
+        delivered: Boolean,
+    ) {
+        if (!drop.confirm(index, token)) return
+        if (!delivered) {
+            drop.context.revealSteps.firstOrNull { it.itemIndex == index }?.let { step ->
+                drop.restoreSlot(step, clock.nowMillis, name)
+                host.taken(drop.id)
+            }
+            refresh(drop)
+            return
+        }
+        val now = clock.nowMillis
+        drop.takenBy[index] = Taken(name, now)
+        val item = drop.loot?.items?.getOrNull(index)
+        host.audit(
+            AuditRow(
+                drop.id.value,
+                name,
+                "take",
+                "${item?.label ?: "reward"} x${item?.amount ?: 1}",
+                now,
+            ),
+        )
+        host.taken(drop.id)
+        refresh(drop)
+    }
+
     private fun dropAtFeet(
         player: Player,
         stack: ItemStack,
@@ -372,7 +579,11 @@ internal class VirtualContainers(
     }
 
     private fun refuse(player: String) {
-        server.getPlayerExact(player)?.let { it.playSound(it.location, Sound.ENTITY_VILLAGER_NO, 1f, 1f) }
+        server.getPlayerExact(player)?.let { viewer ->
+            host.forPlayer(viewer) {
+                viewer.playSound(viewer.location, Sound.ENTITY_VILLAGER_NO, 1f, 1f)
+            }
+        }
     }
 
     private fun put(
@@ -380,66 +591,71 @@ internal class VirtualContainers(
         slot: Int,
         lootIndex: Int,
     ) {
-        when (drop.type.reveal.mode) {
-            RevealMode.SCATTER -> {
-                scattered.put(drop, slot, lootIndex)
-            }
-
-            RevealMode.PERSONAL -> {
-                val owner = drop.ownerOf(lootIndex) ?: return
-                holders[drop.id]?.get(owner)?.let { place(drop, it.contents, slot, lootIndex) }
-            }
-
-            else -> {
-                place(drop, holder(drop, null).contents, slot, lootIndex)
+        if (drop.type.reveal.mode == RevealMode.SCATTER) {
+            val point = drop.point
+            server.getWorld(point.world)?.let { Location(it, point.x, point.y, point.z) }?.let { at ->
+                host.region(at) { scattered.put(drop, slot, lootIndex) }
             }
         }
     }
 
-    private fun place(
-        drop: ActiveDrop,
-        inventory: Inventory,
-        slot: Int,
-        lootIndex: Int,
-    ) {
-        val item = drop.loot?.items?.getOrNull(lootIndex) ?: return
-        if (slot in 0 until inventory.size) inventory.setItem(slot, LootItems.stack(drop.id.value, item, items))
-    }
-
-    internal fun holder(
+    // The view of a player is a projection of the state: shared entries for everyone, personal entries for the owner.
+    private fun snapshot(
         drop: ActiveDrop,
         owner: String?,
-    ): DropHolder =
-        holders.getOrPut(drop.id, ::HashMap).getOrPut(owner) {
-            val holder = DropHolder(drop.id, owner)
-            val title = DropText.render(drop.type.container.title, drop, clock.nowMillis)
-            holder.contents = server.createInventory(holder, drop.type.container.rows * SLOTS_PER_ROW, title)
-            fill(drop, holder)
-            holder
-        }
-
-    // The inventory is built from the state: the placeholders of the plan, then what is revealed and not taken.
-    private fun fill(
-        drop: ActiveDrop,
-        holder: DropHolder,
-    ) {
-        val inventory = holder.contents
-        val placeholder = LootItems.placeholder(drop.type.reveal.placeholders)
-        if (placeholder != null) {
-            drop.loot?.placeholders?.filter { it in 0 until inventory.size }?.forEach {
-                inventory.setItem(
-                    it,
-                    placeholder,
-                )
-            }
-        }
+    ): List<Pair<Int, ItemStack?>> {
+        val inventorySize = drop.type.container.rows * SLOTS_PER_ROW
+        val slots = HashMap<Int, ItemStack?>()
+        drop.loot
+            ?.placeholders
+            ?.filter { it in 0 until inventorySize }
+            ?.forEach { slots[it] = LootItems.placeholder(drop.type.reveal.placeholders) }
         drop.state.revealedSlots.forEach { (slot, revealed) ->
             val index = revealed.step.itemIndex
-            if (holder.owner == null || drop.ownerOf(index) == holder.owner) {
-                place(drop, inventory, slot, index)
+            if (slot !in 0 until inventorySize) return@forEach
+            if (owner != null && drop.ownerOf(index) != owner) return@forEach
+            if (index in drop.takenBy || drop.reservedBy(index) != null) return@forEach
+            val item = drop.loot?.items?.getOrNull(index) ?: return@forEach
+            slots[slot] = LootItems.stack(drop.id.value, item, items)
+        }
+        return slots.entries.map { it.key to it.value }
+    }
+
+    private fun refresh(drop: ActiveDrop) {
+        val holder = views[drop.id] ?: return
+        holder.forEach { (uuid, view) ->
+            val snapshot = snapshot(drop, view.owner)
+            val player = server.getPlayer(uuid)
+            if (player == null) {
+                fill(view, snapshot)
+            } else {
+                host.forPlayer(player) { fill(view, snapshot) }
             }
         }
     }
+
+    private fun fill(
+        holder: DropHolder,
+        snapshot: List<Pair<Int, ItemStack?>>,
+    ) {
+        val inventory = holder.contents
+        for (slot in 0 until inventory.size) inventory.setItem(slot, null)
+        snapshot.forEach { (slot, stack) -> if (slot in 0 until inventory.size) inventory.setItem(slot, stack) }
+    }
+
+    private fun holder(
+        drop: ActiveDrop,
+        player: UUID,
+        owner: String?,
+        snapshot: List<Pair<Int, ItemStack?>> = snapshot(drop, owner),
+        title: Component = DropText.render(drop.type.container.title, drop, clock.nowMillis),
+    ): DropHolder =
+        views.getOrPut(drop.id) { ConcurrentHashMap() }.getOrPut(player) {
+            val holder = DropHolder(drop.id, player, owner)
+            holder.contents = server.createInventory(holder, drop.type.container.rows * SLOTS_PER_ROW, title)
+            fill(holder, snapshot)
+            holder
+        }
 
     private fun ActiveDrop.ownerOf(index: Int) = loot?.items?.getOrNull(index)?.owner
 
@@ -447,11 +663,16 @@ internal class VirtualContainers(
         limiters -= id
         anomalies.forget(id)
         scattered.close(id)
-        holders.remove(id)?.values?.forEach { holder ->
+        views.remove(id)?.forEach { (_, holder) ->
             holder.contents.viewers
+                .filterIsInstance<Player>()
                 .toList()
-                .forEach { it.closeInventory() }
+                .forEach { viewer -> host.forPlayer(viewer) { viewer.closeInventory() } }
         }
+        val drop = host.drop(id)
+        val point = drop?.point
+        val at = point?.let { server.getWorld(it.world)?.let { world -> Location(world, it.x, it.y, it.z) } }
+        if (at != null) host.region(at) { scattered.close(id) } else scattered.close(id)
     }
 
     private fun limit(drop: ActiveDrop): TakeLimit {

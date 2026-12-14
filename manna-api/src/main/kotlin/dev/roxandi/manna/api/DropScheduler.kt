@@ -6,8 +6,8 @@ import org.bukkit.Location
  * Runs work in the region that owns a location: the only way the runtime touches the world
  * (ARCHITECTURE section 6).
  *
- * A Paper implementation follows in v0.1 and a Folia one replaces it without changing callers, so
- * nothing outside the implementation may schedule its own tasks.
+ * One internal adapter implements it with MCCoroutine Folia for both platforms, so nothing outside
+ * the adapter may schedule its own tasks.
  */
 public interface DropScheduler {
     /** Runs [task] on the region thread that owns [location]. */

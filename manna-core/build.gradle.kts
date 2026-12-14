@@ -11,8 +11,9 @@ dependencies {
     implementation(libs.cloud.paper)
 
     compileOnly(libs.paper.api)
-    // Storage: Exposed DSL over HikariCP; SQLite by default, MariaDB and PostgreSQL by config.
-    // Loaded at runtime by the Paper library loader, not shaded.
+    // MCCoroutine and coroutines are supplied by the plugin loader at runtime, never shaded into manna-core.
+    compileOnly(libs.mccoroutine.folia.api)
+    compileOnly(libs.kotlinx.coroutines.core)
     compileOnly(libs.exposed.core)
     compileOnly(libs.exposed.jdbc)
     compileOnly(libs.hikaricp)
@@ -24,6 +25,9 @@ dependencies {
     testImplementation(libs.paper.api)
     testImplementation(libs.mockbukkit)
     testImplementation(libs.mockk)
+    testImplementation(libs.mccoroutine.folia.api)
+    testImplementation(libs.mccoroutine.folia.core)
+    testImplementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.kotest.property)
     testImplementation(libs.exposed.core)
     testImplementation(libs.exposed.jdbc)

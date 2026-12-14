@@ -120,18 +120,27 @@ class ArchitectureTest {
 
     @Test
     @Tag("R-ARCH-07")
-    fun `scheduling goes through the platform drop schedulers`() {
+    fun `scheduling goes through the single MCCoroutine adapter`() {
         val violations =
             mainFiles().flatMap { file ->
-                val forbidden =
-                    when (file.name.removeSuffix(".kt")) {
-                        "PaperDropScheduler" -> FOLIA_CALLS
-                        "FoliaDropScheduler" -> SCHEDULER_CALLS
-                        else -> SCHEDULER_CALLS + FOLIA_CALLS
+                val adapter = file.name.removeSuffix(".kt") == "MannaScheduler"
+                val forbidden = if (adapter) emptyList() else SCHEDULER_CALLS + FOLIA_CALLS
+                val coroutines =
+                    file.imports
+                        .filter {
+                            it.name.startsWith("kotlinx.coroutines") ||
+                                it.name.startsWith("com.github.shynixn.mccoroutine")
+                        }.filterNot { adapter }
+                        .map { it.name }
+                val scopes =
+                    if (adapter) {
+                        emptyList()
+                    } else {
+                        listOf("GlobalScope", "CoroutineScope(").filter { file.hasCode(it) }
                     }
-                forbidden.filter { file.hasCode(it) }.map { "${file.path}: $it" }
+                (forbidden.filter { file.hasCode(it) } + coroutines + scopes).map { "${file.path}: $it" }
             }
-        withClue(rule(7, "scheduler calls belong to the corresponding platform drop scheduler")) {
+        withClue(rule(7, "scheduler calls and coroutine scopes belong to the MannaScheduler adapter")) {
             violations.shouldBeEmpty()
         }
     }

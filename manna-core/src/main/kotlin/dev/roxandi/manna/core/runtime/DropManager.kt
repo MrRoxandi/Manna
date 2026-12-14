@@ -23,6 +23,8 @@ import dev.roxandi.manna.engine.machine.DropState
 import dev.roxandi.manna.engine.machine.EndReason
 import dev.roxandi.manna.engine.machine.Intent
 import dev.roxandi.manna.engine.machine.MachineContext
+import dev.roxandi.manna.engine.machine.RevealStep
+import dev.roxandi.manna.engine.machine.RevealedItem
 import dev.roxandi.manna.engine.machine.StepResult
 import dev.roxandi.manna.engine.schedule.ScheduleEngine
 import dev.roxandi.quill.actions.HandlerSet
@@ -56,6 +58,10 @@ internal class ActiveDrop(
     /** Who took each loot index and when (R-PROT-06). */
     val takenBy: MutableMap<Int, Taken> = HashMap()
 
+    /** The reservations in flight, by loot index: a slot has one winner and one delivery (S-05). */
+    private val reserved = HashMap<Int, String>()
+    private var tokens = 0L
+
     /** The `on:` handlers of the type the drop was born with; set when a reload hands the drop to a new core. */
     var handlers: HandlerSet? = null
 
@@ -66,6 +72,54 @@ internal class ActiveDrop(
     fun prepare(prepared: PreparedLoot) {
         loot = prepared
         context = context.copy(lootTotal = prepared.items.size, revealSteps = prepared.steps)
+    }
+
+    /** The token of the delivery that reserved [index], or null when it is free. */
+    fun reservedBy(index: Int): String? = reserved[index]
+
+    /** Reserves [index] for one delivery; a second request for the same index gets null (S-05). */
+    fun reserve(index: Int): String? {
+        if (index in takenBy || index in reserved) return null
+        val token = "${id.value}:${tokens++}"
+        reserved[index] = token
+        return token
+    }
+
+    /** Applies the one confirmation of [token]; a stale token changes nothing. */
+    fun confirm(
+        index: Int,
+        token: String,
+    ): Boolean {
+        if (reserved[index] != token) return false
+        reserved -= index
+        return true
+    }
+
+    fun release(
+        index: Int,
+        token: String,
+    ) {
+        if (reserved[index] == token) reserved -= index
+    }
+
+    /** The reserved entries are still owed to a player: the sweep keeps them out of the leftover. */
+    fun pending(): Set<Int> = reserved.keys
+
+    /** Puts [step] back after a delivery that never reached the player (S-05). */
+    fun restoreSlot(
+        step: RevealStep,
+        revealedAt: Long,
+        player: String,
+    ) {
+        state =
+            state.copy(
+                revealedSlots = state.revealedSlots + (step.slot to RevealedItem(step, revealedAt)),
+                taken = (state.taken - 1).coerceAtLeast(0),
+                takenBy =
+                    (state.takenBy[player] ?: 0).let { count ->
+                        if (count <= 1) state.takenBy - player else state.takenBy + (player to count - 1)
+                    },
+            )
     }
 
     fun stored(savedAt: Long): StoredDrop =
@@ -140,6 +194,8 @@ internal class DropManager(
     private val preparer: LootPreparer = LootPreparer(emptyMap()),
     private val checks: SpreadChecks<DropId>? = null,
     private val hooks: DropHooks = object : DropHooks {},
+    /** The single writer check: every entry point that changes a drop must be on the coordinator thread. */
+    private val owner: () -> Boolean = { true },
 ) {
     private val carried = HashMap<String, MutableList<Carried>>()
 
@@ -163,6 +219,7 @@ internal class DropManager(
         skipAnnounce: Boolean = false,
         pay: () -> Boolean = { true },
     ): CreateResult {
+        requireOwner()
         val now = clock.nowMillis
         refusal(type, now)?.let { return CreateResult.Refused(it) }
         val id = newId(type.id, now)
@@ -208,6 +265,12 @@ internal class DropManager(
         input: DropInput,
     ): StepResult? = active[id]?.let { step(it, input) }
 
+    /** Writes [id] now, after a confirmed take (R-PERS-01). */
+    fun save(id: DropId) {
+        val drop = active[id] ?: return
+        store.saveNow(drop.stored(clock.nowMillis))
+    }
+
     /** Ends [id] with [reason], as `/manna stop` does; [keepLoot] carries the rest over. */
     fun stop(
         id: DropId,
@@ -229,6 +292,7 @@ internal class DropManager(
         stored: List<StoredDrop>,
         pinned: Map<String, ActiveDrop> = emptyMap(),
     ) {
+        requireOwner()
         val now = clock.nowMillis
         stored.forEach { saved ->
             // R-DROP-09: a drop of a reload keeps the type it was born with, even one the content no longer has.
@@ -280,6 +344,7 @@ internal class DropManager(
      * other one is written as it is.
      */
     fun stopAll() {
+        requireOwner()
         val now = clock.nowMillis
         active.values.toList().forEach { drop ->
             if (drop.type.persist) store.save(drop.stored(now)) else step(drop, DropInput.ServerStopping(now))
@@ -339,6 +404,7 @@ internal class DropManager(
         drop: ActiveDrop,
         input: DropInput,
     ): StepResult {
+        requireOwner()
         val before = drop.state.phase
         val result = rollIfLanding(drop, input)
         drop.state = result.state
@@ -406,7 +472,7 @@ internal class DropManager(
                 typeId = drop.type.id,
                 looted = if (reason == EndReason.LOOTED) 1 else 0,
                 expired = if (reason == EndReason.EXPIRED) 1 else 0,
-                itemsTaken = drop.takenBy.values.count { !it.player.startsWith(GONE) },
+                itemsTaken = drop.takenBy.values.count { !it.player.startsWith(GONE) } + drop.pending().size,
             ),
         )
     }
@@ -421,7 +487,7 @@ internal class DropManager(
             drop.loot
                 ?.items
                 .orEmpty()
-                .filter { it.index !in drop.takenBy }
+                .filter { it.index !in drop.takenBy && it.index !in drop.pending() }
         if (left.isEmpty()) return
         when (if (drop.keepLoot) Leftover.CARRY_OVER else drop.type.leftover) {
             Leftover.DISCARD -> {
@@ -453,6 +519,10 @@ internal class DropManager(
             lootedDay = today
             lootedToday.clear()
         }
+    }
+
+    private fun requireOwner() {
+        check(owner()) { "DropManager state must change only on the coordinator thread" }
     }
 
     private fun newId(

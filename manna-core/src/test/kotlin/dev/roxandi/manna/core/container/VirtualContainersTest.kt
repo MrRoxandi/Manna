@@ -55,6 +55,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+@Suppress("LargeClass") // one test class holds the whole container contract of R-PROT and S-05
 class VirtualContainersTest {
     private lateinit var server: ServerMock
     private lateinit var containers: VirtualContainers
@@ -66,6 +67,7 @@ class VirtualContainersTest {
     private val results = mutableListOf<StepResult>()
     private val audit = mutableListOf<AuditRow>()
     private val later = mutableListOf<() -> Unit>()
+    private var retireNext = false
     private val anomalies = mutableListOf<String>()
     private val rewards = mutableListOf<Pair<String, List<String>>>()
     private val catalog = SnapshotCatalog(EXAMPLES_COMPILED.snapshot!!, EXAMPLES_COMPILED.handlers)
@@ -107,6 +109,31 @@ class VirtualContainersTest {
             ) {
                 later += task
             }
+
+            override fun onCoordinator(task: () -> Unit) = task()
+
+            override fun forPlayer(
+                player: org.bukkit.entity.Player,
+                retired: (() -> Unit)?,
+                task: () -> Unit,
+            ) {
+                if (retireNext) retired?.invoke() else task()
+            }
+
+            override fun region(
+                location: Location,
+                task: () -> Unit,
+            ) = task()
+
+            override fun taken(drop: DropId) = Unit
+
+            override fun playersNear(
+                point: DropPoint,
+                radius: Double,
+            ): List<String> {
+                val center = Location(server.getWorld(point.world), point.x, point.y, point.z)
+                return server.onlinePlayers.filter { it.location.distance(center) <= radius }.map { it.name }
+            }
         }
 
     @BeforeEach
@@ -137,6 +164,7 @@ class VirtualContainersTest {
         items: List<LootItem> = listOf(diamonds, bread),
         placeholders: List<Int> = emptyList(),
         type: DropType = type(),
+        point: DropPoint = DropPoint("world", 0.0, 64.0, 0.0),
     ): ActiveDrop {
         val drop =
             ActiveDrop(
@@ -144,7 +172,7 @@ class VirtualContainersTest {
                 type = type,
                 context = catalog.context(type),
                 typeHash = 0,
-                point = DropPoint("world", 0.0, 64.0, 0.0),
+                point = point,
                 seed = 1,
                 caller = "test",
                 state =
@@ -654,6 +682,362 @@ class VirtualContainersTest {
         val drop = landed(type = type)
         containers.apply(drop, listOf(Intent.OpenContainerFor("Alex"), Intent.PutItem(0, 0)))
         containers.inventory(drop.id).shouldBeNull()
+    }
+
+    @Test
+    @Tag("S-05")
+    fun `a delivery to a player who left returns the slot to the drop`() {
+        val drop = opened()
+        val slot =
+            drop.state.revealedSlots.keys
+                .first()
+        val before =
+            drop.state.revealedSlots.keys
+                .toSet()
+
+        containers.apply(drop, listOf(Intent.AllowTake("Ghost", slot)))
+
+        drop.state.revealedSlots.keys shouldBe before
+        drop.takenBy.isEmpty() shouldBe true
+    }
+
+    @Test
+    @Tag("R-BRG-02")
+    fun `a denied opening asks the machine for the region refusal instead of showing the container`() {
+        val drop = landed()
+        val protections =
+            Protections().apply {
+                register(
+                    object : ProtectionProvider {
+                        override fun canSpawn(location: Location) = true
+
+                        override fun canOpen(location: Location) = false
+                    },
+                )
+            }
+        containers = VirtualContainers(server, host, clock, protections = protections) { _, _, _ -> }
+
+        containers.open(drop, alex.name)
+
+        inputs.last() shouldBe DropInput.TakeAttempt("Alex", 0, "open", clock.nowMillis, "region")
+        (top(alex)?.holder is DropHolder) shouldBe false
+    }
+
+    @Test
+    fun `the debug view can be asked for the view of one owner`() {
+        val at = Location(alex.world, 0.0, 64.0, 0.0)
+        alex.teleport(at)
+        steve.teleport(at)
+        val type = type().let { it.copy(reveal = it.reveal.copy(mode = RevealMode.PERSONAL)) }
+        val drop = opened(landed(type = type))
+        host.input(drop.id, DropInput.ContainerOpened(steve.name, clock.nowMillis))
+
+        containers.inventory(drop.id, alex.uniqueId.toString()).shouldNotBeNull()
+        containers.inventory(drop.id, "nobody").shouldBeNull()
+    }
+
+    @Test
+    fun `a click in an ordinary inventory is ignored`() {
+        val plain = server.createInventory(null, 9)
+        alex.openInventory(plain)
+        val event =
+            InventoryClickEvent(
+                alex.openInventory,
+                InventoryType.SlotType.CONTAINER,
+                0,
+                ClickType.LEFT,
+                InventoryAction.PICKUP_ALL,
+            )
+
+        containers.onClick(event)
+
+        event.isCancelled shouldBe false
+    }
+
+    @Test
+    fun `a click on the view of a vanished drop closes it without a take`() {
+        opened()
+        alex.openInventory(containers.inventory(DropId("d"))!!)
+        val view = alex.openInventory
+        drops.clear()
+
+        val late =
+            InventoryClickEvent(view, InventoryType.SlotType.CONTAINER, 0, ClickType.LEFT, InventoryAction.PICKUP_ALL)
+        containers.onClick(late)
+
+        late.isCancelled shouldBe true
+        alex.count(Material.DIAMOND) shouldBe 0
+    }
+
+    @Test
+    fun `a drag and a close outside a drop are ignored`() {
+        val plain = server.createInventory(null, 9)
+        alex.openInventory(plain)
+        val drag =
+            InventoryDragEvent(
+                alex.openInventory,
+                null,
+                ItemStack(Material.DIRT),
+                false,
+                mapOf(0 to ItemStack(Material.DIRT)),
+            )
+        containers.onDrag(drag)
+        drag.isCancelled shouldBe false
+
+        val close = InventoryCloseEvent(alex.openInventory)
+        containers.onClose(close)
+        inputs.none { it is DropInput.ContainerClosed } shouldBe true
+    }
+
+    @Test
+    @Tag("S-05")
+    fun `a reserved or already taken entry is never reserved twice`() {
+        val drop = opened()
+        val entry =
+            drop.state.revealedSlots.entries
+                .first()
+        val token = drop.reserve(entry.value.step.itemIndex).shouldNotBeNull()
+
+        containers.apply(drop, listOf(Intent.AllowTake("Alex", entry.key)))
+        drop.takenBy.isEmpty() shouldBe true
+
+        drop.confirm(entry.value.step.itemIndex, token)
+        drop.takenBy[entry.value.step.itemIndex] =
+            dev.roxandi.manna.core.storage
+                .Taken("Alex", clock.nowMillis)
+        containers.apply(drop, listOf(Intent.AllowTake("Steve", entry.key)))
+        drop.takenBy.size shouldBe 1
+    }
+
+    @Test
+    fun `a take of a slot that is not revealed does nothing`() {
+        val drop = opened()
+
+        containers.apply(drop, listOf(Intent.AllowTake("Alex", 99)))
+
+        alex.count(Material.DIAMOND) shouldBe 0
+        drop.takenBy.isEmpty() shouldBe true
+    }
+
+    @Test
+    fun `an open of a scatter drop never shows a container`() {
+        val type = type().let { it.copy(reveal = it.reveal.copy(mode = RevealMode.SCATTER)) }
+        val drop = landed(type = type)
+
+        containers.open(drop, alex.name)
+
+        (top(alex)?.holder is DropHolder) shouldBe false
+    }
+
+    @Test
+    @Tag("S-05")
+    fun `a delivery with a missing loot entry returns the reserved slot`() {
+        val drop = opened()
+        val entry =
+            drop.state.revealedSlots.entries
+                .first()
+        drop.prepare(checkNotNull(drop.loot).copy(items = emptyList()))
+
+        containers.apply(drop, listOf(Intent.AllowTake("Alex", entry.key)))
+
+        drop.takenBy.isEmpty() shouldBe true
+        drop.state.revealedSlots.containsKey(entry.key) shouldBe true
+    }
+
+    @Test
+    @Tag("S-05")
+    fun `the load path refuses an unknown slot and a taken one`() {
+        val drop = opened()
+        val slot =
+            drop.state.revealedSlots.keys
+                .first()
+
+        containers.takeWithoutPlayer(drop, "bot", 99) shouldBe false
+        containers.takeWithoutPlayer(drop, "bot", slot) shouldBe true
+        containers.takeWithoutPlayer(drop, "bot", slot) shouldBe false
+
+        val step = drop.context.revealSteps.first { it.slot == slot }
+        val index = step.itemIndex
+        drop.takenBy.containsKey(index) shouldBe true
+    }
+
+    @Test
+    fun `a retired delivery returns the reserved slot`() {
+        val drop = opened()
+        val entry =
+            drop.state.revealedSlots.entries
+                .first()
+        val before =
+            drop.state.revealedSlots
+                .keys
+                .toSet()
+        retireNext = true
+
+        containers.apply(drop, listOf(Intent.AllowTake("Alex", entry.key)))
+
+        retireNext = false
+        drop.takenBy.isEmpty() shouldBe true
+        drop.state.revealedSlots.keys shouldBe before
+        alex.count(Material.DIAMOND) shouldBe 0
+    }
+
+    @Test
+    fun `a click on a slot that is no longer revealed takes nothing`() {
+        val drop = opened()
+        val slot =
+            drop.state.revealedSlots.keys
+                .first()
+        drop.state = drop.state.copy(revealedSlots = drop.state.revealedSlots - slot)
+
+        click(alex, slot)
+
+        alex.count(Material.DIAMOND) shouldBe 0
+        drop.takenBy.isEmpty() shouldBe true
+    }
+
+    @Test
+    fun `an ordinary item outside a drop is ignored by the item events`() {
+        val first = alex.world.dropItem(alex.location, ItemStack(Material.DIRT))
+        val second = alex.world.dropItem(alex.location, ItemStack(Material.DIRT))
+        val merge = ItemMergeEvent(first, second)
+        containers.onMerge(merge)
+        merge.isCancelled shouldBe false
+
+        val pickup = EntityPickupItemEvent(alex, first, 0)
+        containers.onPickup(pickup)
+        pickup.isCancelled shouldBe false
+    }
+
+    @Test
+    fun `an open in a world that is gone does nothing`() {
+        val drop = landed(point = DropPoint("void", 0.0, 64.0, 0.0))
+
+        containers.open(drop, alex.name)
+
+        containers.inventory(drop.id) shouldBe null
+    }
+
+    @Test
+    fun `a revealed slot outside the inventory is not shown`() {
+        val drop = opened()
+        val entry =
+            drop.state.revealedSlots.values
+                .first()
+        drop.state = drop.state.copy(revealedSlots = drop.state.revealedSlots + (100 to entry))
+
+        containers.open(drop, alex.name)
+
+        containers
+            .inventory(drop.id)
+            .shouldNotBeNull()
+            .getItem(26)
+            .shouldBeNull()
+    }
+
+    @Test
+    fun `an open for a player who is gone does nothing`() {
+        val drop = landed()
+
+        containers.open(drop, "Ghost")
+
+        containers.inventory(drop.id) shouldBe null
+    }
+
+    @Test
+    fun `a take on an ended drop delivers nothing`() {
+        val drop = opened()
+        drop.state = drop.state.copy(phase = DropPhase.ENDED)
+
+        click(alex, 0)
+
+        alex.count(Material.DIAMOND) shouldBe 0
+    }
+
+    @Test
+    fun `an ordinary item outside a drop is never treated as a dupe`() {
+        val stack = ItemStack(Material.DIRT)
+        val event = PlayerInteractEvent(alex, Action.RIGHT_CLICK_AIR, stack, null, BlockFace.SELF)
+
+        containers.onInteract(event)
+
+        stack.amount shouldBe 1
+    }
+
+    @Test
+    fun `a refusal for a player who is gone makes no sound`() {
+        val drop = opened()
+
+        containers.apply(drop, listOf(Intent.DenyTake("Ghost", 0, "rate")))
+
+        inputs.any { it is DropInput.TakeAttempt } shouldBe false
+    }
+
+    @Test
+    fun `a refresh for a player who is gone updates the stored view`() {
+        val drop = opened()
+        alex.disconnect()
+
+        containers.apply(drop, listOf(Intent.PutItem(1, 1)))
+
+        val view = checkNotNull(containers.inventory(drop.id))
+        checkNotNull(view.getItem(1))
+    }
+
+    @Test
+    fun `a cleanup in a world that is gone removes the scattered entries it can`() {
+        val type = type().let { it.copy(reveal = it.reveal.copy(mode = RevealMode.SCATTER)) }
+        val drop = landed(type = type, point = DropPoint("void", 0.0, 64.0, 0.0))
+
+        containers.apply(drop, listOf(Intent.Cleanup))
+
+        containers.inventory(drop.id) shouldBe null
+    }
+
+    @Test
+    @Tag("S-05")
+    fun `a scatter delivery in a world that is gone releases its reservation`() {
+        val scatter = type().let { it.copy(reveal = it.reveal.copy(mode = RevealMode.SCATTER)) }
+        val drop = opened(landed(type = scatter, point = DropPoint("void", 0.0, 64.0, 0.0)))
+        val revealed =
+            drop.state.revealedSlots.values
+                .first()
+        val step = revealed.step
+
+        containers.apply(drop, listOf(Intent.AllowTake("Alex", step.slot)))
+
+        drop.reservedBy(step.itemIndex) shouldBe null
+    }
+
+    @Test
+    @Tag("S-05")
+    fun `a take into a full inventory drops the rest at the feet`() {
+        repeat(36) { alex.inventory.addItem(ItemStack(Material.STONE, 64)) }
+
+        val drop = opened()
+        click(alex, 0)
+
+        drop.takenBy.isEmpty() shouldBe false
+    }
+
+    @Test
+    fun `a scatter restore and put in a world that is gone are ignored`() {
+        val scatter = type().let { it.copy(reveal = it.reveal.copy(mode = RevealMode.SCATTER)) }
+        val drop = landed(type = scatter, point = DropPoint("void", 0.0, 64.0, 0.0))
+
+        containers.restore(drop)
+        containers.apply(drop, listOf(Intent.PutItem(0, 0)))
+
+        containers.inventory(drop.id) shouldBe null
+    }
+
+    @Test
+    fun `a cleanup after the drop vanished closes without a point`() {
+        val drop = opened()
+        drops.clear()
+
+        containers.apply(drop, listOf(Intent.Cleanup))
+
+        containers.inventory(drop.id) shouldBe null
     }
 
     @Test

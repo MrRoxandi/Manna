@@ -3,7 +3,7 @@ package dev.roxandi.manna.core.location
 import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.claims.ClaimProtection
 import dev.roxandi.manna.core.protection.Protections
-import dev.roxandi.manna.core.runtime.PaperDropScheduler
+import dev.roxandi.manna.core.runtime.MannaScheduler
 import io.kotest.matchers.shouldBe
 import org.bukkit.Location
 import org.junit.jupiter.api.AfterEach
@@ -18,13 +18,13 @@ import org.mockbukkit.mockbukkit.world.WorldMock
 class PaperTerrainViewTest {
     private lateinit var server: ServerMock
     private lateinit var world: WorldMock
-    private lateinit var scheduler: PaperDropScheduler
+    private lateinit var scheduler: MannaScheduler
 
     @BeforeEach
     fun setUp() {
         server = MockBukkit.mock()
         world = server.addSimpleWorld("world")
-        scheduler = PaperDropScheduler(MockBukkit.createMockPlugin())
+        scheduler = MannaScheduler(MockBukkit.createMockPlugin(), folia = false)
     }
 
     @AfterEach
