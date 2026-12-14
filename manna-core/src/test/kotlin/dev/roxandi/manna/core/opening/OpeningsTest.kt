@@ -69,6 +69,13 @@ class OpeningsTest {
                 openings.apply(drop, result.intents)
                 return result
             }
+
+            override fun onCoordinator(task: () -> Unit) = task()
+
+            override fun forPlayer(
+                player: org.bukkit.entity.Player,
+                task: () -> Unit,
+            ) = task()
         }
 
     @BeforeEach

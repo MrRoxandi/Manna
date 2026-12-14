@@ -2,6 +2,7 @@ package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.carrier.RecordingCarrierWorld
 import dev.roxandi.manna.core.container.LootItems
 import dev.roxandi.manna.core.sqlite
 import dev.roxandi.manna.core.storage.DropPoint
@@ -84,6 +85,7 @@ class MannaCoreTest {
             clock = clock,
             restartAt = { null },
             points = points,
+            carrierWorld = RecordingCarrierWorld(server),
             load = LoadMeter({ 20.0 }, { 5.0 }),
         ).also { cores += it }
 
@@ -429,7 +431,15 @@ class MannaCoreTest {
     @Tag("R-DESP-02")
     fun `idle ends a landed drop no one came near`() {
         val world = server.addSimpleWorld("world")
-        val core = core()
+        // Keep the example's online < 2 rule false without adding a nearby player.
+        server.addPlayer("Alex").teleport(Location(world, 500.0, 64.0, 0.0))
+        val core =
+            core(
+                typed("common") { type ->
+                    val landed = type.phases.landed.copy(maxWait = QDuration.ofMillis(45.minutes.inWholeMilliseconds))
+                    type.copy(phases = type.phases.copy(landed = landed))
+                },
+            )
         core.start(emptyList(), emptyMap())
         core.spawn(request())
         val drop = core.manager.drops.single()
@@ -440,6 +450,7 @@ class MannaCoreTest {
         core.checks.check(drop.id)
         clock.advance(16.minutes)
         core.checks.check(drop.id)
+        drop.state.endReason shouldBe null
         drop.state.isEnded shouldBe false
 
         steve.teleport(Location(world, 500.0, 64.0, 0.0))

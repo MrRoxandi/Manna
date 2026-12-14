@@ -12,7 +12,7 @@ import java.util.logging.Logger
  * the tick in the [budget]; a drop that only waits costs nothing (R-PERF-03).
  */
 internal class MannaRuntime(
-    private val scheduler: PaperDropScheduler,
+    private val scheduler: RuntimeScheduler,
     private val clock: Clock,
     private val budget: TickBudget,
     private val logger: Logger,

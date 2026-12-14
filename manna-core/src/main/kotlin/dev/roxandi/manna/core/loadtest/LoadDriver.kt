@@ -62,6 +62,7 @@ internal class LoadDriver(
     }
 
     // In place of players: every landed drop is opened, and 30 revealing drops each lose an item a second.
+    @Suppress("NestedBlockDepth") // one branch per phase of the simulated players
     private fun players() {
         val now = core.clock.nowMillis
         var takers = TAKERS
@@ -74,7 +75,6 @@ internal class LoadDriver(
                     ) {
                         val loot = checkNotNull(drop.loot)
                         core.containers.assignPersonal(drop, loot, PLAYERS)
-                        PLAYERS.forEach { core.containers.holder(drop, it) }
                         personalOpens++
                     }
                 }
@@ -87,12 +87,10 @@ internal class LoadDriver(
                         val (slot, revealed) = entry
                         val loot = checkNotNull(drop.loot)
                         val owner = loot.items[revealed.step.itemIndex].owner
-                        val inventory = core.containers.inventory(drop.id, owner)
                         val result = core.manager.input(drop.id, DropInput.TakeAttempt(owner ?: BOT, slot, "left", now))
-                        if (owner != null && result?.intents?.any { it is Intent.AllowTake } == true) {
-                            checkNotNull(inventory?.getItem(slot))
-                            inventory.setItem(slot, null)
-                            personalTakes++
+                        if (result?.intents?.any { it is Intent.AllowTake } == true) {
+                            core.containers.takeWithoutPlayer(drop, owner ?: BOT, slot)
+                            if (owner != null) personalTakes++
                         }
                     }
                 }
@@ -141,6 +139,12 @@ internal class LoadDriver(
             appendLine("Work by kind over the last minute, ms in total:")
             appendLine()
             minutes.last().byKindNanos.entries.sortedByDescending { it.value }.forEach { (kind, nanos) ->
+                appendLine("- $kind: ${ms(nanos)}")
+            }
+            appendLine()
+            appendLine("Worst single call of each kind over the last minute, ms:")
+            appendLine()
+            minutes.last().maxByKindNanos.entries.sortedByDescending { it.value }.forEach { (kind, nanos) ->
                 appendLine("- $kind: ${ms(nanos)}")
             }
             appendLine()

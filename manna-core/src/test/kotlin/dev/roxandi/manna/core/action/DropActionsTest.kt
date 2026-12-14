@@ -5,6 +5,7 @@ import dev.roxandi.manna.api.provider.MapMarkerProvider
 import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.api.registry.MobProviders
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
+import dev.roxandi.manna.core.TestPlayerDispatch
 import dev.roxandi.manna.core.compass.CompassHost
 import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.discord.DiscordNotifier
@@ -112,10 +113,9 @@ class DropActionsTest {
         world = server.addSimpleWorld("world")
         near = server.addPlayer("Steve").also { it.teleport(Location(world, 5.0, 64.0, 0.0)) }
         far = server.addPlayer("Alex").also { it.teleport(Location(world, 500.0, 64.0, 0.0)) }
-        bars = Bossbars(server, snapshot.notify, lang)
+        bars = Bossbars(snapshot.notify, lang, TestPlayerDispatch(server))
         compasses =
             Compasses(
-                server,
                 object : CompassHost {
                     override val drops get() = compassDrops
 
@@ -125,6 +125,7 @@ class DropActionsTest {
                 },
                 "next",
                 0,
+                TestPlayerDispatch(server),
             )
         webhook = FakeWebhookServer()
         discord = notifier(listOf(DiscordRow("x", "x", null, null)).let { emptyList() })
@@ -184,10 +185,11 @@ class DropActionsTest {
                 "https://map.example.com/#{world}:{x}:{z}",
                 protections,
                 compasses,
-                Guards(server, MobProviders(), { null }) { warnings += it },
+                Guards(server, MobProviders(), { null }, { warnings += it }),
                 MapMarkers(listOf(map)) { warnings += it },
                 economy = { bank },
                 schematics = edits,
+                players = TestPlayerDispatch(server),
             )
     }
 
@@ -555,7 +557,7 @@ class DropActionsTest {
                 "world" to template("{style: notched_20}"),
                 "plain" to template("{style: progress, color: nothing}"),
             )
-        val bars = Bossbars(server, templates, lang)
+        val bars = Bossbars(templates, lang, TestPlayerDispatch(server))
         val drop = drop()
         val values =
             ActionValues(

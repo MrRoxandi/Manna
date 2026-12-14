@@ -39,7 +39,7 @@ class MannaRuntimeTest {
         wake: (DropId) -> Unit = { woken += it },
         check: (DropId) -> Unit = { checked += it },
     ) = MannaRuntime(
-        scheduler = PaperDropScheduler(plugin),
+        scheduler = MannaScheduler(plugin, folia = false),
         clock = clock,
         budget = TickBudget(Duration.ofMillis(30), clock, {}, { nanos }),
         logger = plugin.logger,

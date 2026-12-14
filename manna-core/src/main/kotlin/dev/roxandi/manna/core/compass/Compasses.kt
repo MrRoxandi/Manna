@@ -2,13 +2,13 @@ package dev.roxandi.manna.core.compass
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.runtime.ActiveDrop
+import dev.roxandi.manna.core.runtime.PlayerDispatch
 import dev.roxandi.manna.engine.machine.DropPhase
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
-import org.bukkit.Server
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
@@ -34,15 +34,22 @@ internal interface CompassHost {
  * 10 ticks.
  */
 internal class Compasses(
-    private val server: Server,
     private val host: CompassHost,
     private val onEnd: String,
     private val navRadius: Int,
+    private val players: PlayerDispatch,
 ) {
     private val miniMessage = MiniMessage.miniMessage()
 
     /** Gives a compass that tracks [drop], or the nearest drop when [drop] is null. */
     fun give(
+        player: Player,
+        drop: ActiveDrop?,
+    ) {
+        players.forPlayer(player) { giveLocal(player, drop) }
+    }
+
+    private fun giveLocal(
         player: Player,
         drop: ActiveDrop?,
     ) {
@@ -61,8 +68,16 @@ internal class Compasses(
 
     /** One tick of the heartbeat. */
     fun tick(tick: Long) {
-        if (tick % TARGET_EVERY_TICKS == 0L) server.onlinePlayers.forEach(::update)
-        if (tick % NAV_EVERY_TICKS == 0L) server.onlinePlayers.forEach(::navigate)
+        if (tick % TARGET_EVERY_TICKS ==
+            0L
+        ) {
+            players.online().forEach { player -> players.forPlayer(player) { update(player) } }
+        }
+        if (tick % NAV_EVERY_TICKS ==
+            0L
+        ) {
+            players.online().forEach { player -> players.forPlayer(player) { navigate(player) } }
+        }
     }
 
     // R-NTF-05: the target of every tracker of the player, and what becomes of a tracker whose drop ended.

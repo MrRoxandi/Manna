@@ -54,6 +54,22 @@ class ServerFactsTest {
         FactsCollector(server, clock, serverRandom(7), load) { restartAt }.collect(drops)
 
     @Test
+    fun `regional facts keep positions and permissions until the next complete sample`() {
+        val steve = server.addPlayer("Steve")
+        steve.addAttachment(plugin, "manna.vip", true)
+        val facts = FactsCollector(server, clock, serverRandom(7), load) { restartAt }
+        val scheduler = MannaScheduler(plugin, folia = false)
+        facts.refresh(scheduler).join()
+        steve.teleport(Location(nether, 5.0, 70.0, 5.0))
+        steve.addAttachment(plugin, "manna.vip", false)
+        facts.collect().playersInWorld("world") shouldBe 1
+        facts.collect().permissionCount("manna.vip") shouldBe 1
+        facts.refresh(scheduler).join()
+        facts.collect().playersInWorld("world_nether") shouldBe 1
+        facts.collect().permissionCount("manna.vip") shouldBe 0
+    }
+
+    @Test
     fun `players are counted online, per world and by permission, with their positions`() {
         val steve = server.addPlayer("Steve")
         val alex = server.addPlayer("Alex")

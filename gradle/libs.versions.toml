@@ -5,6 +5,10 @@ kotlin = "2.5.0"
 paper = "1.21.4-R0.1-SNAPSHOT"
 paperLatest = "26.3.build.273-stable"
 quill = "v0.3.0"
+# MCCoroutine 2.23.0 (2026-09-20) is the current Folia release on Maven Central; it also drives Paper through
+# its Bukkit fallback. Coroutines 1.11.0 is the version Exposed 1.6.1 already brings to the server.
+mccoroutine = "2.23.0"
+coroutines = "1.11.0"
 cloud = "2.1.0"
 cloudMinecraft = "2.0.1"
 sqlite-jdbc = "3.55.0.0"
@@ -53,6 +57,9 @@ quill-core = { module = "com.github.MrRoxandi.Quill:quill-core", version.ref = "
 quill-expr = { module = "com.github.MrRoxandi.Quill:quill-expr", version.ref = "quill" }
 quill-actions = { module = "com.github.MrRoxandi.Quill:quill-actions", version.ref = "quill" }
 quill-testkit = { module = "com.github.MrRoxandi.Quill:quill-testkit", version.ref = "quill" }
+mccoroutine-folia-api = { module = "com.github.shynixn.mccoroutine:mccoroutine-folia-api", version.ref = "mccoroutine" }
+mccoroutine-folia-core = { module = "com.github.shynixn.mccoroutine:mccoroutine-folia-core", version.ref = "mccoroutine" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 cloud-core = { module = "org.incendo:cloud-core", version.ref = "cloud" }
 cloud-paper = { module = "org.incendo:cloud-paper", version.ref = "cloudMinecraft" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }

@@ -73,6 +73,10 @@ internal class TickBudget(
             p95Nanos = percentile(ticks, P95),
             meanNanos = if (ticks.isEmpty()) 0L else ticks.sum() / ticks.size,
             byKindNanos = byKind.mapValues { (_, values) -> values.sum() }.filterValues { it > 0 },
+            maxByKindNanos =
+                byKind
+                    .mapValues { (_, values) -> (0 until recorded).maxOf { values[it] } }
+                    .filterValues { it > 0 },
         )
     }
 
@@ -112,7 +116,10 @@ internal class TickBudget(
     }
 }
 
-/** The work of Manna per tick over the last minute, in nanoseconds; [byKindNanos] sums each kind. */
+/**
+ * The work of Manna per tick over the last minute, in nanoseconds; [byKindNanos] sums each kind and [maxByKindNanos]
+ * holds the worst single call of each kind, so a spike can be attributed without a profiler.
+ */
 internal data class PerfReport(
     val ticks: Int,
     val maxNanos: Long,
@@ -120,4 +127,5 @@ internal data class PerfReport(
     val p95Nanos: Long,
     val meanNanos: Long,
     val byKindNanos: Map<String, Long>,
+    val maxByKindNanos: Map<String, Long> = emptyMap(),
 )

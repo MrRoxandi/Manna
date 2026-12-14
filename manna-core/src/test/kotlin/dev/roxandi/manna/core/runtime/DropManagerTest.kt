@@ -16,6 +16,7 @@ import dev.roxandi.quill.testkit.VirtualClock
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.longs.shouldBeLessThanOrEqual
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
@@ -221,6 +222,54 @@ class DropManagerTest {
         stored().map { it.state.id } shouldBe listOf("common-1")
         logger.messages(Level.WARNING).single() shouldContain "gone"
         logger.messages(Level.INFO).single() shouldContain "changed"
+    }
+
+    @Test
+    @Tag("S-05")
+    fun `one slot has one reservation and a stale confirmation changes nothing`() {
+        val manager = manager()
+        val drop = created(manager.create(snapshot.drops.getValue("common"), point, "a"))
+
+        val first = drop.reserve(0).shouldNotBeNull()
+
+        drop.reserve(0) shouldBe null
+        drop.confirm(0, "stale") shouldBe false
+        drop.reservedBy(0) shouldBe first
+        drop.confirm(0, first) shouldBe true
+        drop.reservedBy(0) shouldBe null
+        drop.reserve(0).shouldNotBeNull()
+    }
+
+    @Test
+    fun `an unknown drop ignores inputs and stops`() {
+        val manager = manager()
+
+        manager.input(
+            DropId("gone"),
+            dev.roxandi.manna.engine.machine.DropInput
+                .Wake(clock.nowMillis),
+        ) shouldBe null
+        manager.stop(DropId("gone")) shouldBe null
+    }
+
+    @Test
+    fun `the manager writes an active drop now and ignores a departed one`() {
+        val manager = manager()
+        val drop = created(manager.create(snapshot.drops.getValue("common"), point, "a"))
+
+        manager.save(drop.id)
+        manager.save(DropId("gone"))
+
+        stored().map { it.state.id } shouldBe listOf(drop.id.value)
+    }
+
+    @Test
+    fun `a manager refuses a change from a thread that does not own it`() {
+        val guarded = DropManager(clock, wheel, store, catalog, { _, _ -> }, 100, logger, owner = { false })
+
+        io.kotest.assertions.throwables.shouldThrow<IllegalStateException> {
+            guarded.create(snapshot.drops.getValue("common"), point, "a")
+        }
     }
 
     @Test

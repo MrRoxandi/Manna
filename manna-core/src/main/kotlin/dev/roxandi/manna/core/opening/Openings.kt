@@ -34,6 +34,15 @@ internal interface OpeningHost {
         id: DropId,
         input: DropInput,
     ): StepResult?
+
+    /** Runs [task] on the coordinator, the single writer of the drops. */
+    fun onCoordinator(task: () -> Unit)
+
+    /** Runs [task] on the thread of [player]; the boss bar and the eye probe belong there. */
+    fun forPlayer(
+        player: Player,
+        task: () -> Unit,
+    )
 }
 
 /**
@@ -62,13 +71,25 @@ internal class Openings(
         if (drop.state.phase != DropPhase.OPENING) hideAll(drop.id)
     }
 
-    /** One tick of every hold. */
+    /** One tick of every hold; the eye and the position of a player are read on their own thread. */
     fun tick() {
         host.drops
             .filter { it.state.phase == DropPhase.OPENING && it.context.rules.opening.mode == OpeningMode.HOLD }
             .forEach { drop ->
-                drop.state.holds.keys
-                    .forEach { hold(drop, it) }
+                val opening = drop.context.rules.opening
+                val crate = crate(drop)
+                drop.state.holds.keys.toList().forEach { name ->
+                    val player = server.getPlayerExact(name)
+                    if (player == null || crate == null) {
+                        host.onCoordinator { applyHold(drop.id, name, LEAVE) }
+                    } else {
+                        host.forPlayer(player) {
+                            val failed =
+                                failure(player, crate, opening.radius.toDouble(), opening.lookAngle, opening.require)
+                            host.onCoordinator { applyHold(drop.id, name, failed) }
+                        }
+                    }
+                }
             }
     }
 
@@ -84,7 +105,9 @@ internal class Openings(
     fun onInteract(event: PlayerInteractEntityEvent) {
         val id = (event.rightClicked as? Interaction)?.let(Carriers::dropOf)?.let(::DropId) ?: return
         event.isCancelled = true
-        if (event.hand == EquipmentSlot.HAND) click(id, event.player)
+        if (event.hand != EquipmentSlot.HAND) return
+        val name = event.player.name
+        host.onCoordinator { host.input(id, DropInput.ContainerOpened(name, clock.nowMillis)) }
     }
 
     /** A click of [player] on the crate of the drop [id], by its entity or by its furniture. */
@@ -92,62 +115,65 @@ internal class Openings(
         id: DropId,
         player: Player,
     ) {
-        host.input(id, DropInput.ContainerOpened(player.name, clock.nowMillis))
+        host.onCoordinator { host.input(id, DropInput.ContainerOpened(player.name, clock.nowMillis)) }
     }
 
     // R-OPEN-03: any damage to a holder breaks the hold, cancelled or not.
     @EventHandler(priority = EventPriority.MONITOR)
     fun onDamage(event: EntityDamageEvent) {
         val player = event.entity as? Player ?: return
-        holdsOf(player.name).forEach { host.input(it.id, DropInput.HoldBroken(player.name, DAMAGE, clock.nowMillis)) }
+        val name = player.name
+        host.onCoordinator {
+            holdsOf(name).forEach { host.input(it.id, DropInput.HoldBroken(name, DAMAGE, clock.nowMillis)) }
+        }
     }
 
     @EventHandler
     fun onQuit(event: PlayerQuitEvent) {
         val name = event.player.name
-        holdsOf(name).forEach { host.input(it.id, DropInput.HoldBroken(name, LEAVE, clock.nowMillis)) }
-        bars.keys.filter { it.second == name }.forEach { bars.remove(it) }
-        broken.keys.removeIf { it.second == name }
+        host.onCoordinator {
+            holdsOf(name).forEach { host.input(it.id, DropInput.HoldBroken(name, LEAVE, clock.nowMillis)) }
+            bars.keys.filter { it.second == name }.forEach { bars.remove(it) }
+            broken.keys.removeIf { it.second == name }
+        }
     }
 
-    private fun hold(
-        drop: ActiveDrop,
+    private fun applyHold(
+        id: DropId,
         name: String,
+        failed: String?,
     ) {
-        val key = drop.id to name
-        val player = server.getPlayerExact(name)
-        val failed = if (player == null) LEAVE else failure(drop, player)
+        val key = id to name
         if (failed == null) {
             broken -= key
-            host.input(drop.id, DropInput.HoldProgress(name, 1, clock.nowMillis))
+            host.input(id, DropInput.HoldProgress(name, 1, clock.nowMillis))
         } else if (broken.put(key, failed) != failed) {
-            host.input(drop.id, DropInput.HoldBroken(name, failed, clock.nowMillis))
+            host.input(id, DropInput.HoldBroken(name, failed, clock.nowMillis))
         }
     }
 
     // R-OPEN-02: the radius, then the look and the sneak if `require` names them.
     private fun failure(
-        drop: ActiveDrop,
         player: Player,
+        crate: Location,
+        radius: Double,
+        lookAngle: Double,
+        require: Set<String>,
     ): String? {
-        val opening = drop.context.rules.opening
-        val crate = crate(drop, player) ?: return LEAVE
+        if (player.world.name != crate.world.name) return LEAVE
         val eye = player.eyeLocation
         return when {
-            eye.distance(crate) > opening.radius -> LEAVE
-            LOOK in opening.require && angle(eye, crate) > opening.lookAngle -> LOOK_AWAY
-            SNEAK in opening.require && !player.isSneaking -> STAND_UP
+            eye.distance(crate) > radius -> LEAVE
+            LOOK in require && angle(eye, crate) > lookAngle -> LOOK_AWAY
+            SNEAK in require && !player.isSneaking -> STAND_UP
             else -> null
         }
     }
 
-    private fun crate(
-        drop: ActiveDrop,
-        player: Player,
-    ): Location? {
+    private fun crate(drop: ActiveDrop): Location? {
         val point = drop.point
-        if (player.world.name != point.world) return null
-        return Location(player.world, point.x + HALF, point.y + HALF, point.z + HALF)
+        val world = server.getWorld(point.world) ?: return null
+        return Location(world, point.x + HALF, point.y + HALF, point.z + HALF)
     }
 
     private fun angle(
@@ -177,15 +203,20 @@ internal class Openings(
                         progress,
                         BossBar.Color.YELLOW,
                         BossBar.Overlay.PROGRESS,
-                    ).also(player::showBossBar)
+                    )
             }
         bar.progress(progress)
         bar.name(Component.text("$percent%"))
+        host.forPlayer(player) { player.showBossBar(bar) }
     }
 
     private fun hideAll(id: DropId) {
         bars.keys.filter { it.first == id }.forEach { key ->
-            bars.remove(key)?.let { bar -> server.getPlayerExact(key.second)?.hideBossBar(bar) }
+            bars.remove(key)?.let { bar ->
+                server.getPlayerExact(key.second)?.let { player ->
+                    host.forPlayer(player) { player.hideBossBar(bar) }
+                }
+            }
         }
         broken.keys.removeIf { it.first == id }
     }

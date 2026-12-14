@@ -168,25 +168,33 @@ internal class FactsCollector(
     private val load: LoadMeter,
     private val restartAt: () -> Instant?,
 ) {
+    @Volatile
+    var sample: List<PlayerFact>? = null
+        private set
+
+    fun refresh(scheduler: RuntimeScheduler): java.util.concurrent.CompletableFuture<Void> {
+        if (sample == null) sample = emptyList()
+        return scheduler.readPlayers(::snapshot).thenAccept { sample = it }
+    }
+
+    private fun snapshot(player: org.bukkit.entity.Player): PlayerFact {
+        val at = player.location
+        return PlayerFact(
+            name = player.name,
+            world = at.world.name,
+            x = at.x,
+            y = at.y,
+            z = at.z,
+            permissions = player.effectivePermissions.filter { it.value }.mapTo(HashSet()) { it.permission },
+        )
+    }
+
     fun collect(
         drops: DropCounts = DropCounts(),
         worlds: List<String> = server.worlds.map { it.name },
     ): ServerFacts {
         val now = clock.nowMillis
-        val players =
-            server.onlinePlayers.map { player ->
-                val at = player.location
-                PlayerFact(
-                    name = player.name,
-                    world = player.world.name,
-                    x = at.x,
-                    y = at.y,
-                    z = at.z,
-                    // The permissions the player holds now; one nothing registered or granted counts as
-                    // absent, even for an op.
-                    permissions = player.effectivePermissions.filter { it.value }.mapTo(HashSet()) { it.permission },
-                )
-            }
+        val players = sample ?: server.onlinePlayers.map(::snapshot)
         val perWorld = players.groupingBy { it.world }.eachCount()
         return ServerFacts(
             online = players.size,

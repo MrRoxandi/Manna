@@ -32,6 +32,8 @@ internal class Guards(
     private val mobs: MobProviders,
     private val find: (DropId) -> ActiveDrop?,
     private val warn: (String) -> Unit,
+    private val region: (Location, () -> Unit) -> Unit = { _, work -> work() },
+    private val onCoordinator: (() -> Unit) -> Unit = { it() },
 ) : IntentApplier,
     Listener {
     private val living = HashMap<DropId, HashSet<UUID>>()
@@ -49,14 +51,22 @@ internal class Guards(
         radius: Int,
     ) {
         val make = maker(mythic, type) ?: return
-        repeat(count) { index ->
-            val angle = 2 * PI * index / count
-            val at = center.clone().add(radius * cos(angle), 0.0, radius * sin(angle))
-            // Out of a slope or a wall, but never far from the crate.
-            repeat(CLIMB) { if (at.block.type.isSolid) at.add(0.0, 1.0, 0.0) }
-            val mob = make(at) ?: return warnOnce("the mob ${mythic ?: type} does not exist")
-            mob.persistentDataContainer.set(KEY, PersistentDataType.STRING, id.value)
-            living.getOrPut(id) { HashSet() } += mob.uniqueId
+        region(center) {
+            val ids = ArrayList<UUID>()
+            repeat(count) { index ->
+                val angle = 2 * PI * index / count
+                val at = center.clone().add(radius * cos(angle), 0.0, radius * sin(angle))
+                // Out of a slope or a wall, but never far from the crate.
+                repeat(CLIMB) { if (at.block.type.isSolid) at.add(0.0, 1.0, 0.0) }
+                val mob = make(at)
+                if (mob == null) {
+                    warnOnce("the mob ${mythic ?: type} does not exist")
+                    return@repeat
+                }
+                mob.persistentDataContainer.set(KEY, PersistentDataType.STRING, id.value)
+                ids += mob.uniqueId
+            }
+            onCoordinator { living.getOrPut(id) { HashSet() } += ids }
         }
     }
 
@@ -103,8 +113,13 @@ internal class Guards(
         intents: List<Intent>,
     ) {
         if (Intent.Cleanup !in intents) return
-        living.remove(drop.id).orEmpty().mapNotNull(server::getEntity).forEach {
-            if (drop.type.phases.landed.despawnGuards) it.remove() else it.persistentDataContainer.remove(KEY)
+        val ids = living.remove(drop.id).orEmpty()
+        val point = drop.point
+        val world = server.getWorld(point.world) ?: return
+        region(Location(world, point.x, point.y, point.z)) {
+            ids.mapNotNull(server::getEntity).forEach {
+                if (drop.type.phases.landed.despawnGuards) it.remove() else it.persistentDataContainer.remove(KEY)
+            }
         }
     }
 
@@ -120,12 +135,14 @@ internal class Guards(
 
     @EventHandler
     fun onLoad(event: EntitiesLoadEvent) {
-        adopt(event.entities)
+        onCoordinator { adopt(event.entities) }
     }
 
     @EventHandler
     fun onRemove(event: EntityRemoveEvent) {
-        if (event.cause != EntityRemoveEvent.Cause.UNLOAD) living.values.forEach { it -= event.entity.uniqueId }
+        if (event.cause == EntityRemoveEvent.Cause.UNLOAD) return
+        val id = event.entity.uniqueId
+        onCoordinator { living.values.forEach { it -= id } }
     }
 
     private fun warnOnce(message: String) {

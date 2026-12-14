@@ -29,7 +29,7 @@ import kotlin.math.floor
 /**
  * The carriers of the active drops (ARCHITECTURE section 6): it spawns them on `SpawnCarrier`, moves the falling ones
  * every `carrier.update_every` ticks, lands them, keeps the beam and the hologram in step with the phase and removes
- * everything on `Cleanup`. Main thread (the region of the drop) only.
+ * everything on `Cleanup`. The coordinator owns the maps; only the region touches a live view.
  */
 @Suppress("TooManyFunctions") // one entry point per intent and per periodic job
 internal class Carriers(
@@ -42,6 +42,7 @@ internal class Carriers(
     private val label: (DropPhase) -> String = { it.key },
     private val items: ItemResolver = ItemResolver(),
     private val models: () -> VisualProvider? = { null },
+    private val region: (Location, () -> Unit) -> Unit = { _, work -> work() },
 ) : IntentApplier,
     Listener {
     private val views = HashMap<DropId, Tracked>()
@@ -60,7 +61,7 @@ internal class Carriers(
                 Intent.SpawnCarrier -> spawn(drop)
                 Intent.Land -> land(drop)
                 Intent.Cleanup -> remove(drop.id)
-                is Intent.FireEvent -> if (intent.event == "looted") views[drop.id]?.view?.animate("empty")
+                is Intent.FireEvent -> if (intent.event == "looted") views[drop.id]?.edit { animate("empty") }
                 else -> Unit
             }
         }
@@ -81,7 +82,8 @@ internal class Carriers(
         views.values.forEach { tracked ->
             val drop = tracked.drop
             if (drop.state.phase != DropPhase.FALLING || tick % tracked.updateEvery != 0L) return@forEach
-            tracked.view.moveTo(tracked.path.heightAt(clock.nowMillis - drop.state.since))
+            val height = tracked.path.heightAt(clock.nowMillis - drop.state.since)
+            tracked.edit { moveTo(height) }
         }
     }
 
@@ -100,7 +102,7 @@ internal class Carriers(
         val trail = tracked.drop.type.carrier.trail ?: return
         val particle = tracked.particle ?: return
         if (tick % trail.every.ticks.coerceAtLeast(1) == 0L) {
-            world.particles(tracked.view.position(), particle, trail.count, trail.viewDistance)
+            tracked.edit { world.particles(position(), particle, trail.count, trail.viewDistance) }
         }
     }
 
@@ -135,11 +137,12 @@ internal class Carriers(
         val path = FallPath.of(carrier, carrier.fromHeight.toDouble().coerceAtMost(roof))
         val view = CarrierView(drop.id.value, carrier, color(drop), ground, world, KEY, items, models())
         val falling = carrier.type == CarrierKind.SKY_FALL && drop.state.phase == DropPhase.FALLING
-        view.spawn(if (falling) path.heightAt(clock.nowMillis - drop.state.since) else 0.0)
+        val height = if (falling) path.heightAt(clock.nowMillis - drop.state.since) else 0.0
         val tracked =
             Tracked(
                 drop = drop,
                 view = view,
+                ground = ground,
                 path = path,
                 updateEvery = carrier.updateEvery.ticks.coerceAtLeast(1),
                 particle =
@@ -152,32 +155,36 @@ internal class Carriers(
                         }?.let(Registry.PARTICLE_TYPE::get),
                 chunk = Triple(bukkitWorld.name, ground.blockX shr CHUNK_SHIFT, ground.blockZ shr CHUNK_SHIFT),
             )
+        tracked.edit { spawn(height) }
         views[drop.id] = tracked
         // R-DESP-02: `on_chunk_unload: despawn` lets the chunk go, and its unload ends the drop.
-        if (tracked.held) hold(tracked.chunk, true)
+        if (tracked.held) hold(tracked, true)
     }
 
     private fun land(drop: ActiveDrop) {
         if (drop.id !in views) spawn(drop)
-        views[drop.id]?.view?.land()
+        views[drop.id]?.edit { land() }
     }
 
     private fun remove(id: DropId) {
         val tracked = views.remove(id) ?: return
-        tracked.view.remove()
-        if (tracked.held) hold(tracked.chunk, false)
+        tracked.edit { remove() }
+        if (tracked.held) hold(tracked, false)
     }
 
     private fun refresh(
         tracked: Tracked,
         drop: ActiveDrop,
     ) {
-        tracked.phase = drop.state.phase
-        ANIMATIONS[drop.state.phase]?.let(tracked.view::animate)
-        tracked.view.beam(
+        val phase = drop.state.phase
+        tracked.phase = phase
+        val visible =
             drop.type.carrier.beam
-                ?.let { drop.state.phase.key in it.whilePhases } == true,
-        )
+                ?.let { phase.key in it.whilePhases } == true
+        tracked.edit {
+            ANIMATIONS[phase]?.let(::animate)
+            beam(visible)
+        }
         hologram(tracked)
     }
 
@@ -185,18 +192,24 @@ internal class Carriers(
         val drop = tracked.drop
         val config = drop.type.carrier.hologram
         val shown = config != null && drop.state.phase.key in config.whilePhases
-        tracked.view.hologram(if (shown) DropText.render(config.text, drop, clock.nowMillis, label) else null)
+        val text = if (shown) DropText.render(config.text, drop, clock.nowMillis, label) else null
+        tracked.edit { hologram(text) }
     }
 
+    private fun Tracked.edit(work: CarrierView.() -> Unit) = region(ground) { view.work() }
+
     private fun hold(
-        chunk: Triple<String, Int, Int>,
+        tracked: Tracked,
         held: Boolean,
     ) {
-        val count = (tickets[chunk] ?: 0) + if (held) 1 else -1
-        val bukkitWorld = server.getWorld(chunk.first) ?: return
-        when {
-            held && count == 1 -> world.hold(bukkitWorld, chunk.second, chunk.third, true)
-            !held && count == 0 -> world.hold(bukkitWorld, chunk.second, chunk.third, false)
+        val chunk = tracked.chunk
+        val previous = tickets[chunk] ?: 0
+        val count = previous + if (held) 1 else -1
+        if (count < 0) return
+        if (previous == 0 || count == 0) {
+            region(tracked.ground) {
+                world.hold(tracked.ground.world, chunk.second, chunk.third, held)
+            }
         }
         if (count > 0) tickets[chunk] = count else tickets -= chunk
     }
@@ -206,6 +219,7 @@ internal class Carriers(
     private class Tracked(
         val drop: ActiveDrop,
         val view: CarrierView,
+        val ground: Location,
         val path: FallPath,
         val updateEvery: Long,
         val particle: Particle?,

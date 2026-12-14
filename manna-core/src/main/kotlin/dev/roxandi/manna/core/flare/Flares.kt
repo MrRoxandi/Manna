@@ -58,6 +58,15 @@ internal interface FlareHost {
     /** Runs [task] on the main thread; a chunk answers anywhere. */
     fun onMain(task: () -> Unit)
 
+    /** Runs [task] on the thread of [player]; the inventory and the PDC of the flare belong there. */
+    fun forPlayer(
+        player: Player,
+        task: () -> Unit,
+    )
+
+    /** Ends [drop], whose flare could not be spent after all (R-FLR-03). */
+    fun cancel(drop: ActiveDrop)
+
     /** The text of a lang key, or null. */
     fun text(key: String): String?
 }
@@ -112,10 +121,12 @@ internal class Flares(
 
     @EventHandler
     fun onQuit(event: PlayerQuitEvent) {
-        pending.remove(event.player.name)
+        val name = event.player.name
+        host.onMain { pending.remove(name) }
     }
 
     /** One use of the flare [id] by [player]: the checks of R-FLR-02 in order. */
+    @Suppress("CyclomaticComplexMethod") // the checks of R-FLR-02 are one small branch each
     fun use(
         player: Player,
         id: String,
@@ -126,22 +137,25 @@ internal class Flares(
                 flare == null -> "this flare does not exist any more"
                 !player.hasPermission("manna.flare.$id") -> "you may not use it"
                 left(player, id) > 0 -> "it recharges for ${left(player, id).milliseconds}"
+                slot(player, id) < 0 -> "the flare is no longer available"
                 flare.worlds != null && player.world.name !in flare.worlds!! -> "it does not work in this world"
-                player.name in pending -> "the last one is still on its way"
                 else -> null
             }
         if (early != null || flare == null) return deny(player, early.orEmpty())
         val here = player.location
         val from = DropPoint(here.world.name, here.x, here.y, here.z)
         val caller = "flare:${player.name}"
-        if (!host.holds(flare, from, caller)) return deny(player, "the conditions do not hold here")
-        pending += player.name
-        host.pick(flare, caller, from).whenComplete { point, failure ->
-            host.onMain {
-                pending -= player.name
-                when {
-                    failure != null || point == null -> deny(player, "no place was found")
-                    else -> finish(player, flare, point, caller)
+        host.onMain {
+            if (player.name in pending) return@onMain deny(player, "the last one is still on its way")
+            if (!host.holds(flare, from, caller)) return@onMain deny(player, "the conditions do not hold here")
+            pending += player.name
+            host.pick(flare, caller, from).whenComplete { point, failure ->
+                host.onMain {
+                    pending -= player.name
+                    when {
+                        failure != null || point == null -> deny(player, "no place was found")
+                        else -> finish(player, flare, point, caller)
+                    }
                 }
             }
         }
@@ -153,7 +167,6 @@ internal class Flares(
         point: DropPoint,
         caller: String,
     ) {
-        if (!player.isOnline || slot(player, flare.id) < 0) return deny(player, "the flare is no longer available")
         val result =
             host.create(flare, point, caller) {
                 flare.price == 0.0 || economy()?.withdraw(player, flare.price) == true
@@ -164,13 +177,20 @@ internal class Flares(
             }
 
             is CreateResult.Created -> {
-                spend(player, flare.id)
-                player.persistentDataContainer.set(
-                    cooldown(flare.id),
-                    PersistentDataType.LONG,
-                    clock.nowMillis + flare.cooldown.millis,
-                )
-                host.used(flare, result.drop, player.name)
+                host.forPlayer(player) {
+                    if (!player.isOnline || slot(player, flare.id) < 0) {
+                        host.onMain { host.cancel(result.drop) }
+                        deny(player, "the flare is no longer available")
+                        return@forPlayer
+                    }
+                    spend(player, flare.id)
+                    player.persistentDataContainer.set(
+                        cooldown(flare.id),
+                        PersistentDataType.LONG,
+                        clock.nowMillis + flare.cooldown.millis,
+                    )
+                    host.onMain { host.used(flare, result.drop, player.name) }
+                }
             }
         }
     }
@@ -217,7 +237,7 @@ internal class Flares(
         reason: String,
     ) {
         val template = host.text("manna.flare_denied") ?: "<red>The flare did not work: {reason}."
-        player.sendMessage(text(template.replace("{reason}", reason)))
+        host.forPlayer(player) { player.sendMessage(text(template.replace("{reason}", reason))) }
     }
 
     private fun text(value: String): Component = miniMessage.deserialize(value)

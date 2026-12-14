@@ -2,13 +2,13 @@ package dev.roxandi.manna.core.action
 
 import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.runtime.ActiveDrop
+import dev.roxandi.manna.core.runtime.PlayerDispatch
 import dev.roxandi.manna.engine.domain.NotifyTemplate
 import dev.roxandi.manna.engine.domain.NotifyType
 import dev.roxandi.quill.core.MapNode
 import dev.roxandi.quill.core.ScalarNode
 import net.kyori.adventure.bossbar.BossBar
 import net.kyori.adventure.text.minimessage.MiniMessage
-import org.bukkit.Server
 import org.bukkit.entity.Player
 
 /**
@@ -16,9 +16,9 @@ import org.bukkit.entity.Player
  * filled again every second while it is shown, removed by `bossbar_remove`, at `land` by the handler, or at the end.
  */
 internal class Bossbars(
-    private val server: Server,
     private val templates: Map<String, NotifyTemplate>,
     private val lang: Lang,
+    private val players: PlayerDispatch,
 ) {
     private val shown = HashMap<Pair<DropId, String>, Shown>()
 
@@ -66,36 +66,41 @@ internal class Bossbars(
         val raw = lang.text(text(shown.template.tree, "text") ?: "{drop.name}")
         shown.bar.name(MiniMessage.miniMessage().deserialize(shown.values.fill(raw)))
         val audience = audience(shown)
-        (shown.viewers - audience.toSet()).forEach { it.hideBossBar(shown.bar) }
-        audience.forEach { it.showBossBar(shown.bar) }
+        val names = audience.map { it.name }.toSet()
+        shown.viewers.filter { it.name !in names }.forEach { gone ->
+            players.forPlayer(gone) { gone.hideBossBar(shown.bar) }
+        }
+        audience.forEach { viewer ->
+            players.forPlayer(viewer) {
+                shown.bar.name(MiniMessage.miniMessage().deserialize(shown.values.fill(raw)))
+                viewer.showBossBar(shown.bar)
+            }
+        }
         shown.viewers = audience
     }
 
     // `world` (default), `all` without the muted players, or `radius:N` around the drop.
     private fun audience(shown: Shown): List<Player> {
         val point = shown.drop.point
-        val world = server.getWorld(point.world)
         val audience = text(shown.template.tree, "audience") ?: "world"
         return when {
             audience == "all" -> {
-                server.onlinePlayers.filterNot(DropActions::isMuted)
+                players.online().filterNot(DropActions::isMuted)
             }
 
             audience.startsWith("radius:") -> {
                 val radius = audience.substringAfter(':').toDoubleOrNull() ?: 0.0
-                world?.players.orEmpty().filter {
-                    it.location.distance(org.bukkit.Location(world, point.x, point.y, point.z)) <= radius
-                }
+                players.near(point, radius).filterNot(DropActions::isMuted)
             }
 
             else -> {
-                world?.players.orEmpty().filterNot(DropActions::isMuted)
+                players.near(point, Double.MAX_VALUE).filterNot(DropActions::isMuted)
             }
         }
     }
 
     private fun hide(shown: Shown) {
-        shown.viewers.forEach { it.hideBossBar(shown.bar) }
+        shown.viewers.forEach { viewer -> players.forPlayer(viewer) { viewer.hideBossBar(shown.bar) } }
     }
 
     private fun text(

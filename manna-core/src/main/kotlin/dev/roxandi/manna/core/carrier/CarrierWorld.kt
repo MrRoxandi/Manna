@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.carrier
 
+import dev.roxandi.manna.core.runtime.RuntimeScheduler
 import org.bukkit.Location
 import org.bukkit.Particle
 import org.bukkit.World
@@ -34,6 +35,7 @@ internal interface CarrierWorld {
 /** The world of a Paper server. */
 internal class PaperCarrierWorld(
     private val plugin: Plugin,
+    private val scheduler: RuntimeScheduler,
 ) : CarrierWorld {
     override fun <T : Entity> spawn(
         location: Location,
@@ -65,8 +67,12 @@ internal class PaperCarrierWorld(
         viewDistance: Int,
     ) {
         val range = viewDistance.toDouble() * viewDistance
-        location.world.players
-            .filter { it.location.distanceSquared(location) <= range }
-            .forEach { it.spawnParticle(particle, location, count) }
+        location.world.players.forEach { player ->
+            scheduler.forPlayer(player) {
+                if (player.world == location.world && player.location.distanceSquared(location) <= range) {
+                    player.spawnParticle(particle, location, count)
+                }
+            }
+        }
     }
 }

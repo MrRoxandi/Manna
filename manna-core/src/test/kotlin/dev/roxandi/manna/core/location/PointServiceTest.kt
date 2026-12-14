@@ -80,8 +80,19 @@ class PointServiceTest {
         MockBukkit.unmock()
     }
 
-    private fun service() =
-        PointService(PaperTerrainView(server), clock, SeededRandom(4), logger, { occupied }, { pools })
+    private fun service(): PointService {
+        val scheduler =
+            dev.roxandi.manna.core.runtime
+                .MannaScheduler(MockBukkit.createMockPlugin(), folia = false)
+        return PointService(
+            PaperTerrainView(server, scheduler),
+            clock,
+            SeededRandom(4),
+            logger,
+            { occupied },
+            { pools },
+        )
+    }
 
     private fun type(change: (LocationDef) -> LocationDef): DropType {
         val common = EXAMPLES_COMPILED.snapshot!!.drops.getValue("common")

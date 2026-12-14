@@ -40,6 +40,7 @@ class FlaresTest {
     private var refusal: String? = null
     private val created = mutableListOf<String>()
     private val used = mutableListOf<String>()
+    private val cancelled = mutableListOf<String>()
     private var texts = mapOf<String, String>()
 
     private val host =
@@ -91,6 +92,15 @@ class FlaresTest {
             }
 
             override fun onMain(task: () -> Unit) = task()
+
+            override fun forPlayer(
+                player: org.bukkit.entity.Player,
+                task: () -> Unit,
+            ) = task()
+
+            override fun cancel(drop: ActiveDrop) {
+                cancelled += drop.id.value
+            }
 
             override fun text(key: String) = texts[key]
         }

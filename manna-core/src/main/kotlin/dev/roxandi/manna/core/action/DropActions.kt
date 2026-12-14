@@ -8,6 +8,7 @@ import dev.roxandi.manna.core.map.MapMarkers
 import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.IntentApplier
+import dev.roxandi.manna.core.runtime.PlayerDispatch
 import dev.roxandi.manna.engine.actions.MannaActions
 import dev.roxandi.manna.engine.content.MannaSchemas
 import dev.roxandi.manna.engine.machine.DropPhase
@@ -89,6 +90,7 @@ internal class DropActions(
     private val maps: MapMarkers,
     private val economy: () -> EconomyProvider? = { null },
     private val schematics: Schematics? = null,
+    private val players: PlayerDispatch,
 ) : IntentApplier {
     private val runtime = ActionRuntime { logger.warning(it.message) }
     private val skipped = ConcurrentHashMap.newKeySet<String>()
@@ -310,7 +312,8 @@ internal class DropActions(
                 }
 
                 in Effects.MECHANICS -> {
-                    Effects(here()).run(mechanic, args, locations(targets))
+                    val at = here()
+                    players.region(at) { Effects(at).run(mechanic, args, locations(targets)) }
                 }
 
                 else -> {
@@ -331,9 +334,11 @@ internal class DropActions(
                 } else {
                     targets.filterIsInstance<Player>()
                 }
-            recipients.distinctBy { it.uniqueId }.forEach {
-                if (!amount.isFinite() || amount <= 0 || economy()?.deposit(it, amount) != true) {
-                    logger.warning("Cannot credit $amount to ${it.name} for ${drop.id}")
+            recipients.distinctBy { it.uniqueId }.forEach { recipient ->
+                players.forPlayer(recipient) {
+                    if (!amount.isFinite() || amount <= 0 || economy()?.deposit(recipient, amount) != true) {
+                        logger.warning("Cannot credit $amount to ${recipient.name} for ${drop.id}")
+                    }
                 }
             }
         }
@@ -358,22 +363,30 @@ internal class DropActions(
         ) {
             when (mechanic) {
                 "message" -> {
-                    players(targets, MESSAGE_RADIUS).forEach { it.sendMessage(text(args["msg"], it)) }
+                    players(targets, MESSAGE_RADIUS).forEach { target ->
+                        players.forPlayer(target) { target.sendMessage(text(args["msg"], target)) }
+                    }
                 }
 
                 "broadcast" -> {
                     players(
                         targets,
                         0.0,
-                    ).ifEmpty { broadcastAudience() }.forEach { it.sendMessage(text(args["msg"], it)) }
+                    ).ifEmpty { broadcastAudience() }.forEach { target ->
+                        players.forPlayer(target) { target.sendMessage(text(args["msg"], target)) }
+                    }
                 }
 
                 "actionbar" -> {
-                    players(targets, MESSAGE_RADIUS).forEach { it.sendActionBar(text(args["msg"], it)) }
+                    players(targets, MESSAGE_RADIUS).forEach { target ->
+                        players.forPlayer(target) { target.sendActionBar(text(args["msg"], target)) }
+                    }
                 }
 
                 else -> {
-                    players(targets, TITLE_RADIUS).forEach { it.showTitle(title(args, it)) }
+                    players(targets, TITLE_RADIUS).forEach { target ->
+                        players.forPlayer(target) { target.showTitle(title(args, target)) }
+                    }
                 }
             }
         }
@@ -391,7 +404,9 @@ internal class DropActions(
             targets: List<Any>,
         ) {
             val tracked = drop.takeIf { args["target"] == "this" }
-            players(targets, MESSAGE_RADIUS).forEach { compasses.give(it, tracked) }
+            players(targets, MESSAGE_RADIUS).forEach { target ->
+                players.forPlayer(target) { compasses.give(target, tracked) }
+            }
         }
 
         // R-BRG-02: a temporary region around the crate; without the bridge the rule is off (MN-BRG-001).
@@ -404,7 +419,19 @@ internal class DropActions(
                     .split(',', ' ')
                     .filter { '=' in it }
                     .associate { it.substringBefore('=') to it.substringAfter('=') }
-            if (!protections.createRegion(drop.id, here(), radius, height, flags) && skipped.add("wg_region")) {
+            val at = here()
+            players.region(at) {
+                createRegion(at, radius, height, flags)
+            }
+        }
+
+        private fun createRegion(
+            at: Location,
+            radius: Int,
+            height: Int,
+            flags: Map<String, String>,
+        ) {
+            if (!protections.createRegion(drop.id, at, radius, height, flags) && skipped.add("wg_region")) {
                 logger.warning(
                     "MN-BRG-001: wg_region needs the WorldGuard bridge; the region of ${drop.id} was not made",
                 )
@@ -443,13 +470,7 @@ internal class DropActions(
             return Location(server.getWorld(point.world), point.x + HALF, point.y + HALF, point.z + HALF)
         }
 
-        private fun near(radius: Double): List<Player> {
-            val center = here()
-            return center.world
-                ?.players
-                .orEmpty()
-                .filter { it.location.distance(center) <= radius }
-        }
+        private fun near(radius: Double): List<Player> = players.near(drop.point, radius)
 
         // The default targeter of a mechanic is its table entry: players within its radius, or everybody for zero.
         private fun players(
@@ -463,7 +484,16 @@ internal class DropActions(
             }
 
         private fun locations(targets: List<Any>): List<Location> =
-            targets.map { if (it is Player) it.location else it as Location }.ifEmpty { listOf(here()) }
+            targets
+                .mapNotNull {
+                    if (it is Player) {
+                        players.locationOf(
+                            it,
+                        )
+                    } else {
+                        it as Location
+                    }
+                }.ifEmpty { listOf(here()) }
 
         private fun text(
             value: Any?,
@@ -490,9 +520,21 @@ internal class DropActions(
         private fun command(args: Map<String, Any>) {
             val line = (args["cmd"] as? String)?.removePrefix("/") ?: return
             when (val who = args["as"] as? String ?: "console") {
-                "console" -> server.dispatchCommand(server.consoleSender, line)
-                "caller" -> player(drop.caller.substringAfter(':'))?.performCommand(line)
-                else -> (values.vars[who] as? String)?.let(::player)?.performCommand(line)
+                "console" -> {
+                    server.dispatchCommand(server.consoleSender, line)
+                }
+
+                "caller" -> {
+                    player(drop.caller.substringAfter(':'))?.let { target ->
+                        players.forPlayer(target) { target.performCommand(line) }
+                    }
+                }
+
+                else -> {
+                    (values.vars[who] as? String)?.let(::player)?.let { target ->
+                        players.forPlayer(target) { target.performCommand(line) }
+                    }
+                }
             }
         }
     }

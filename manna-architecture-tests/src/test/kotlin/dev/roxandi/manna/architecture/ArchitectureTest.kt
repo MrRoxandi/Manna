@@ -120,16 +120,27 @@ class ArchitectureTest {
 
     @Test
     @Tag("R-ARCH-07")
-    fun `scheduling goes through PaperDropScheduler`() {
+    fun `scheduling goes through the single MCCoroutine adapter`() {
         val violations =
             mainFiles().flatMap { file ->
-                if (file.name.contains("PaperDropScheduler")) {
-                    emptyList()
-                } else {
-                    SCHEDULER_CALLS.filter { file.hasCode(it) }.map { "${file.path}: $it" }
-                }
+                val adapter = file.name.removeSuffix(".kt") == "MannaScheduler"
+                val forbidden = if (adapter) emptyList() else SCHEDULER_CALLS + FOLIA_CALLS
+                val coroutines =
+                    file.imports
+                        .filter {
+                            it.name.startsWith("kotlinx.coroutines") ||
+                                it.name.startsWith("com.github.shynixn.mccoroutine")
+                        }.filterNot { adapter }
+                        .map { it.name }
+                val scopes =
+                    if (adapter) {
+                        emptyList()
+                    } else {
+                        listOf("GlobalScope", "CoroutineScope(").filter { file.hasCode(it) }
+                    }
+                (forbidden.filter { file.hasCode(it) } + coroutines + scopes).map { "${file.path}: $it" }
             }
-        withClue(rule(7, "Bukkit.getScheduler and BukkitRunnable belong to PaperDropScheduler")) {
+        withClue(rule(7, "scheduler calls and coroutine scopes belong to the MannaScheduler adapter")) {
             violations.shouldBeEmpty()
         }
     }
@@ -359,6 +370,7 @@ class ArchitectureTest {
         val RANDOM_CALLS =
             listOf("java.util.Random", "kotlin.random.Random.Default", "Math.random", "ThreadLocalRandom")
         val SCHEDULER_CALLS = listOf("Bukkit.getScheduler", "BukkitRunnable")
+        val FOLIA_CALLS = listOf(".regionScheduler", ".globalRegionScheduler", ".asyncScheduler", ".scheduler.execute(")
 
         val DOMAIN_PACKAGE = Regex("""(^|\.)domain(\.|$)""")
         val RUNTIME_PACKAGE = Regex("""(^|\.)runtime(\.|$)""")

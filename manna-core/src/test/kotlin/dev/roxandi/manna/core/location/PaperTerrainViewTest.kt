@@ -3,6 +3,7 @@ package dev.roxandi.manna.core.location
 import dev.roxandi.manna.api.provider.ProtectionProvider
 import dev.roxandi.manna.claims.ClaimProtection
 import dev.roxandi.manna.core.protection.Protections
+import dev.roxandi.manna.core.runtime.MannaScheduler
 import io.kotest.matchers.shouldBe
 import org.bukkit.Location
 import org.junit.jupiter.api.AfterEach
@@ -17,11 +18,13 @@ import org.mockbukkit.mockbukkit.world.WorldMock
 class PaperTerrainViewTest {
     private lateinit var server: ServerMock
     private lateinit var world: WorldMock
+    private lateinit var scheduler: MannaScheduler
 
     @BeforeEach
     fun setUp() {
         server = MockBukkit.mock()
         world = server.addSimpleWorld("world")
+        scheduler = MannaScheduler(MockBukkit.createMockPlugin(), folia = false)
     }
 
     @AfterEach
@@ -34,7 +37,7 @@ class PaperTerrainViewTest {
     fun `claims are checked at the landing height and may be skipped`() {
         val protections = Protections()
         protections.register(ClaimProtection { it.blockY == 87 })
-        val view = PaperTerrainView(server, protections = protections)
+        val view = PaperTerrainView(server, scheduler, protections = protections)
         view.canSpawnAt("world", 1, 87, 2, true).get() shouldBe false
         view.canSpawnAt("world", 1, 88, 2, true).get() shouldBe true
         view.canSpawnAt("world", 1, 87, 2, false).get() shouldBe true
@@ -44,7 +47,7 @@ class PaperTerrainViewTest {
     @Tag("R-BRG-04")
     fun `a point that a protection bridge refuses is not allowed as a claim`() {
         val protections = Protections()
-        val view = PaperTerrainView(server, protections = protections)
+        val view = PaperTerrainView(server, scheduler, protections = protections)
         view.canSpawnAt("world", 0, 64, 0).get() shouldBe true
 
         protections.register(
@@ -61,7 +64,7 @@ class PaperTerrainViewTest {
 
     @Test
     fun `a world must exist and be allowed, and a missing world fails its questions`() {
-        val view = PaperTerrainView(server, allowed = setOf("world"))
+        val view = PaperTerrainView(server, scheduler, allowed = setOf("world"))
         server.addSimpleWorld("other")
 
         view.isWorldAllowed("world").get() shouldBe true
@@ -84,7 +87,7 @@ class PaperTerrainViewTest {
     @Test
     @Tag("R-LOC-05")
     fun `players are counted around a column and offered by permission and world`() {
-        val view = PaperTerrainView(server)
+        val view = PaperTerrainView(server, scheduler)
         val steve = server.addPlayer("Steve").also { it.teleport(Location(world, 10.0, 64.0, 0.0)) }
         server.addPlayer("Alex").also { it.teleport(Location(world, 20.0, 64.0, 0.0)) }
         steve.addAttachment(MockBukkit.createMockPlugin("Perm"), "manna.target", true)
@@ -103,5 +106,10 @@ class PaperTerrainViewTest {
             .get()
             .first()
             .playersAround shouldBe 1
+        val other = server.addSimpleWorld("other")
+        server.addPlayer("Pat").teleport(Location(other, 10.0, 64.0, 0.0))
+        server.addPlayer("Lee").teleport(Location(world, 100.0, 64.0, 0.0))
+        view.playersNear("world", null, emptyList()).join().associate { it.name to it.playersAround } shouldBe
+            mapOf("Steve" to 1, "Alex" to 1, "Pat" to 0, "Lee" to 0)
     }
 }
