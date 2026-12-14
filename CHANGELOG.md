@@ -20,6 +20,9 @@ All notable changes to Manna are documented here. The format follows
   synchronously, the coordinator reserves the slot exactly once and the winner receives the item on
   their own thread; a stale confirmation changes nothing and a failed delivery returns the slot.
   Cleanup and reload close every open view.
+- Binary compatibility of `manna-api`: the Kotlin binary-compatibility validator dumps the public API
+  to `manna-api/api/manna-api.api` and CI runs `apiCheck` on every pull request. `manna-api` is also
+  publishable (`mannaApi` publication) to the repository given by `-PmannaApiRepo`.
 - The `loadTest` report lists the worst single call of each work kind next to the totals, so a tick
   spike can be attributed to `wake`, `visual`, `check` or `periodic` without a profiler.
 - Regional scheduling for terrain, spawn protection checks and carrier updates. Location sampling
