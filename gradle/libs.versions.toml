@@ -50,6 +50,7 @@ ktlintEngine = "1.8.0"
 detekt = "2.0.0-alpha.7"
 shadow = "9.6.1"
 runPaper = "3.1.0"
+bcv = "0.18.2"
 
 [libraries]
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
@@ -110,3 +111,4 @@ detekt = { id = "dev.detekt", version.ref = "detekt" }
 jmh = { id = "me.champeau.jmh", version.ref = "jmh" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 runPaper = { id = "xyz.jpenilla.run-paper", version.ref = "runPaper" }
+binaryCompatibility = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "bcv" }

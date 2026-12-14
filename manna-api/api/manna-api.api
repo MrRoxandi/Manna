@@ -1,0 +1,365 @@
+public final class dev/roxandi/manna/api/DropId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Ldev/roxandi/manna/api/DropId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public abstract interface class dev/roxandi/manna/api/DropScheduler {
+	public abstract fun cancel (Ldev/roxandi/manna/api/TaskHandle;)V
+	public abstract fun runAsync (Ljava/lang/Runnable;)Ldev/roxandi/manna/api/TaskHandle;
+	public abstract fun runAt (Lorg/bukkit/Location;Ljava/lang/Runnable;)Ldev/roxandi/manna/api/TaskHandle;
+	public abstract fun runAtLater (Lorg/bukkit/Location;JLjava/lang/Runnable;)Ldev/roxandi/manna/api/TaskHandle;
+	public abstract fun runGlobal (Ljava/lang/Runnable;)Ldev/roxandi/manna/api/TaskHandle;
+}
+
+public final class dev/roxandi/manna/api/DropTypeId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Ldev/roxandi/manna/api/DropTypeId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/EndReason {
+	public static final field Companion Ldev/roxandi/manna/api/EndReason$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Ldev/roxandi/manna/api/EndReason;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/EndReason$Companion {
+	public final fun despawn-oEl4wFY (Ljava/lang/String;)Ljava/lang/String;
+	public final fun getCANCELLED-tAPQiQE ()Ljava/lang/String;
+	public final fun getCONDITIONS_LOST-tAPQiQE ()Ljava/lang/String;
+	public final fun getERROR-tAPQiQE ()Ljava/lang/String;
+	public final fun getEXPIRED-tAPQiQE ()Ljava/lang/String;
+	public final fun getLOOTED-tAPQiQE ()Ljava/lang/String;
+	public final fun getSERVER_STOP-tAPQiQE ()Ljava/lang/String;
+}
+
+public abstract interface class dev/roxandi/manna/api/MannaService {
+	public abstract fun announceRestart (Ljava/time/Instant;)V
+	public abstract fun getCarriers ()Ldev/roxandi/manna/api/registry/Carriers;
+	public abstract fun getContainers ()Ldev/roxandi/manna/api/registry/Containers;
+	public abstract fun getItemProviders ()Ldev/roxandi/manna/api/registry/ItemProviders;
+	public abstract fun getLocationProviders ()Ldev/roxandi/manna/api/registry/LocationProviders;
+	public abstract fun getLootProviders ()Ldev/roxandi/manna/api/registry/LootProviders;
+	public abstract fun getMobProviders ()Ldev/roxandi/manna/api/registry/MobProviders;
+	public abstract fun getPlaceholders ()Ldev/roxandi/manna/api/placeholder/PlaceholderValues;
+	public abstract fun registerEconomyProvider (Ldev/roxandi/manna/api/provider/EconomyProvider;)V
+	public abstract fun registerMapMarkerProvider (Ldev/roxandi/manna/api/provider/MapMarkerProvider;)V
+	public abstract fun registerPlaceholderQuery (Ldev/roxandi/manna/api/placeholder/PlaceholderQuery;)V
+	public abstract fun registerProtectionProvider (Ldev/roxandi/manna/api/provider/ProtectionProvider;)V
+	public abstract fun registerRegionService (Ldev/roxandi/manna/api/provider/RegionService;)V
+	public abstract fun registerSchematicProvider (Ldev/roxandi/manna/api/provider/SchematicProvider;)V
+	public abstract fun registerSeasonProvider (Ldev/roxandi/manna/api/provider/SeasonProvider;)V
+	public abstract fun registerVisualProvider (Ldev/roxandi/manna/api/provider/VisualProvider;)V
+}
+
+public final class dev/roxandi/manna/api/Phase : java/lang/Enum {
+	public static final field ANNOUNCED Ldev/roxandi/manna/api/Phase;
+	public static final field ENDED Ldev/roxandi/manna/api/Phase;
+	public static final field FALLING Ldev/roxandi/manna/api/Phase;
+	public static final field LANDED Ldev/roxandi/manna/api/Phase;
+	public static final field OPEN Ldev/roxandi/manna/api/Phase;
+	public static final field OPENING Ldev/roxandi/manna/api/Phase;
+	public static final field REVEALING Ldev/roxandi/manna/api/Phase;
+	public static final field SCHEDULED Ldev/roxandi/manna/api/Phase;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getKey ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Ldev/roxandi/manna/api/Phase;
+	public static fun values ()[Ldev/roxandi/manna/api/Phase;
+}
+
+public final class dev/roxandi/manna/api/Rarity : java/lang/Enum {
+	public static final field COMMON Ldev/roxandi/manna/api/Rarity;
+	public static final field EPIC Ldev/roxandi/manna/api/Rarity;
+	public static final field LEGENDARY Ldev/roxandi/manna/api/Rarity;
+	public static final field RARE Ldev/roxandi/manna/api/Rarity;
+	public static final field UNCOMMON Ldev/roxandi/manna/api/Rarity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getKey ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Ldev/roxandi/manna/api/Rarity;
+	public static fun values ()[Ldev/roxandi/manna/api/Rarity;
+}
+
+public abstract interface class dev/roxandi/manna/api/TaskHandle {
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropEndEvent : org/bukkit/event/Event {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropEndEvent$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getReason-tAPQiQE ()Ljava/lang/String;
+	public final fun getTypeId-3CSmqMs ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropEndEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropPhaseEvent : org/bukkit/event/Event {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropPhaseEvent$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ldev/roxandi/manna/api/Phase;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getPhase ()Ldev/roxandi/manna/api/Phase;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropPhaseEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropScheduleEvent : org/bukkit/event/Event, org/bukkit/event/Cancellable {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropScheduleEvent$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCaller ()Ljava/lang/String;
+	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getTypeId-3CSmqMs ()Ljava/lang/String;
+	public fun isCancelled ()Z
+	public fun setCancelled (Z)V
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropScheduleEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropSpawnEvent : org/bukkit/event/Event, org/bukkit/event/Cancellable {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropSpawnEvent$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lorg/bukkit/Location;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getLocation ()Lorg/bukkit/Location;
+	public final fun getTypeId-3CSmqMs ()Ljava/lang/String;
+	public fun isCancelled ()Z
+	public fun setCancelled (Z)V
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropSpawnEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaLootRevealEvent : org/bukkit/event/Event {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaLootRevealEvent$Companion;
+	public synthetic fun <init> (Ljava/lang/String;ILjava/lang/String;ILdev/roxandi/manna/api/Rarity;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAmount ()I
+	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getItemName ()Ljava/lang/String;
+	public final fun getRarity ()Ldev/roxandi/manna/api/Rarity;
+	public final fun getSlot ()I
+}
+
+public final class dev/roxandi/manna/api/event/MannaLootRevealEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaLootRollEvent : org/bukkit/event/Event {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaLootRollEvent$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public final fun getEntryCount ()I
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getTypeId-3CSmqMs ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/event/MannaLootRollEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaLootTakeEvent : org/bukkit/event/Event, org/bukkit/event/Cancellable {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaLootTakeEvent$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Lorg/bukkit/entity/Player;ILjava/lang/String;ILdev/roxandi/manna/api/Rarity;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAmount ()I
+	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getItemName ()Ljava/lang/String;
+	public final fun getPlayer ()Lorg/bukkit/entity/Player;
+	public final fun getRarity ()Ldev/roxandi/manna/api/Rarity;
+	public final fun getSlot ()I
+	public fun isCancelled ()Z
+	public fun setCancelled (Z)V
+}
+
+public final class dev/roxandi/manna/api/event/MannaLootTakeEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public abstract interface class dev/roxandi/manna/api/placeholder/PlaceholderQuery {
+	public abstract fun getWord ()Ljava/lang/String;
+	public abstract fun query (Ljava/lang/String;Lorg/bukkit/entity/Player;)Ljava/lang/String;
+}
+
+public abstract interface class dev/roxandi/manna/api/placeholder/PlaceholderValues {
+	public abstract fun resolve (Ljava/lang/String;Lorg/bukkit/entity/Player;)Ljava/lang/String;
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/CarrierType {
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/ContainerProvider {
+	public fun onClick (Lkotlin/jvm/functions/Function2;)V
+	public abstract fun place (Lorg/bukkit/Location;ILjava/lang/String;)Z
+	public fun place (Lorg/bukkit/Location;Ljava/lang/String;ILjava/lang/String;)Z
+	public abstract fun remove (Lorg/bukkit/Location;)Z
+}
+
+public final class dev/roxandi/manna/api/provider/ContainerProvider$DefaultImpls {
+	public static fun onClick (Ldev/roxandi/manna/api/provider/ContainerProvider;Lkotlin/jvm/functions/Function2;)V
+	public static fun place (Ldev/roxandi/manna/api/provider/ContainerProvider;Lorg/bukkit/Location;Ljava/lang/String;ILjava/lang/String;)Z
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/ContainerType {
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/EconomyProvider {
+	public abstract fun balance (Lorg/bukkit/entity/Player;)D
+	public fun deposit (Lorg/bukkit/entity/Player;D)Z
+	public abstract fun withdraw (Lorg/bukkit/entity/Player;D)Z
+}
+
+public final class dev/roxandi/manna/api/provider/EconomyProvider$DefaultImpls {
+	public static fun deposit (Ldev/roxandi/manna/api/provider/EconomyProvider;Lorg/bukkit/entity/Player;D)Z
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/ItemProvider {
+	public abstract fun create (Ljava/lang/String;I)Lorg/bukkit/inventory/ItemStack;
+	public abstract fun identify (Lorg/bukkit/inventory/ItemStack;)Ljava/lang/String;
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/LocationProvider {
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/LootProvider {
+	public abstract fun roll (Ljava/lang/String;)Ljava/util/List;
+	public fun roll (Ljava/lang/String;Lorg/bukkit/Location;)Ljava/util/List;
+}
+
+public final class dev/roxandi/manna/api/provider/LootProvider$DefaultImpls {
+	public static fun roll (Ldev/roxandi/manna/api/provider/LootProvider;Ljava/lang/String;Lorg/bukkit/Location;)Ljava/util/List;
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/MapMarkerProvider {
+	public abstract fun add-Pt05LUw (Ljava/lang/String;Lorg/bukkit/Location;Ljava/lang/String;Ljava/lang/String;I)Z
+	public abstract fun remove-YWwuX-g (Ljava/lang/String;)V
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/MobProvider {
+	public abstract fun spawn (Ljava/lang/String;Lorg/bukkit/Location;)Lorg/bukkit/entity/Entity;
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/PlaceholderExporter {
+	public abstract fun resolve (Ljava/lang/String;Lorg/bukkit/entity/Player;)Ljava/lang/String;
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/ProtectionProvider {
+	public abstract fun canOpen (Lorg/bukkit/Location;)Z
+	public abstract fun canSpawn (Lorg/bukkit/Location;)Z
+	public fun inRegion (Lorg/bukkit/Location;Ljava/lang/String;)Z
+	public fun regionFlag (Lorg/bukkit/Location;Ljava/lang/String;)Ljava/lang/Boolean;
+}
+
+public final class dev/roxandi/manna/api/provider/ProtectionProvider$DefaultImpls {
+	public static fun inRegion (Ldev/roxandi/manna/api/provider/ProtectionProvider;Lorg/bukkit/Location;Ljava/lang/String;)Z
+	public static fun regionFlag (Ldev/roxandi/manna/api/provider/ProtectionProvider;Lorg/bukkit/Location;Ljava/lang/String;)Ljava/lang/Boolean;
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/RegionService {
+	public fun create-Pt05LUw (Ljava/lang/String;Lorg/bukkit/Location;IILjava/util/Map;)Z
+	public abstract fun create-znP-GSs (Ljava/lang/String;Lorg/bukkit/Location;I)Z
+	public abstract fun remove-YWwuX-g (Ljava/lang/String;)V
+	public fun retain (Ljava/util/Set;)V
+}
+
+public final class dev/roxandi/manna/api/provider/RegionService$DefaultImpls {
+	public static fun create-Pt05LUw (Ldev/roxandi/manna/api/provider/RegionService;Ljava/lang/String;Lorg/bukkit/Location;IILjava/util/Map;)Z
+	public static fun retain (Ldev/roxandi/manna/api/provider/RegionService;Ljava/util/Set;)V
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/Schematic {
+	public abstract fun paste (Lorg/bukkit/Location;)V
+	public abstract fun snapshot (Lorg/bukkit/Location;)[B
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/SchematicProvider {
+	public abstract fun decode ([B)Ldev/roxandi/manna/api/provider/Schematic;
+	public abstract fun load (Ljava/lang/String;)Ldev/roxandi/manna/api/provider/Schematic;
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/SeasonProvider {
+	public abstract fun season (Lorg/bukkit/Location;)Ljava/lang/String;
+	public abstract fun temperature (Lorg/bukkit/Location;)D
+}
+
+public abstract interface class dev/roxandi/manna/api/provider/VisualProvider {
+	public abstract fun animate-V4f1VTA (Ljava/lang/String;Ljava/lang/String;)Z
+	public fun move-V4f1VTA (Ljava/lang/String;Lorg/bukkit/Location;)V
+	public abstract fun remove-YWwuX-g (Ljava/lang/String;)V
+	public abstract fun spawn-znP-GSs (Ljava/lang/String;Lorg/bukkit/Location;Ljava/lang/String;)Z
+}
+
+public final class dev/roxandi/manna/api/provider/VisualProvider$DefaultImpls {
+	public static fun move-V4f1VTA (Ldev/roxandi/manna/api/provider/VisualProvider;Ljava/lang/String;Lorg/bukkit/Location;)V
+}
+
+public final class dev/roxandi/manna/api/registry/Carriers : dev/roxandi/manna/api/registry/Registry {
+	public fun <init> ()V
+}
+
+public final class dev/roxandi/manna/api/registry/Containers : dev/roxandi/manna/api/registry/Registry {
+	public fun <init> ()V
+}
+
+public final class dev/roxandi/manna/api/registry/ItemProviders : dev/roxandi/manna/api/registry/Registry {
+	public fun <init> ()V
+}
+
+public final class dev/roxandi/manna/api/registry/LocationProviders : dev/roxandi/manna/api/registry/Registry {
+	public fun <init> ()V
+}
+
+public final class dev/roxandi/manna/api/registry/LootProviders : dev/roxandi/manna/api/registry/Registry {
+	public fun <init> ()V
+}
+
+public final class dev/roxandi/manna/api/registry/MobProviders : dev/roxandi/manna/api/registry/Registry {
+	public fun <init> ()V
+}
+
+public class dev/roxandi/manna/api/registry/Registry {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun get (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun getKind ()Ljava/lang/String;
+	public final fun register (Ljava/lang/String;Ljava/lang/Object;)V
+}
+
