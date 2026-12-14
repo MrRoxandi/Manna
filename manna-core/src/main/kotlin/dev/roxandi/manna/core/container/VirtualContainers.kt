@@ -514,25 +514,14 @@ internal class VirtualContainers(
                 host.onCoordinator { confirm(drop, index, token, name, delivered = true) }
                 return@forPlayer
             }
-            val leftover =
-                try {
-                    viewer.inventory.addItem(LootItems.released(stack))
-                } catch (failure: RuntimeException) {
-                    host.audit(
-                        AuditRow(
-                            drop.id.value,
-                            name,
-                            "delivery_error",
-                            "${stack.type.key} x${stack.amount}: ${failure.message}",
-                            clock.nowMillis,
-                        ),
-                    )
-                    // The inventory may have changed before the failure: keep the entry taken, never repeat it.
-                    host.onCoordinator { confirm(drop, index, token, name, delivered = true) }
-                    return@forPlayer
+            val delivered =
+                transferLoot(viewer.inventory, LootItems.released(stack), { dropAtFeet(viewer, it) }) { failure ->
+                    val message = "${stack.type.key} x${stack.amount}: ${failure.message}"
+                    host.onCoordinator {
+                        host.audit(AuditRow(drop.id.value, name, "delivery_error", message, clock.nowMillis))
+                    }
                 }
-            leftover.values.forEach { dropAtFeet(viewer, it) }
-            host.onCoordinator { confirm(drop, index, token, name, delivered = true) }
+            host.onCoordinator { confirm(drop, index, token, name, delivered) }
         }
     }
 

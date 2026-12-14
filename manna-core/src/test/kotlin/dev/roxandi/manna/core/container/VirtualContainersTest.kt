@@ -862,6 +862,23 @@ class VirtualContainersTest {
     }
 
     @Test
+    fun `inventory failures restore only untouched slots and drop only undelivered amounts`() {
+        val inventory = io.mockk.mockk<org.bukkit.inventory.PlayerInventory>()
+        val stack = ItemStack(Material.DIAMOND, 3)
+        var amount = 5
+        io.mockk.every { inventory.storageContents } answers { arrayOf(ItemStack(Material.DIAMOND, amount)) }
+        val rest = mutableListOf<Int>()
+        for (inserted in listOf(0, 1, 3)) {
+            io.mockk.every { inventory.addItem(any()) } answers {
+                amount += inserted
+                error("transfer interrupted")
+            }
+            transferLoot(inventory, stack, { rest += it.amount }, {}) shouldBe (inserted > 0)
+        }
+        rest shouldBe listOf(2)
+    }
+
+    @Test
     fun `a retired delivery returns the reserved slot`() {
         val drop = opened()
         val entry =

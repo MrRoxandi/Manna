@@ -8,6 +8,8 @@ All notable changes to Manna are documented here. The format follows
 
 ### Added
 
+- Enable experimental Folia loading. Full gameplay and third-party bridge compatibility on Folia
+  still need live verification.
 - MCCoroutine Folia 2.23.0 behind the internal scheduler: one adapter drives Paper and Folia with the
   same public `DropScheduler`. `manna-core` owns a coroutine scope per runtime and cancels it on
   disable or reload; the Paper library loader supplies MCCoroutine and kotlinx-coroutines 1.11.0.
