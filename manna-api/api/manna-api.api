@@ -107,6 +107,26 @@ public final class dev/roxandi/manna/api/Rarity : java/lang/Enum {
 public abstract interface class dev/roxandi/manna/api/TaskHandle {
 }
 
+public abstract interface class dev/roxandi/manna/api/addon/MannaExtension {
+	public fun actions (Ldev/roxandi/quill/actions/ActionRegistry;)V
+	public fun expressions (Ldev/roxandi/quill/expr/ExprScope;)V
+	public fun run (Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)Z
+	public fun value (Ljava/lang/String;Ljava/util/List;)Ljava/lang/Object;
+}
+
+public final class dev/roxandi/manna/api/addon/MannaExtension$DefaultImpls {
+	public static fun actions (Ldev/roxandi/manna/api/addon/MannaExtension;Ldev/roxandi/quill/actions/ActionRegistry;)V
+	public static fun expressions (Ldev/roxandi/manna/api/addon/MannaExtension;Ldev/roxandi/quill/expr/ExprScope;)V
+	public static fun run (Ldev/roxandi/manna/api/addon/MannaExtension;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)Z
+	public static fun value (Ldev/roxandi/manna/api/addon/MannaExtension;Ljava/lang/String;Ljava/util/List;)Ljava/lang/Object;
+}
+
+public abstract interface class dev/roxandi/manna/api/addon/MannaVocabulary {
+	public abstract fun add (Ldev/roxandi/manna/api/addon/MannaExtension;)V
+	public abstract fun getExtensions ()Ljava/util/List;
+	public abstract fun remove (Ldev/roxandi/manna/api/addon/MannaExtension;)V
+}
+
 public final class dev/roxandi/manna/api/event/MannaDropEndEvent : org/bukkit/event/Event {
 	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropEndEvent$Companion;
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V

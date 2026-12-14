@@ -8,6 +8,7 @@ All notable changes to Manna are documented here. The format follows
 
 ### Added
 
+- Add `MannaVocabulary` and `MannaExtension` for registering addon conditions and action mechanics.
 - Enable experimental Folia loading. Full gameplay and third-party bridge compatibility on Folia
   still need live verification.
 - MCCoroutine Folia 2.23.0 behind the internal scheduler: one adapter drives Paper and Folia with the

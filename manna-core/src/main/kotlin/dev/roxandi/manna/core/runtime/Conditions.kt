@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.runtime
 
+import dev.roxandi.manna.api.addon.MannaExtension
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.engine.schedule.ScheduleScope
 import dev.roxandi.manna.engine.schedule.WorldFacts
@@ -11,6 +12,7 @@ import dev.roxandi.quill.core.SourcePos
 import dev.roxandi.quill.expr.CompiledExpr
 import dev.roxandi.quill.expr.DurationUnit
 import dev.roxandi.quill.expr.ExprContext
+import dev.roxandi.quill.expr.ExprScope
 import dev.roxandi.quill.expr.ExpressionCompiler
 import dev.roxandi.quill.expr.test
 import java.util.concurrent.ConcurrentHashMap
@@ -26,6 +28,10 @@ internal enum class ConditionKind { SCHEDULE, SPAWN, DROP }
  */
 internal class Conditions(
     clock: Clock,
+    /** Declares the functions of addons in every condition scope. */
+    private val vocabulary: (ExprScope) -> Unit = {},
+    /** Answers the functions that [vocabulary] declared. */
+    private val extensions: () -> List<MannaExtension> = { emptyList() },
     warn: (Diagnostic) -> Unit,
 ) {
     private val compilers =
@@ -33,7 +39,10 @@ internal class Conditions(
             ConditionKind.SCHEDULE to ScheduleScope.always(),
             ConditionKind.SPAWN to ScheduleScope.spawn(),
             ConditionKind.DROP to ScheduleScope.drop(),
-        ).mapValues { (_, scope) -> ExpressionCompiler(scope, clock, DurationUnit.MILLIS, warn) }
+        ).mapValues { (_, scope) ->
+            vocabulary(scope)
+            ExpressionCompiler(scope, clock, DurationUnit.MILLIS, warn)
+        }
 
     /** Answers `papi()` and `placeholder()` (R-BRG-03): the word and the text; null when no bridge has the word. */
     @Volatile
@@ -83,7 +92,9 @@ internal class Conditions(
             name: String,
             args: List<Any>,
         ): Any? {
-            if (name != "papi" && name != "placeholder") return context.value(name, args)
+            if (name != "papi" && name != "placeholder") {
+                return context.value(name, args) ?: extensions().firstNotNullOfOrNull { it.value(name, args) }
+            }
             return (args.firstOrNull() as? String)?.let { text ->
                 bridge(name, text) ?: run {
                     if (missing.add(name)) onMissingBridge(name)
