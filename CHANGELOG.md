@@ -18,6 +18,8 @@ All notable changes to Manna are documented here. The format follows
   synchronously, the coordinator reserves the slot exactly once and the winner receives the item on
   their own thread; a stale confirmation changes nothing and a failed delivery returns the slot.
   Cleanup and reload close every open view.
+- The `loadTest` report lists the worst single call of each work kind next to the totals, so a tick
+  spike can be attributed to `wake`, `visual`, `check` or `periodic` without a profiler.
 - Regional scheduling for terrain, spawn protection checks and carrier updates. Location sampling
   reads player positions on their owner threads. Full Folia support still needs the manual game
   scenario on a real Folia server.

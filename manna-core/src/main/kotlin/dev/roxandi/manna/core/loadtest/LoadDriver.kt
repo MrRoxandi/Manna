@@ -142,6 +142,12 @@ internal class LoadDriver(
                 appendLine("- $kind: ${ms(nanos)}")
             }
             appendLine()
+            appendLine("Worst single call of each kind over the last minute, ms:")
+            appendLine()
+            minutes.last().maxByKindNanos.entries.sortedByDescending { it.value }.forEach { (kind, nanos) ->
+                appendLine("- $kind: ${ms(nanos)}")
+            }
+            appendLine()
             appendLine("max_ms=${"%.3f".format(Locale.ROOT, maxMillis)}")
         }
 
