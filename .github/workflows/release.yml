@@ -1,0 +1,47 @@
+# On a v* tag: manna-api to Maven Central and a GitHub release with the plugin jar.
+# Before the tag: set mannaVersion in gradle.properties to the tag without the v, and date the CHANGELOG section.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Prepare version and notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -qx "mannaVersion=$version" gradle.properties
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          awk -v v="## [$version]" 'index($0, v) == 1 {on=1; next} /^(## |\[)/ {on=0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+
+      - name: Build
+        run: ./gradlew build --stacktrace
+
+      - name: Publish manna-api
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew :manna-api:publishToMavenCentral --no-configuration-cache --stacktrace
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" manna-plugin/build/libs/manna-plugin-"$VERSION".jar --title "Manna $VERSION" --notes-file notes.md

@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    // An addon outside this repository uses com.github.MrRoxandi.Manna:manna-api instead (see README.md).
+    // An addon outside this repository uses io.github.mrroxandi.manna:manna-api instead (see README.md).
     compileOnly(project(":manna-api"))
     compileOnly(libs.paper.api)
 

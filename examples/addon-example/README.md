@@ -19,8 +19,8 @@ Copy `examples/addon-example/build/libs/addon-example-*.jar` next to the Manna j
 Outside this repository, depend on the published API:
 
 ```kotlin
-repositories { maven("https://jitpack.io") }
-dependencies { compileOnly("com.github.MrRoxandi.Manna:manna-api:<tag>") }
+repositories { mavenCentral() }
+dependencies { compileOnly("io.github.mrroxandi.manna:manna-api:0.1.0") }
 ```
 
 ## Use

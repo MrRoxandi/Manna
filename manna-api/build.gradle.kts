@@ -2,16 +2,12 @@ plugins {
     id("manna.kotlin")
     id("manna.test")
     alias(libs.plugins.binaryCompatibility)
-    `maven-publish`
+    alias(libs.plugins.mavenPublish)
 }
 
 // The public API of addons and bridges.
 kotlin {
     explicitApi()
-}
-
-java {
-    withSourcesJar()
 }
 
 dependencies {
@@ -23,39 +19,35 @@ dependencies {
     testImplementation(libs.mockbukkit)
 }
 
-publishing {
-    publications {
-        create<MavenPublication>("mannaApi") {
-            from(components["java"])
-            artifactId = "manna-api"
-            pom {
-                name.set("Manna API")
-                description.set("The public API of the Manna air drop plugin for addons and bridges.")
-                url.set("https://github.com/MrRoxandi/Manna")
-                licenses {
-                    license {
-                        name.set("GPL-3.0-or-later")
-                        url.set("https://www.gnu.org/licenses/gpl-3.0.txt")
-                    }
-                }
+// Maven Central through the Central Portal. Credentials and the signing key come from
+// ORG_GRADLE_PROJECT_mavenCentralUsername, ..._mavenCentralPassword, ..._signingInMemoryKey and
+// ..._signingInMemoryKeyPassword; publishToMavenLocal, which JitPack runs, needs none of them.
+mavenPublishing {
+    publishToMavenCentral(automaticRelease = true)
+    if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
+    coordinates("io.github.mrroxandi.manna", "manna-api", version.toString())
+    pom {
+        name.set("Manna API")
+        description.set("The public API of the Manna air drop plugin for addons and bridges.")
+        inceptionYear.set("2026")
+        url.set("https://github.com/MrRoxandi/Manna")
+        licenses {
+            license {
+                name.set("GPL-3.0-or-later")
+                url.set("https://www.gnu.org/licenses/gpl-3.0.html")
             }
         }
-    }
-    // Q-4: the destination of the artifact is the owner's call, so the build publishes only when it is given.
-    providers.gradleProperty("mannaApiRepo").orNull?.let { repo ->
-        repositories {
-            maven {
-                name = "mannaApi"
-                setUrl(repo)
-                if (url.scheme != "file") {
-                    credentials {
-                        username = providers.gradleProperty("mannaApiRepoUser").orNull
-                            ?: System.getenv("MANNA_REPO_USER")
-                        password = providers.gradleProperty("mannaApiRepoPassword").orNull
-                            ?: System.getenv("MANNA_REPO_PASSWORD")
-                    }
-                }
+        developers {
+            developer {
+                id.set("MrRoxandi")
+                name.set("Roxandi")
+                url.set("https://github.com/MrRoxandi")
             }
+        }
+        scm {
+            url.set("https://github.com/MrRoxandi/Manna")
+            connection.set("scm:git:https://github.com/MrRoxandi/Manna.git")
+            developerConnection.set("scm:git:ssh://git@github.com/MrRoxandi/Manna.git")
         }
     }
 }
