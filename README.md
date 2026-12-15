@@ -153,6 +153,12 @@ when the crate opens. Each player sees only their own share. A seeded draw assig
 Only equal shares are supported. With `mode: scatter`, items fly out of the crate instead; use
 `scatter: { spread: 8 }` to set the launch speed.
 
+## Guide
+
+- [Configuration keys](guide/reference.md), generated from the plugin
+- [Recipes](guide/recipes/README.md): PvP, anarchy, PvE and a cron event
+- [Add-on example](examples/addon-example/README.md)
+
 ## Building
 
 The Gradle wrapper is in the repository; Gradle provisions Java 21 when it is missing.

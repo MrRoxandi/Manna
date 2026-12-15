@@ -1,0 +1,10 @@
+config-version: 1
+extends: [templates/sky_crate]
+name: "<red>Contested cargo"
+tier: rare
+params: { lock: 90s, reveal: tense, color: "#ff4444" }
+loot: rare
+phases:
+  opening: { mode: hold, time: 10s, contest: pause, break_on: [damage, leave] }
+container:
+  take_limit: { per_player: 6 }
