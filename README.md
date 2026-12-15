@@ -156,6 +156,8 @@ Only equal shares are supported. With `mode: scatter`, items fly out of the crat
 ## Guide
 
 - [Configuration keys](guide/reference.md), generated from the plugin
+- [Actions and expressions](guide/actions.md) and [placeholders](guide/placeholders.md)
+- [Moving from BAirDrop or AxEnvoys](guide/migration.md)
 - [Recipes](guide/recipes/README.md): PvP, anarchy, PvE and a cron event
 - [Add-on example](examples/addon-example/README.md)
 

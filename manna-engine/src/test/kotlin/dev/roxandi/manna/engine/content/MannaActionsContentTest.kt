@@ -148,4 +148,15 @@ class MannaActionsContentTest {
             })
         compiler.compile(root).diagnostics.shouldBeEmpty()
     }
+
+    @Test
+    @Tag("R-COND-02")
+    fun `a condition of an action line reads the whole drop context`(
+        @TempDir root: Path,
+    ) {
+        write(root, "config.yml", TEST_CONFIG)
+        writeDrop(root, DEFAULT_DROP + "\n" + """on: { land: ["message{msg=hi} @all ?online > 5"] }""")
+
+        compileRoot(root).diagnostics.shouldBeEmpty()
+    }
 }

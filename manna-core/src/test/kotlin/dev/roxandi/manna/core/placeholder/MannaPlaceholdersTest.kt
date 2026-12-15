@@ -1,14 +1,20 @@
 package dev.roxandi.manna.core.placeholder
 
+import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.MannaCore
+import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.engine.schedule.ScheduleState
 import dev.roxandi.quill.testkit.VirtualClock
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import org.bukkit.Location
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import java.nio.file.Path
+import kotlin.io.path.readText
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -63,5 +69,27 @@ class MannaPlaceholdersTest {
         values.resolve("player_looted_today", alex) shouldBe "0"
         values.taken("Alex", 1)
         values.resolve("player_looted_today", alex) shouldBe "1"
+    }
+
+    @Test
+    fun `every placeholder of the public guide is answered`() {
+        val drop = mockk<ActiveDrop>(relaxed = true)
+        every { drop.point } returns DropPoint("world", 0.0, 64.0, 0.0)
+        every { core.manager.drops } returns listOf(drop)
+        every { core.actions.substitutions(drop) } returns mapOf("drop.name" to "Cargo")
+        val player =
+            mockk<Player>(relaxed = true) {
+                every { name } returns "Alex"
+                every { world.name } returns "world"
+                every { location } returns Location(null, 10.0, 64.0, 10.0)
+            }
+        val documented =
+            Regex("%manna_([a-z0-9_]+)%")
+                .findAll(Path.of("../guide/placeholders.md").readText())
+                .map { it.groupValues[1] }
+                .toList()
+
+        documented.size shouldBe 7
+        documented.forEach { values.resolve(it, player).shouldNotBeNull() }
     }
 }

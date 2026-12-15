@@ -1,5 +1,6 @@
 package dev.roxandi.manna.engine.actions
 
+import dev.roxandi.manna.engine.schedule.ScheduleScope
 import dev.roxandi.quill.actions.ActionCompiler
 import dev.roxandi.quill.actions.ActionRegistry
 import dev.roxandi.quill.actions.EventDef
@@ -38,26 +39,7 @@ public object MannaActions {
         }
 
     /** The variables an action condition and a `{substitution}` may read outside a specific event (section 10). */
-    public fun scope(): ExprScope =
-        ExprScope().apply {
-            variable("phase", String::class)
-            variable("phase_age", Long::class)
-            variable("viewers", Int::class)
-            variable("nearby", Int::class)
-            variable("loot_total", Int::class)
-            variable("loot_revealed", Int::class)
-            variable("loot_left", Int::class)
-            variable("opener", String::class)
-            variable("caller", String::class)
-            objectVariable(
-                "drop",
-                "id" to String::class,
-                "type" to String::class,
-                "tier" to String::class,
-                "age" to Long::class,
-            )
-            objectVariable("announce", "precise" to Boolean::class)
-        }
+    public fun scope(): ExprScope = ScheduleScope.drop()
 
     /**
      * Compiles the `on:` tree of a drop into a [HandlerSet]. A missing tree is an empty set; an event that does not
