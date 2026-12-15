@@ -1,6 +1,7 @@
 package dev.roxandi.manna.example
 
 import dev.roxandi.manna.api.addon.MannaExtension
+import dev.roxandi.manna.api.provider.CarrierType
 import dev.roxandi.quill.actions.ActionRegistry
 import dev.roxandi.quill.actions.MechanicDef
 import dev.roxandi.quill.core.value.ValueRegistry
@@ -12,7 +13,7 @@ import org.bukkit.World
 import org.bukkit.entity.Player
 
 /**
- * The words this example adds: `moon_is_blue()` in conditions and `confetti{amount=…}` in actions.
+ * What this example adds: `moon_is_blue()` in conditions, `confetti{amount=…}` in actions and the `balloon` carrier.
  *
  * The moon is blue while a normal world is in its full-moon day (day 0 of the eight-day cycle). The confetti is a
  * burst of firework particles at every target of the action that is a player or a location.
@@ -20,6 +21,10 @@ import org.bukkit.entity.Player
 public class MoonExtension(
     private val server: Server,
 ) : MannaExtension {
+    // The crate starts `from_height` blocks under the landing point and rises at an even pace.
+    override val carriers: Map<String, CarrierType> =
+        mapOf(BALLOON to CarrierType { progress, distance -> (progress - 1) * distance })
+
     override fun actions(registry: ActionRegistry) {
         registry.mechanic(MechanicDef(CONFETTI, mapOf(AMOUNT to ValueRegistry().integer)))
     }
@@ -65,6 +70,7 @@ public class MoonExtension(
     private companion object {
         const val MOON_IS_BLUE = "moon_is_blue"
         const val CONFETTI = "confetti"
+        const val BALLOON = "balloon"
         const val AMOUNT = "amount"
         const val DEFAULT_COUNT = 20
         const val TICKS_PER_DAY = 24_000L

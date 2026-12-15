@@ -1,0 +1,12 @@
+name: MannaExampleAddon
+version: '1.0.0'
+main: dev.roxandi.manna.example.ExampleAddon
+api-version: '1.21.4'
+folia-supported: true
+description: An example of a Manna addon.
+dependencies:
+  server:
+    Manna:
+      load: BEFORE
+      required: true
+      join-classpath: true

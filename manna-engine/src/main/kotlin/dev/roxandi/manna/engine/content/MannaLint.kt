@@ -31,6 +31,8 @@ internal class MannaLint(
     private val environment: MannaEnvironment,
     private val configTree: MapNode?,
     private val sink: DiagnosticSink,
+    /** Declares the functions of addons in the scope of every condition. */
+    private val vocabulary: (ExprScope) -> Unit = {},
 ) {
     fun run() {
         content.of(MannaCategories.DROPS).forEach(::drop)
@@ -70,7 +72,7 @@ internal class MannaLint(
         nodes: List<RawNode>,
     ) {
         if (nodes.isEmpty()) return
-        val compiler = ExpressionCompiler(scope, SystemClock(), DurationUnit.MILLIS) {}
+        val compiler = ExpressionCompiler(scope.also(vocabulary), SystemClock(), DurationUnit.MILLIS) {}
         nodes.forEach { node -> reader.text(node)?.let { compiler.condition(it, node.pos, expressionProblems) } }
     }
 
@@ -136,7 +138,8 @@ internal class MannaLint(
 
     // R-COND-02: the conditions and the weights of a schedule read the schedule context only.
     private fun checkExpressions(tree: MapNode) {
-        val compiler = ExpressionCompiler(ScheduleScope.always(), SystemClock(), DurationUnit.MILLIS) {}
+        val compiler =
+            ExpressionCompiler(ScheduleScope.always().also(vocabulary), SystemClock(), DurationUnit.MILLIS) {}
         reader.list(tree["conditions"]).forEach { node ->
             val text = reader.text(node) ?: return@forEach
             compiler.condition(text, node.pos, expressionProblems)

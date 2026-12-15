@@ -195,6 +195,7 @@ internal class MannaCore(
             items = itemResolver,
             models = visuals,
             region = { at, action -> if (!scheduler.isPaper) scheduler.runAt(at, action) else action() },
+            custom = { id -> extensions().firstNotNullOfOrNull { it.carriers[id] } },
         )
 
     private val schematics = Schematics(plugin.server, scheduler, store, logger, schematicProvider)
@@ -514,7 +515,7 @@ internal class MannaCore(
                 override fun handlers(drop: ActiveDrop) =
                     drop.handlers ?: handlers[drop.type.id] ?: HandlerSet(emptyList())
 
-                override fun conditions(drop: ActiveDrop) = dropContext(drop)
+                override fun conditions(drop: ActiveDrop) = this@MannaCore.conditions.bridged(dropContext(drop))
 
                 override fun end(
                     drop: ActiveDrop,

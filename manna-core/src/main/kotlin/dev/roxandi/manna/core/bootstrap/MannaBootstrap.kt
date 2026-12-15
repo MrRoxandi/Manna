@@ -54,6 +54,7 @@ private fun JavaPlugin.compileContentFiles(vocabulary: MannaVocabulary): MannaCo
     val environment = MannaEnvironment(dependencies = plugins.associate { it.name to it.pluginMeta.version })
     return MannaContentCompiler(
         environment,
+        carriers = vocabulary.extensions.flatMapTo(HashSet()) { it.carriers.keys },
         vocabulary = { registry, scope ->
             vocabulary.extensions.forEach {
                 it.actions(registry)

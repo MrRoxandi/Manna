@@ -1,6 +1,5 @@
 package dev.roxandi.manna.api.registry
 
-import dev.roxandi.manna.api.provider.CarrierType
 import dev.roxandi.manna.api.provider.ContainerType
 import dev.roxandi.manna.api.provider.ItemProvider
 import dev.roxandi.manna.api.provider.LocationProvider
@@ -55,10 +54,6 @@ class RegistryTest {
 
     @Test
     fun `every named registry keeps its kind in the duplicate error`() {
-        val carriers = Carriers()
-        checkDuplicate(carriers, "sky_fall", object : CarrierType {}) shouldBe
-            "Duplicate carrier id 'sky_fall'"
-
         val containers = Containers()
         checkDuplicate(containers, "virtual", object : ContainerType {}) shouldBe
             "Duplicate container id 'virtual'"

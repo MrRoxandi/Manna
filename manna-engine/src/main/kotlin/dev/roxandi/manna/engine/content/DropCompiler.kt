@@ -108,6 +108,7 @@ internal class DropCompiler(
             trail = reader.map(tree["trail"])?.let(::trail),
             beam = reader.map(tree["beam"])?.let(::beam),
             hologram = reader.map(tree["hologram"])?.let(::hologram),
+            motion = reader.text(tree["type"])?.takeIf { id -> CarrierKind.entries.none { it.name.equals(id, true) } },
         )
 
     private fun visual(tree: MapNode): CarrierVisual =

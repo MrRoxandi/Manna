@@ -84,6 +84,9 @@ internal class Conditions(
             ?.evaluate(Bridged(context), Double.NaN)
             ?.takeUnless(Double::isNaN)
 
+    /** [context] that also answers the words of bridges and addons. */
+    fun bridged(context: ExprContext): ExprContext = Bridged(context)
+
     // The words of the bridges are answered here; every other name goes to the context.
     private inner class Bridged(
         private val context: ExprContext,

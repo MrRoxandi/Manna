@@ -1,6 +1,7 @@
 package dev.roxandi.manna.core.carrier
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.provider.CarrierType
 import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
 import dev.roxandi.manna.core.RecordingLogger
@@ -172,6 +173,24 @@ class CarriersTest {
         crate().teleportDuration shouldBe 4
         crate().location.x shouldBe 10.5
         crate().location.z shouldBe 20.5
+    }
+
+    @Test
+    @Tag("R-CAR-02")
+    fun `an addon carrier decides the height of the falling crate`() {
+        carriers =
+            Carriers(server, fake, clock, RecordingLogger(), isActive = { true }, custom = { id ->
+                CarrierType { progress, _ -> (progress - 1) * 10 }.takeIf { id == "balloon" }
+            })
+        val type = type()
+        val drop = drop(type = type.copy(carrier = type.carrier.copy(motion = "balloon")))
+        drop.enter(DropPhase.FALLING, Intent.SpawnCarrier)
+        crate().location.y shouldBe (54.0 plusOrMinus 1.0)
+
+        clock.advance(600.seconds)
+        carriers.tick(type.carrier.updateEvery.ticks)
+
+        crate().location.y shouldBe (64.0 plusOrMinus 1.0)
     }
 
     @Test

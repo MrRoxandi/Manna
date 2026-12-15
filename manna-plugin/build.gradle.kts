@@ -64,7 +64,7 @@ tasks.shadowJar {
         exclude(dependency("org.jetbrains:annotations"))
     }
     val libs = "dev.roxandi.manna.libs"
-    relocate("dev.roxandi.quill", "$libs.quill")
+    // Quill stays in place: MannaExtension hands its types to addons, so a moved package would break them.
     relocate("org.snakeyaml.engine", "$libs.snakeyaml")
     relocate("org.apache.commons.jexl3", "$libs.jexl")
     relocate("org.apache.commons.logging", "$libs.logging")

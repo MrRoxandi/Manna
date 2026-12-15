@@ -1,6 +1,7 @@
 package dev.roxandi.manna.core.carrier
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.provider.CarrierType
 import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.core.container.ItemResolver
 import dev.roxandi.manna.core.runtime.ActiveDrop
@@ -43,6 +44,8 @@ internal class Carriers(
     private val items: ItemResolver = ItemResolver(),
     private val models: () -> VisualProvider? = { null },
     private val region: (Location, () -> Unit) -> Unit = { _, work -> work() },
+    /** The carriers of addons by id; a missing one falls like `sky_fall`. */
+    private val custom: (String) -> CarrierType? = { null },
 ) : IntentApplier,
     Listener {
     private val views = HashMap<DropId, Tracked>()
@@ -82,7 +85,7 @@ internal class Carriers(
         views.values.forEach { tracked ->
             val drop = tracked.drop
             if (drop.state.phase != DropPhase.FALLING || tick % tracked.updateEvery != 0L) return@forEach
-            val height = tracked.path.heightAt(clock.nowMillis - drop.state.since)
+            val height = tracked.heightAt(clock.nowMillis - drop.state.since)
             tracked.edit { moveTo(height) }
         }
     }
@@ -137,7 +140,6 @@ internal class Carriers(
         val path = FallPath.of(carrier, carrier.fromHeight.toDouble().coerceAtMost(roof))
         val view = CarrierView(drop.id.value, carrier, color(drop), ground, world, KEY, items, models())
         val falling = carrier.type == CarrierKind.SKY_FALL && drop.state.phase == DropPhase.FALLING
-        val height = if (falling) path.heightAt(clock.nowMillis - drop.state.since) else 0.0
         val tracked =
             Tracked(
                 drop = drop,
@@ -154,7 +156,9 @@ internal class Carriers(
                             )
                         }?.let(Registry.PARTICLE_TYPE::get),
                 chunk = Triple(bukkitWorld.name, ground.blockX shr CHUNK_SHIFT, ground.blockZ shr CHUNK_SHIFT),
+                motion = carrier.motion?.let(custom),
             )
+        val height = if (falling) tracked.heightAt(clock.nowMillis - drop.state.since) else 0.0
         tracked.edit { spawn(height) }
         views[drop.id] = tracked
         // R-DESP-02: `on_chunk_unload: despawn` lets the chunk go, and its unload ends the drop.
@@ -224,9 +228,16 @@ internal class Carriers(
         val updateEvery: Long,
         val particle: Particle?,
         val chunk: Triple<String, Int, Int>,
+        private val motion: CarrierType?,
     ) {
         var phase: DropPhase? = null
         val held: Boolean = !drop.context.rules.chunkUnloadDespawns
+
+        fun heightAt(elapsed: Long): Double {
+            val addon = motion ?: return path.heightAt(elapsed)
+            val progress = (elapsed.toDouble() / path.millis.coerceAtLeast(1)).coerceIn(0.0, 1.0)
+            return addon.heightAt(progress, path.height)
+        }
     }
 
     companion object {

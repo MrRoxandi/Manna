@@ -1,5 +1,6 @@
 package dev.roxandi.manna.api.addon
 
+import dev.roxandi.manna.api.provider.CarrierType
 import dev.roxandi.quill.actions.ActionRegistry
 import dev.roxandi.quill.expr.ExprScope
 
@@ -10,6 +11,9 @@ import dev.roxandi.quill.expr.ExprScope
  * content. `actions` and `expressions` take part in that compilation; [value] and [run] answer the words at runtime.
  */
 public interface MannaExtension {
+    /** The carriers this extension adds, by the id that `carrier.type` uses (DSL section 3.1). */
+    public val carriers: Map<String, CarrierType> get() = emptyMap()
+
     /** Adds mechanics, targeters and events that `on:` blocks may call (DSL section 13). */
     public fun actions(registry: ActionRegistry) {}
 

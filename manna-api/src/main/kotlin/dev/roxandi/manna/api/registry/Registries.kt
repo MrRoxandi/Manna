@@ -1,18 +1,10 @@
 package dev.roxandi.manna.api.registry
 
-import dev.roxandi.manna.api.provider.CarrierType
 import dev.roxandi.manna.api.provider.ContainerType
 import dev.roxandi.manna.api.provider.ItemProvider
 import dev.roxandi.manna.api.provider.LocationProvider
 import dev.roxandi.manna.api.provider.LootProvider
 import dev.roxandi.manna.api.provider.MobProvider
-
-/**
- * Carrier types by id: how a drop appears (R-CAR-02, R-CAR-03).
- *
- * The core registers the built-in `sky_fall` and `appear`; addons add their own.
- */
-public class Carriers : Registry<CarrierType>("carrier")
 
 /**
  * Container types by id: where the loot of a drop lives (`virtual`), or which bridge renders it

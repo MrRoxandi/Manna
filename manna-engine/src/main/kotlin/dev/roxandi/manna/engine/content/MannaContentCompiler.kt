@@ -52,8 +52,10 @@ public data class MannaCompileResult(
  */
 public class MannaContentCompiler(
     private val environment: MannaEnvironment = MannaEnvironment(),
+    /** The ids of addon carriers, which `carrier.type` may name besides the built-in ones. */
+    carriers: Set<String> = emptySet(),
     /** The schemas of the categories; a bridge extends them before the first compilation. */
-    public val schemas: SchemaRegistry = MannaSchemas.create(),
+    public val schemas: SchemaRegistry = MannaSchemas.create(carriers),
     /** The clock of the expression compiler, for its rate-limited evaluation warnings (R-EXP-06). */
     private val clock: Clock = SystemClock(),
     private val warn: (Diagnostic) -> Unit = {},
@@ -82,7 +84,9 @@ public class MannaContentCompiler(
         val compiled = ContentCompiler(schemas, config.constants).compile(source)
         val content = compiled.snapshot?.let { resolvePackReferences(it, source) }
         if (content != null) {
-            MannaLint(content, reader, config, environment, configTree, configSink).run()
+            MannaLint(content, reader, config, environment, configTree, configSink) { scope ->
+                vocabulary(ActionRegistry(), scope)
+            }.run()
         }
         val diagnostics = configSink.diagnostics + compiled.diagnostics
         if (content == null || diagnostics.any { it.severity == Severity.ERROR }) {

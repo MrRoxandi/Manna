@@ -60,6 +60,13 @@ class MannaExtensionTest {
     }
 
     @Test
+    fun `an action line reads a function of an extension`() {
+        val values = conditions.bridged(context())
+
+        values.value("moon_is_blue", emptyList()) shouldBe true
+    }
+
+    @Test
     fun `a condition without the extension is unknown`() {
         val plain = Conditions(clock) {}
         plain.test(ConditionKind.SCHEDULE, "moon_is_blue()", context()) shouldBe false
