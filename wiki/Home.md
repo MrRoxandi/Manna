@@ -19,14 +19,14 @@ drop types, loot, schedules, conditions, notifications and Discord messages.
 
 | I want to... | Read |
 | --- | --- |
-| install the plugin | [[Installation]] and [[Quick Start|Quick-Start]] |
-| understand the life of a drop | [[How Drops Work|How-Drops-Work]] |
-| write my own drop type | [[Drop Types|Drop-Types]], [[Loot Tables|Loot-Tables]], [[Reveal Plans|Reveal-Plans]] |
+| install the plugin | [[Installation]] and [Quick Start](Quick-Start) |
+| understand the life of a drop | [How Drops Work](How-Drops-Work) |
+| write my own drop type | [Drop Types](Drop-Types), [Loot Tables](Loot-Tables), [Reveal Plans](Reveal-Plans) |
 | make drops fall on a timetable | [[Schedules]] and [[Locations]] |
 | announce drops in chat and Discord | [[Notifications]] and [[Discord]] |
 | see ready-made setups | [[Recipes]] |
 | move from another plugin | [[Migration]] |
-| write an addon | [[Addon Development|Addon-Development]] |
+| write an addon | [Addon Development](Addon-Development) |
 | look up a key, mechanic or function | [[Reference-Keys]] and [[Reference-Actions]] |
 | fix a problem | [[FAQ]] and [[Diagnostics]] |
 
