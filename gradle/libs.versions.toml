@@ -4,7 +4,8 @@ kotlin = "2.5.0"
 # CI also compiles against paperLatest on Java 25 (-PpaperVersion) to catch API removed in newer Paper.
 paper = "1.21.4-R0.1-SNAPSHOT"
 paperLatest = "26.3.build.273-stable"
-quill = "v0.3.0"
+quill = "0.4.0"
+mavenPublish = "0.37.0"
 # MCCoroutine 2.23.0 (2026-09-20) is the current Folia release on Maven Central; it also drives Paper through
 # its Bukkit fallback. Coroutines 1.11.0 is the version Exposed 1.6.1 already brings to the server.
 mccoroutine = "2.23.0"
@@ -54,10 +55,10 @@ bcv = "0.18.2"
 
 [libraries]
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
-quill-core = { module = "com.github.MrRoxandi.Quill:quill-core", version.ref = "quill" }
-quill-expr = { module = "com.github.MrRoxandi.Quill:quill-expr", version.ref = "quill" }
-quill-actions = { module = "com.github.MrRoxandi.Quill:quill-actions", version.ref = "quill" }
-quill-testkit = { module = "com.github.MrRoxandi.Quill:quill-testkit", version.ref = "quill" }
+quill-core = { module = "io.github.mrroxandi.quill:quill-core", version.ref = "quill" }
+quill-expr = { module = "io.github.mrroxandi.quill:quill-expr", version.ref = "quill" }
+quill-actions = { module = "io.github.mrroxandi.quill:quill-actions", version.ref = "quill" }
+quill-testkit = { module = "io.github.mrroxandi.quill:quill-testkit", version.ref = "quill" }
 mccoroutine-folia-api = { module = "com.github.shynixn.mccoroutine:mccoroutine-folia-api", version.ref = "mccoroutine" }
 mccoroutine-folia-core = { module = "com.github.shynixn.mccoroutine:mccoroutine-folia-core", version.ref = "mccoroutine" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -111,4 +112,5 @@ detekt = { id = "dev.detekt", version.ref = "detekt" }
 jmh = { id = "me.champeau.jmh", version.ref = "jmh" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 runPaper = { id = "xyz.jpenilla.run-paper", version.ref = "runPaper" }
+mavenPublish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }
 binaryCompatibility = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "bcv" }

@@ -113,6 +113,9 @@ The built-in content has four drop types — `common`, `rare`, `legendary` and `
 /manna stop all
 ```
 
+The built-in types remove a drop when fewer than two players are online. To try the plugin alone, delete the
+`when: "online < 2"` rule in `plugins/Manna/drops/templates/sky_crate.yml` and run `/manna reload`.
+
 The schedule `evening` is off (`enabled: false`); enable it after you have checked the types and the points.
 Types, loot, schedules and messages are YAML files in `plugins/Manna/`; the files of the built-in content
 are commented and are the best reference: [`manna-plugin/src/main/resources/content`](manna-plugin/src/main/resources/content).

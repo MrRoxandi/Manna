@@ -6,6 +6,10 @@ All notable changes to Manna are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-15
+
+The first release.
+
 ### Added
 
 - Let `?` conditions of `on:` actions read the whole drop context, such as `online` or `biome`.
@@ -279,4 +283,5 @@ All notable changes to Manna are documented here. The format follows
 - Content packs can require enabled plugins by version, refer to local content and patch other packs.
   `/manna packs` lists the loaded packs. See `examples/packs/winter` for a RealisticSeasons example.
 
-[Unreleased]: https://github.com/MrRoxandi/Manna/commits/main
+[Unreleased]: https://github.com/MrRoxandi/Manna/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/MrRoxandi/Manna/releases/tag/v0.1.0

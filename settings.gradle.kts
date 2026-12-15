@@ -58,7 +58,7 @@ dependencyResolutionManagement {
         }
     }
     repositories {
-        maven("https://jitpack.io")
+        maven("https://jitpack.io") { content { includeGroupByRegex("com\\.github\\..*") } }
         maven("https://repo.incredibleplugins.com/releases/") { content { includeGroup("com.incredibleplugins") } }
         maven("https://repo.glaremasters.me/repository/towny/") { content { includeGroup("com.palmergames.bukkit.towny") } }
         maven("https://repo.william278.net/releases/") { content { includeGroup("net.william278.huskclaims") } }

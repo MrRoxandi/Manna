@@ -1,2 +1,5 @@
+# JitPack builds a tag or commit on first request; the Maven Central release is in release.yml.
 jdk:
   - openjdk21
+install:
+  - ./gradlew :manna-api:publishToMavenLocal -x test --no-configuration-cache
