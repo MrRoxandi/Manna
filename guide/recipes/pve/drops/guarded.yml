@@ -1,0 +1,11 @@
+config-version: 1
+extends: [templates/sky_crate]
+name: "<dark_green>Guarded cargo"
+tier: rare
+params: { lock: 0s, color: "#228b22" }
+loot: rare
+phases:
+  landed: { lock_until_guards_dead: true, max_wait: 15m }
+on:
+  land+:
+    - "spawn_mob{type=minecraft:pillager, count=4, radius=6} @here"

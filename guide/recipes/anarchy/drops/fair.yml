@@ -1,0 +1,8 @@
+config-version: 1
+extends: [templates/sky_crate]
+name: "<green>Shared cargo"
+tier: common
+params: { lock: 30s, reveal: shares, color: "#55ff55" }
+loot: common
+container:
+  take_limit: { per_second: 2, min_interval: 300ms, min_reaction: 200ms }
