@@ -1,5 +1,9 @@
-# On a v* tag: manna-api to Maven Central and a GitHub release with the plugin jar.
-# Before the tag: set mannaVersion in gradle.properties to the tag without the v, and date the CHANGELOG section.
+# On a v* tag the plugin is published to its channels:
+#   v1.2.3          release channel: GitHub release, Maven Central (manna-api), Modrinth, Hangar
+#   v1.2.3-beta.1   beta channel:    GitHub prerelease, Modrinth, Hangar (nothing goes to Maven Central)
+# Before the tag: set mannaVersion in gradle.properties to the tag without the v, and write the CHANGELOG section
+# (a beta without its own section uses [Unreleased]).
+# A target is skipped, not failed, while its secrets or variables are not set; see the Releasing section of the README.
 name: release
 
 on:
@@ -9,9 +13,19 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+      HANGAR_API_TOKEN: ${{ secrets.HANGAR_API_TOKEN }}
+      HANGAR_PROJECT: ${{ vars.HANGAR_PROJECT }}
     steps:
       - uses: actions/checkout@v7
 
@@ -27,13 +41,27 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           grep -qx "mannaVersion=$version" gradle.properties
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          awk -v v="## [$version]" 'index($0, v) == 1 {on=1; next} /^(## |\[)/ {on=0} on' CHANGELOG.md > notes.md
+          if [[ "$version" == *-* ]]; then echo "PRERELEASE=true" >> "$GITHUB_ENV"; else echo "PRERELEASE=false" >> "$GITHUB_ENV"; fi
+          notes() { awk -v v="## [$1]" 'index($0, v) == 1 {on=1; next} /^(## |\[)/ {on=0} on' CHANGELOG.md; }
+          notes "$version" > notes.md
+          if [[ "$version" == *-* && ! -s notes.md ]]; then notes "Unreleased" > notes.md; fi
           test -s notes.md
 
       - name: Build
         run: ./gradlew build --stacktrace
 
-      - name: Publish manna-api
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 && exit 0
+          flag=""
+          [ "$PRERELEASE" = "true" ] && flag="--prerelease"
+          gh release create "$GITHUB_REF_NAME" manna-plugin/build/libs/manna-plugin-"$VERSION".jar \
+            --title "Manna $VERSION" --notes-file notes.md $flag
+
+      - name: Publish manna-api to Maven Central
+        if: env.PRERELEASE == 'false' && env.MAVEN_CENTRAL_USERNAME != ''
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
@@ -41,7 +69,10 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew :manna-api:publishToMavenCentral --no-configuration-cache --stacktrace
 
-      - name: GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$GITHUB_REF_NAME" manna-plugin/build/libs/manna-plugin-"$VERSION".jar --title "Manna $VERSION" --notes-file notes.md
+      - name: Publish to Modrinth
+        if: env.MODRINTH_TOKEN != '' && env.MODRINTH_PROJECT_ID != ''
+        run: RELEASE_NOTES="$(cat notes.md)" ./gradlew :manna-plugin:modrinth --no-configuration-cache --stacktrace
+
+      - name: Publish to Hangar
+        if: env.HANGAR_API_TOKEN != '' && env.HANGAR_PROJECT != ''
+        run: RELEASE_NOTES="$(cat notes.md)" ./gradlew :manna-plugin:publishPluginPublicationToHangar --no-configuration-cache --stacktrace
