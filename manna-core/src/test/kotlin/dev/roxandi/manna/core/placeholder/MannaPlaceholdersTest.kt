@@ -88,7 +88,7 @@ class MannaPlaceholdersTest {
             }
         val documented =
             Regex("%manna_([a-z0-9_]+)%")
-                .findAll(Path.of("../guide/placeholders.md").readText())
+                .findAll(Path.of("../wiki/Placeholders.md").readText())
                 .map { it.groupValues[1] }
                 .toList()
 

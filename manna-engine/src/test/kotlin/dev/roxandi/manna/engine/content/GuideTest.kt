@@ -23,12 +23,13 @@ import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
-private val REFERENCE = Path.of("../guide/reference.md")
-private val ACTIONS = Path.of("../guide/actions.md")
-private val RECIPES = Path.of("../guide/recipes")
+private val REFERENCE = Path.of("../wiki/Reference-Keys.md")
+private val ACTIONS = Path.of("../wiki/Reference-Actions.md")
+private val RECIPES = Path.of("../examples/recipes")
+private val RECIPES_PAGE = Path.of("../wiki/Recipes.md")
 private val BUNDLED = Path.of("../manna-plugin/src/main/resources/content")
 
-/** The public guide stays true: the key reference comes from the schemas, and every recipe compiles. */
+/** The public wiki stays true: the key reference comes from the schemas, and every recipe compiles. */
 class GuideTest {
     @Test
     fun `the key reference matches the schemas`() {
@@ -47,6 +48,19 @@ class GuideTest {
         if (System.getProperty("golden.update").toBoolean()) page.writeText(expected)
 
         page.readText().replace("\r\n", "\n") shouldBe expected
+    }
+
+    @Test
+    fun `the recipes page shows every recipe file`() {
+        val page = RECIPES_PAGE.readText().replace("\r\n", "\n")
+        val files =
+            RECIPES
+                .toFile()
+                .walkTopDown()
+                .filter { it.extension == "yml" }
+                .toList()
+        files.size shouldBe 5
+        files.forEach { page.contains(it.readText().trimEnd()) shouldBe true }
     }
 
     @OptIn(ExperimentalPathApi::class)

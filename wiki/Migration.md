@@ -1,7 +1,7 @@
 # Moving from BAirDrop or AxEnvoys
 
 There is no converter. Rewrite the settings as Manna content; the tables show where each idea lives.
-Keys are listed in [reference.md](reference.md).
+Keys are listed in [[Configuration keys|Reference-Keys]].
 
 ## AxEnvoys
 

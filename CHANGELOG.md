@@ -6,6 +6,16 @@ All notable changes to Manna are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The wiki: installation, every content file, schedules, integrations, recipes and the add-on API. The pages live in `wiki/` and are published to the GitHub wiki.
+- Publishing of the plugin to Modrinth and Hangar from the release workflow, with a beta channel for `-beta.N` tags.
+
+### Changed
+
+- Every source file starts with the copyright and license identifier lines.
+- The generated guide moved from `guide/` to `wiki/`, and the recipes to `examples/recipes/`.
+
 ## [0.1.0] - 2026-12-15
 
 The first release.
