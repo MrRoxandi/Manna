@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
 package dev.roxandi.manna.core.opening
 
 import dev.roxandi.manna.api.DropId

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
 pluginManagement {
     includeBuild("build-logic")
     repositories {

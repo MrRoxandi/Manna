@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
 // Defaults of the DSL are numbers as the document writes them.
 @file:Suppress("MagicNumber")
 

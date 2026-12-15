@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
 package dev.roxandi.manna.api.addon
 
 import dev.roxandi.manna.api.provider.CarrierType

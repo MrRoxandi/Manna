@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
 // A compiler of a drop has one function per section of its schema.
 @file:Suppress("MagicNumber", "TooManyFunctions")
 

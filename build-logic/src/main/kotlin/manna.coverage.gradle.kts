@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
 // Root project only: checks that every module is tested and runs the tests of build-logic itself.
 import manna.build.CoverageConfig
 
