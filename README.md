@@ -156,13 +156,35 @@ when the crate opens. Each player sees only their own share. A seeded draw assig
 Only equal shares are supported. With `mode: scatter`, items fly out of the crate instead; use
 `scatter: { spread: 8 }` to set the launch speed.
 
-## Guide
+## Documentation
 
-- [Configuration keys](guide/reference.md), generated from the plugin
-- [Actions and expressions](guide/actions.md) and [placeholders](guide/placeholders.md)
-- [Moving from BAirDrop or AxEnvoys](guide/migration.md)
-- [Recipes](guide/recipes/README.md): PvP, anarchy, PvE and a cron event
+The [wiki](https://github.com/MrRoxandi/Manna/wiki) has the full documentation: installation, every
+file of the content, schedules, integrations, recipes, migration from other plugins and the add-on API.
+Its pages are written in [`wiki/`](wiki) and published from there.
+
+- [Configuration keys](wiki/Reference-Keys.md), generated from the plugin
+- [Actions and expressions](wiki/Reference-Actions.md) and [placeholders](wiki/Placeholders.md)
+- [Moving from BAirDrop or AxEnvoys](wiki/Migration.md)
+- [Recipes](examples/recipes): PvP, anarchy, PvE and a cron event
 - [Add-on example](examples/addon-example/README.md)
+
+## Releasing
+
+A `v*` tag publishes the plugin. `v1.2.3` goes to the release channel: a GitHub release, `manna-api` on Maven Central,
+Modrinth and Hangar. `v1.2.3-beta.1` goes to the beta channel: a GitHub prerelease, Modrinth and Hangar, with
+nothing on Maven Central. Before tagging, set `mannaVersion` in `gradle.properties` to the tag without the `v` and
+write the section of that version in `CHANGELOG.md`; it becomes the release notes.
+
+A target is skipped while its settings are missing:
+
+| Target | Secrets | Variables |
+| --- | --- | --- |
+| Maven Central | `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY`, `SIGNING_KEY_PASSWORD` | |
+| Modrinth | `MODRINTH_TOKEN` | `MODRINTH_PROJECT_ID` |
+| Hangar | `HANGAR_API_TOKEN` | `HANGAR_PROJECT` |
+
+The game versions of the uploaded jar are `mannaGameVersions` in `gradle.properties`. The pages in `wiki/` are
+copied to the GitHub wiki by the `wiki` workflow on every change in `main`.
 
 ## Building
 

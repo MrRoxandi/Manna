@@ -6,6 +6,8 @@ paper = "1.21.4-R0.1-SNAPSHOT"
 paperLatest = "26.3.build.273-stable"
 quill = "0.4.0"
 mavenPublish = "0.37.0"
+minotaur = "2.10.0"
+hangarPublish = "0.1.4"
 # MCCoroutine 2.23.0 (2026-09-20) is the current Folia release on Maven Central; it also drives Paper through
 # its Bukkit fallback. Coroutines 1.11.0 is the version Exposed 1.6.1 already brings to the server.
 mccoroutine = "2.23.0"
@@ -113,4 +115,6 @@ jmh = { id = "me.champeau.jmh", version.ref = "jmh" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 runPaper = { id = "xyz.jpenilla.run-paper", version.ref = "runPaper" }
 mavenPublish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }
+minotaur = { id = "com.modrinth.minotaur", version.ref = "minotaur" }
+hangarPublish = { id = "io.papermc.hangar-publish-plugin", version.ref = "hangarPublish" }
 binaryCompatibility = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "bcv" }

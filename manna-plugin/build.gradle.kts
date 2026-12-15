@@ -6,6 +6,8 @@ plugins {
     id("manna.test")
     id("com.gradleup.shadow")
     id("xyz.jpenilla.run-paper")
+    id("com.modrinth.minotaur")
+    id("io.papermc.hangar-publish-plugin")
 }
 
 dependencies {
@@ -161,5 +163,40 @@ val loadTest by tasks.registering(xyz.jpenilla.runpaper.task.RunServer::class) {
                 ?: throw GradleException("no max in the report")
         if (max > 30.0) throw GradleException("R-PERF-01: a tick of Manna took $max ms, over 30 ms")
         println("loadTest: max $max ms per tick")
+    }
+}
+
+// Publishing to Modrinth and Hangar runs from the release workflow (.github/workflows/release.yml).
+// A version with a hyphen (0.2.0-beta.1) goes to the beta channel, any other to the release channel.
+// Tokens and project ids come from the environment, so the tasks fail only when they run without them.
+val releaseChannel = if ('-' in project.version.toString()) "beta" else "release"
+val supportedVersions = providers.gradleProperty("mannaGameVersions").get().split(',')
+val releaseNotes = providers.environmentVariable("RELEASE_NOTES").orElse("")
+
+modrinth {
+    token.set(providers.environmentVariable("MODRINTH_TOKEN"))
+    projectId.set(providers.environmentVariable("MODRINTH_PROJECT_ID").orElse("manna"))
+    versionNumber.set(project.version.toString())
+    versionName.set("Manna ${project.version}")
+    versionType.set(releaseChannel)
+    uploadFile.set(tasks.shadowJar)
+    gameVersions.set(supportedVersions)
+    loaders.set(listOf("paper", "folia"))
+    changelog.set(releaseNotes)
+}
+
+hangarPublish {
+    publications.register("plugin") {
+        version.set(project.version.toString())
+        id.set(providers.environmentVariable("HANGAR_PROJECT").orElse("Manna"))
+        channel.set(releaseChannel.replaceFirstChar { it.uppercase() })
+        changelog.set(releaseNotes)
+        apiKey.set(providers.environmentVariable("HANGAR_API_TOKEN"))
+        platforms {
+            paper {
+                jar.set(tasks.shadowJar.flatMap { it.archiveFile })
+                platformVersions.set(supportedVersions)
+            }
+        }
     }
 }

@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.jmh) apply false
     alias(libs.plugins.shadow) apply false
     alias(libs.plugins.runPaper) apply false
+    alias(libs.plugins.minotaur) apply false
+    alias(libs.plugins.hangarPublish) apply false
 }
 
 allprojects {
