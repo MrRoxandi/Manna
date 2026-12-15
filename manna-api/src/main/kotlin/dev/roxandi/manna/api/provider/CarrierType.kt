@@ -1,10 +1,16 @@
 package dev.roxandi.manna.api.provider
 
 /**
- * A way for a drop to appear: how the carrier starts and moves before the loot is revealed
- * (R-CAR-02, R-CAR-03).
- *
- * The core registers `sky_fall` and `appear`; an addon may register another type and refer to it
- * from `carrier.type`. The carrier itself is drawn by the runtime, not by the type.
+ * The way a custom carrier moves while its drop falls (R-CAR-02). The core draws and protects the crate; a type only
+ * says where it is. An addon names its types in `MannaExtension.carriers`, and `carrier.type` refers to them.
  */
-public interface CarrierType
+public fun interface CarrierType {
+    /**
+     * The height of the crate above the landing point, negative below it. [progress] goes from 0 to 1 over the fall,
+     * and [distance] is `carrier.from_height` in blocks. Called on the main thread or the Folia coordinator.
+     */
+    public fun heightAt(
+        progress: Double,
+        distance: Double,
+    ): Double
+}

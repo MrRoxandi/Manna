@@ -59,7 +59,6 @@ class MannaBootstrapTest {
         MannaBootstrap(plugin).enable()
         val service = service()
 
-        service.carriers["sky_fall"] shouldBe null
         service.containers["virtual"] shouldBe null
         service.locationProviders["wilds"] shouldBe null
         service.itemProviders["vanilla"] shouldBe null

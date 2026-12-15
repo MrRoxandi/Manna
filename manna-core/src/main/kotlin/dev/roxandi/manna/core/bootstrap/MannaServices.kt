@@ -10,7 +10,6 @@ import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.api.provider.SchematicProvider
 import dev.roxandi.manna.api.provider.SeasonProvider
 import dev.roxandi.manna.api.provider.VisualProvider
-import dev.roxandi.manna.api.registry.Carriers
 import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
 import dev.roxandi.manna.api.registry.LocationProviders
@@ -24,8 +23,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** The service Manna publishes while it is enabled; its registries live as long as the plugin does. */
 internal class MannaServices : MannaService {
-    override val carriers = Carriers()
-
     override val containers = Containers()
 
     override val locationProviders = LocationProviders()

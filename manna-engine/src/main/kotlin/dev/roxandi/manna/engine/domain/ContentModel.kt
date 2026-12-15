@@ -86,6 +86,8 @@ public data class DropCarrier(
     public val trail: CarrierTrail?,
     public val beam: CarrierBeam?,
     public val hologram: CarrierHologram?,
+    /** The id of an addon carrier; [type] is then `sky_fall`, whose falling phase it shapes. */
+    public val motion: String? = null,
 )
 
 /** `carrier.type`. */

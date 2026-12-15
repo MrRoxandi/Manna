@@ -2,6 +2,7 @@ package dev.roxandi.manna.core.bootstrap
 
 import com.mojang.brigadier.tree.LiteralCommandNode
 import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.api.addon.MannaVocabulary
 import dev.roxandi.manna.core.command.CommandHost
 import dev.roxandi.manna.core.command.MannaCommands
 import dev.roxandi.manna.core.loadtest.LoadDriver
@@ -48,10 +49,19 @@ internal fun migrateFlares(root: java.nio.file.Path) {
     }
 }
 
-private fun JavaPlugin.compileContentFiles(): MannaCompileResult {
+private fun JavaPlugin.compileContentFiles(vocabulary: MannaVocabulary): MannaCompileResult {
     val plugins = server.pluginManager.plugins.filter { it.isEnabled }
     val environment = MannaEnvironment(dependencies = plugins.associate { it.name to it.pluginMeta.version })
-    return MannaContentCompiler(environment).compile(dataFolder.toPath())
+    return MannaContentCompiler(
+        environment,
+        carriers = vocabulary.extensions.flatMapTo(HashSet()) { it.carriers.keys },
+        vocabulary = { registry, scope ->
+            vocabulary.extensions.forEach {
+                it.actions(registry)
+                it.expressions(scope)
+            }
+        },
+    ).compile(dataFolder.toPath())
 }
 
 /**
@@ -61,6 +71,9 @@ private fun JavaPlugin.compileContentFiles(): MannaCompileResult {
 public class MannaBootstrap(
     private val plugin: JavaPlugin,
 ) {
+    /** The service an addon adds its [MannaExtension] to while the plugins load. */
+    public val vocabulary: MannaVocabulary = Vocabulary()
+
     private val services = MannaServices()
     private var compiled: MannaCompileResult? = null
     private var database: MannaDatabase? = null
@@ -75,7 +88,7 @@ public class MannaBootstrap(
                 ?.let { Path.of(it.toURI()) }
         BundledContent.copy(code, plugin.dataFolder.toPath()).forEach { plugin.logger.info("created $it") }
         migrateFlares(plugin.dataFolder.toPath())
-        start(plugin.compileContentFiles())
+        start(plugin.compileContentFiles(vocabulary))
         // TESTING section 8: the load test drives the core of a real server; a normal server never sets the property.
         val report = System.getProperty(LoadDriver.PROPERTY)
         val running = core
@@ -120,6 +133,7 @@ public class MannaBootstrap(
                 seasons = services::seasons,
                 maps = services.maps,
                 visuals = services::visuals,
+                extensions = vocabulary::extensions,
             )
         val (drops, schedules) = restoreState(core)
         val (carried, pools) = core.store.read { it.loadCarried() to it.loadPoints() }.get()
@@ -142,11 +156,12 @@ public class MannaBootstrap(
         object : CommandHost {
             override val core: MannaCore? get() = this@MannaBootstrap.core
 
-            override fun validate(): List<Diagnostic> = plugin.compileContentFiles().diagnostics
+            override fun validate(): List<Diagnostic> =
+                this@MannaBootstrap.plugin.compileContentFiles(vocabulary).diagnostics
 
             // R-CMD-04: content with errors keeps the running snapshot; else the core restarts on the new one.
             override fun reload(): List<Diagnostic> {
-                val result = plugin.compileContentFiles()
+                val result = plugin.compileContentFiles(vocabulary)
                 if (result.hasErrors()) return result.diagnostics
                 // R-DROP-09: the drops alive keep the types and the handlers they were born with.
                 val old = core

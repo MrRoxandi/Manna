@@ -43,7 +43,9 @@ include(
     "manna-testkit",
     "manna-architecture-tests",
     "manna-benchmarks",
+    "addon-example",
 )
+project(":addon-example").projectDir = file("examples/addon-example")
 
 dependencyResolutionManagement {
     // gradle/libs.versions.toml is imported by hand below, so it can take an override.

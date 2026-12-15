@@ -10,6 +10,7 @@ import dev.roxandi.manna.engine.domain.MannaSnapshot
 import dev.roxandi.manna.engine.domain.NotifyTemplate
 import dev.roxandi.manna.engine.domain.RevealPlan
 import dev.roxandi.manna.engine.domain.ScheduleDef
+import dev.roxandi.quill.actions.ActionRegistry
 import dev.roxandi.quill.actions.HandlerSet
 import dev.roxandi.quill.core.Clock
 import dev.roxandi.quill.core.ContentCompiler
@@ -25,6 +26,7 @@ import dev.roxandi.quill.core.Severity
 import dev.roxandi.quill.core.SourcePos
 import dev.roxandi.quill.core.SystemClock
 import dev.roxandi.quill.core.YamlLoader
+import dev.roxandi.quill.expr.ExprScope
 import java.io.IOException
 import java.nio.file.Path
 import kotlin.io.path.isRegularFile
@@ -50,11 +52,15 @@ public data class MannaCompileResult(
  */
 public class MannaContentCompiler(
     private val environment: MannaEnvironment = MannaEnvironment(),
+    /** The ids of addon carriers, which `carrier.type` may name besides the built-in ones. */
+    carriers: Set<String> = emptySet(),
     /** The schemas of the categories; a bridge extends them before the first compilation. */
-    public val schemas: SchemaRegistry = MannaSchemas.create(),
+    public val schemas: SchemaRegistry = MannaSchemas.create(carriers),
     /** The clock of the expression compiler, for its rate-limited evaluation warnings (R-EXP-06). */
     private val clock: Clock = SystemClock(),
     private val warn: (Diagnostic) -> Unit = {},
+    /** The words of addons, added to the registry and the scope of every compiled `on:` block. */
+    private val vocabulary: (ActionRegistry, ExprScope) -> Unit = { _, _ -> },
 ) {
     /** The JSON Schema of every category (R-SCM-04, P0-05). */
     public fun jsonSchemas(): Map<String, String> =
@@ -78,7 +84,9 @@ public class MannaContentCompiler(
         val compiled = ContentCompiler(schemas, config.constants).compile(source)
         val content = compiled.snapshot?.let { resolvePackReferences(it, source) }
         if (content != null) {
-            MannaLint(content, reader, config, environment, configTree, configSink).run()
+            MannaLint(content, reader, config, environment, configTree, configSink) { scope ->
+                vocabulary(ActionRegistry(), scope)
+            }.run()
         }
         val diagnostics = configSink.diagnostics + compiled.diagnostics
         if (content == null || diagnostics.any { it.severity == Severity.ERROR }) {
@@ -105,14 +113,15 @@ public class MannaContentCompiler(
         val compiled = LinkedHashMap<String, HandlerSet>()
         snapshot.drops.forEach { (id, drop) ->
             if (drop.on != null) {
-                compiled[id] = MannaActions.compile(drop.on, clock, schemas.values, sink, warn = warn)
+                compiled[id] =
+                    MannaActions.compile(drop.on, clock, schemas.values, sink, warn = warn, configure = vocabulary)
             }
         }
         // R-FLR-01: the handlers of a flare are kept under `flare:<id>`, which no type id can be.
         snapshot.flares.forEach { (id, flare) ->
             (flare.tree["on"] as? MapNode)?.let {
                 compiled["flare:$id"] =
-                    MannaActions.compile(it, clock, schemas.values, sink, warn = warn)
+                    MannaActions.compile(it, clock, schemas.values, sink, warn = warn, configure = vocabulary)
             }
         }
         return HandlerCompilation(compiled, sink.diagnostics)

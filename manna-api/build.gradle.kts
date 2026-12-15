@@ -15,6 +15,8 @@ java {
 }
 
 dependencies {
+    api(libs.quill.actions)
+
     compileOnly(libs.paper.api)
 
     testImplementation(libs.paper.api)

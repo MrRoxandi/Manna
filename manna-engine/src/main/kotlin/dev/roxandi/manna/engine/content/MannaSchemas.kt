@@ -23,14 +23,14 @@ public object MannaSchemas {
     public fun values(): ValueRegistry = ValueRegistry()
 
     /** A fresh registry with every category of Manna. Building it is a setup step, not thread safe. */
-    public fun create(): SchemaRegistry {
+    public fun create(carriers: Set<String> = emptySet()): SchemaRegistry {
         val types = values()
         return SchemaRegistry(types).apply {
             define(LOOT_TABLE) { lootTableKeys() }
             define(REVEAL_PLAN) { revealKeys() }
             define(LOCATION) { locationKeys() }
             schema(MannaCategories.CONFIG) { configKeys(types) }
-            schema(MannaCategories.DROPS) { dropKeys(types) }
+            schema(MannaCategories.DROPS) { dropKeys(types, carriers) }
             schema(MannaCategories.LOOT) { lootTableKeys() }
             schema(MannaCategories.REVEALS) { revealKeys() }
             schema(MannaCategories.SCHEDULES) { scheduleKeys() }
@@ -85,7 +85,10 @@ public object MannaSchemas {
         open("constants")
     }
 
-    private fun SchemaScope.dropKeys(types: ValueRegistry) {
+    private fun SchemaScope.dropKeys(
+        types: ValueRegistry,
+        carriers: Set<String>,
+    ) {
         key("name", text(), required = true)
         key("tier", text(), default = "common")
         key("color", color(), default = "#ffffff")
@@ -105,7 +108,7 @@ public object MannaSchemas {
             key("area", int(), default = 300)
             key("duration", duration())
         }
-        key("carrier", defaults = true) { carrierKeys() }
+        key("carrier", defaults = true) { carrierKeys(carriers) }
         key("container", defaults = true) { containerKeys(types) }
         key("phases", defaults = true) { phaseKeys(types) }
         key("despawn", list(despawnRule()))
@@ -113,8 +116,8 @@ public object MannaSchemas {
         key("on", handlers())
     }
 
-    private fun SchemaScope.carrierKeys() {
-        key("type", choice("sky_fall", "appear"), default = "sky_fall")
+    private fun SchemaScope.carrierKeys(carriers: Set<String>) {
+        key("type", choice("sky_fall", "appear", *carriers.toTypedArray()), default = "sky_fall")
         key("from_height", int(), default = 120)
         key("speed", rate(), default = "6/s")
         key("update_every", duration(), default = "4t")

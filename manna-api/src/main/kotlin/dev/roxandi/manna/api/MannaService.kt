@@ -9,7 +9,6 @@ import dev.roxandi.manna.api.provider.RegionService
 import dev.roxandi.manna.api.provider.SchematicProvider
 import dev.roxandi.manna.api.provider.SeasonProvider
 import dev.roxandi.manna.api.provider.VisualProvider
-import dev.roxandi.manna.api.registry.Carriers
 import dev.roxandi.manna.api.registry.Containers
 import dev.roxandi.manna.api.registry.ItemProviders
 import dev.roxandi.manna.api.registry.LocationProviders
@@ -25,9 +24,6 @@ import java.time.Instant
  * `server.servicesManager.load(MannaService::class.java)`.
  */
 public interface MannaService {
-    /** Carrier types by id (see [Carriers]). */
-    public val carriers: Carriers
-
     /** Container types by id (see [Containers]). */
     public val containers: Containers
 

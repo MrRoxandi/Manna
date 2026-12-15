@@ -1,9 +1,11 @@
 package dev.roxandi.manna.plugin
 
 import dev.roxandi.manna.api.MannaService
+import dev.roxandi.manna.api.addon.MannaVocabulary
 import dev.roxandi.manna.bridge.worldguard.MannaFlags
 import dev.roxandi.manna.core.bootstrap.MannaBootstrap
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
+import org.bukkit.plugin.ServicePriority
 import org.bukkit.plugin.java.JavaPlugin
 
 /** The Paper entry point; the runtime itself lives in manna-core. Open so the test harness can proxy it. */
@@ -16,6 +18,8 @@ open class MannaPlugin : JavaPlugin() {
 
     // R-BRG-02: WorldGuard takes new flags only before it enables, so they are registered while loading.
     override fun onLoad() {
+        // Addons that depend on Manna add their vocabulary in their own load step, before the content is compiled.
+        server.servicesManager.register(MannaVocabulary::class.java, bootstrap.vocabulary, this, ServicePriority.Normal)
         if (server.pluginManager.getPlugin("WorldGuard") != null) {
             MannaFlags.register()?.let { logger.warning("the WorldGuard flags of Manna were not registered: $it") }
         }

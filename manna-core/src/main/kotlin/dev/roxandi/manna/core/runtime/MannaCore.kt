@@ -1,6 +1,7 @@
 package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.addon.MannaExtension
 import dev.roxandi.manna.api.provider.ContainerProvider
 import dev.roxandi.manna.api.provider.EconomyProvider
 import dev.roxandi.manna.api.provider.MapMarkerProvider
@@ -129,6 +130,8 @@ internal class MannaCore(
     carrierWorld: CarrierWorld? = null,
     rewards: RewardRunner? = null,
     schedulerOverride: RuntimeScheduler? = null,
+    /** The addon vocabulary that supplies extra functions and mechanics. */
+    private val extensions: () -> List<MannaExtension> = { emptyList() },
 ) {
     private val logger = plugin.logger
     private val itemResolver = ItemResolver(itemProviders) { logger.warning(it) }
@@ -192,6 +195,7 @@ internal class MannaCore(
             items = itemResolver,
             models = visuals,
             region = { at, action -> if (!scheduler.isPaper) scheduler.runAt(at, action) else action() },
+            custom = { id -> extensions().firstNotNullOfOrNull { it.carriers[id] } },
         )
 
     private val schematics = Schematics(plugin.server, scheduler, store, logger, schematicProvider)
@@ -404,7 +408,12 @@ internal class MannaCore(
     private var playersReady = scheduler.isPaper
 
     internal val conditions =
-        Conditions(clock) { logger.warning(it.message) }.also { conditions ->
+        Conditions(
+            clock,
+            warn = { logger.warning(it.message) },
+            vocabulary = { scope -> extensions().forEach { it.expressions(scope) } },
+            extensions = extensions,
+        ).also { conditions ->
             conditions.bridge = bridge
             conditions.onMissingBridge =
                 { logger.warning("MN-BRG-001: $it() needs a bridge whose plugin is not enabled") }
@@ -506,7 +515,7 @@ internal class MannaCore(
                 override fun handlers(drop: ActiveDrop) =
                     drop.handlers ?: handlers[drop.type.id] ?: HandlerSet(emptyList())
 
-                override fun conditions(drop: ActiveDrop) = dropContext(drop)
+                override fun conditions(drop: ActiveDrop) = this@MannaCore.conditions.bridged(dropContext(drop))
 
                 override fun end(
                     drop: ActiveDrop,
@@ -541,6 +550,7 @@ internal class MannaCore(
             economy,
             schematics,
             players,
+            extensions = extensions,
         )
 
     /** The points of the pools (R-LOC-04), read at start; `/manna points` changes them. */

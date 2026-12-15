@@ -70,9 +70,13 @@ public object MannaActions {
         diagnostics: DiagnosticSink,
         durations: DurationUnit = DurationUnit.MILLIS,
         warn: (Diagnostic) -> Unit = {},
+        configure: (ActionRegistry, ExprScope) -> Unit = { _, _ -> },
     ): HandlerSet {
         if (on == null) return HandlerSet(emptyList())
-        return ActionCompiler(registry(values), scope(), values, clock, durations, warn).compile(on, diagnostics)
+        val registry = registry(values)
+        val scope = scope()
+        configure(registry, scope)
+        return ActionCompiler(registry, scope, values, clock, durations, warn).compile(on, diagnostics)
     }
 
     /**

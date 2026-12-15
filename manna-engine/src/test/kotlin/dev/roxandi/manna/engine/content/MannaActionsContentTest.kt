@@ -1,6 +1,7 @@
 package dev.roxandi.manna.engine.content
 
 import dev.roxandi.manna.engine.actions.MannaActions
+import dev.roxandi.manna.engine.domain.CarrierKind
 import dev.roxandi.manna.engine.domain.OpeningMode
 import dev.roxandi.manna.engine.machine.MachineRules
 import dev.roxandi.quill.core.DiagnosticCode
@@ -113,5 +114,38 @@ class MannaActionsContentTest {
 
         result.snapshot shouldBe null
         result.diagnostics.any { it.code == DiagnosticCode.ACTION_UNKNOWN_WORD } shouldBe true
+    }
+
+    @Test
+    @Tag("R-CAR-02")
+    fun `carrier type may name an addon carrier and nothing else unknown`(
+        @TempDir root: Path,
+    ) {
+        write(root, "config.yml", TEST_CONFIG)
+        writeDrop(root, DEFAULT_DROP + "\ncarrier:\n  type: balloon")
+
+        compileRoot(root).snapshot shouldBe null
+
+        val carriers = MannaContentCompiler(TEST_ENVIRONMENT, carriers = setOf("balloon"))
+        val carrier = snapshotOf(carriers.compile(root)).drops.getValue("test").carrier
+        carrier.type shouldBe CarrierKind.SKY_FALL
+        carrier.motion shouldBe "balloon"
+    }
+
+    @Test
+    @Tag("R-COND-02")
+    fun `a condition may call a function of an addon`(
+        @TempDir root: Path,
+    ) {
+        write(root, "config.yml", TEST_CONFIG)
+        writeDrop(root, DEFAULT_DROP + "\nconditions: [moon_is_blue()]")
+
+        compileRoot(root).snapshot shouldBe null
+
+        val compiler =
+            MannaContentCompiler(TEST_ENVIRONMENT, vocabulary = { _, scope ->
+                scope.function("moon_is_blue", emptyList(), Boolean::class)
+            })
+        compiler.compile(root).diagnostics.shouldBeEmpty()
     }
 }

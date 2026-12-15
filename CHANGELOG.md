@@ -8,6 +8,10 @@ All notable changes to Manna are documented here. The format follows
 
 ### Added
 
+- Add `MannaVocabulary` and `MannaExtension`: addons register condition functions, action mechanics and carriers that
+  `carrier.type` may name. `CarrierType` now describes the fall of the crate; the unused `Carriers` registry is gone.
+- Add the `examples/addon-example` plugin with `moon_is_blue()`, `confetti` and a `balloon` carrier.
+- Keep the Quill packages of the plugin jar unrelocated, so addons compiled against `manna-api` link to them.
 - Enable experimental Folia loading. Full gameplay and third-party bridge compatibility on Folia
   still need live verification.
 - MCCoroutine Folia 2.23.0 behind the internal scheduler: one adapter drives Paper and Folia with the

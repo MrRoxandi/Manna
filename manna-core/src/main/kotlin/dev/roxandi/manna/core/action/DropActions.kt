@@ -1,5 +1,6 @@
 package dev.roxandi.manna.core.action
 
+import dev.roxandi.manna.api.addon.MannaExtension
 import dev.roxandi.manna.api.provider.EconomyProvider
 import dev.roxandi.manna.core.compass.Compasses
 import dev.roxandi.manna.core.discord.DiscordNotifier
@@ -91,6 +92,8 @@ internal class DropActions(
     private val economy: () -> EconomyProvider? = { null },
     private val schematics: Schematics? = null,
     private val players: PlayerDispatch,
+    /** The mechanics of addons, asked after the built-in ones. */
+    private val extensions: () -> List<MannaExtension> = { emptyList() },
 ) : IntentApplier {
     private val runtime = ActionRuntime { logger.warning(it.message) }
     private val skipped = ConcurrentHashMap.newKeySet<String>()
@@ -317,7 +320,10 @@ internal class DropActions(
                 }
 
                 else -> {
-                    if (skipped.add(mechanic)) logger.warning("the mechanic $mechanic does not run in this version")
+                    val handled = extensions().any { it.run(mechanic, args, targets) }
+                    if (!handled && skipped.add(mechanic)) {
+                        logger.warning("the mechanic $mechanic does not run in this version")
+                    }
                 }
             }
         }
