@@ -37,18 +37,18 @@ on:
 | `color` | | a color for bars and Discord |
 | `icon_url` | | a thumbnail for Discord |
 | `persist` | `true` | `false` makes drops of this type end with `server_stop` when the server stops |
-| `loot` | required | a loot table id or a table written in place; see [[Loot Tables|Loot-Tables]] |
-| `reveal` | `steady` plan | a reveal plan id or a plan in place; see [[Reveal Plans|Reveal-Plans]] |
+| `loot` | required | a loot table id or a table written in place; see [Loot Tables](Loot-Tables) |
+| `reveal` | `steady` plan | a reveal plan id or a plan in place; see [Reveal Plans](Reveal-Plans) |
 | `locations` | required | a location provider id or one in place; see [[Locations]] |
 | `conditions` | `[]` | spawn conditions; all must be true |
 | `limits.cooldown` | `0s` | the minimum time after a drop of this type ended |
 | `limits.max_active` | no limit | active drops of this type |
 | `announce` | see below | the announcement |
-| `carrier`, `container` | | see [[Carrier and Container|Carrier-and-Container]] |
+| `carrier`, `container` | | see [Carrier and Container](Carrier-and-Container) |
 | `phases` | | durations and modes of the phases |
 | `despawn` | `[]` | despawn rules |
 | `leftover` | `discard` | what happens to loot that was not taken |
-| `on` | | handlers; see [[Events and Actions|Events-and-Actions]] |
+| `on` | | handlers; see [Events and Actions](Events-and-Actions) |
 
 Everything with a reference accepts an id (`loot: legendary`) or an object written in place
 (`loot: { rolls: 3, pools: [...] }`). An unknown id is `MN-REF-001`.

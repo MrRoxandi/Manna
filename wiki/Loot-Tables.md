@@ -53,7 +53,7 @@ Keys of every entry:
 | `rarity` | `common` | `common`, `uncommon`, `rare`, `epic`, `legendary`; affects the order of the reveal, announcements and the statistics |
 | `unique` | `false` | at most once per drop |
 | `max` | | at most this many times per drop |
-| `when` | | an expression in the [[drop context|Conditions-and-Expressions]], checked at the time of the roll |
+| `when` | | an expression in the [drop context](Conditions-and-Expressions), checked at the time of the roll |
 
 ### Rewards
 
