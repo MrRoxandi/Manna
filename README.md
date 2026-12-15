@@ -17,9 +17,15 @@
   <img alt="Java" src="https://img.shields.io/badge/Java-21-orange">
 </p>
 
-> **Status:** in development, there is no release yet. Every change is listed in [CHANGELOG.md](CHANGELOG.md).
-> What works today: the drop cycle, schedules, point choice, opening, the gradual reveal, in-game notifications,
-> the commands below and the built-in content. Discord, flares and the integrations come later.
+<p align="center">
+  <a href="https://modrinth.com/plugin/3GYFHgfG">Modrinth</a> ·
+  <a href="https://hangar.papermc.io/MrRoxandi/Manna">Hangar</a> ·
+  <a href="https://github.com/MrRoxandi/Manna/releases">GitHub releases</a> ·
+  <a href="https://github.com/MrRoxandi/Manna/wiki">Wiki</a>
+</p>
+
+> **Status:** version 0.1.0, the first release. Every change is listed in [CHANGELOG.md](CHANGELOG.md).
+> Folia support is experimental: it is built and tested, but it has not run on a live Folia server yet.
 
 ## What Manna is
 
@@ -29,14 +35,15 @@ and DSL library of Roxandi's plugins. A drop goes through its phases — falling
 revealing, despawning — and every phase can run actions: messages, titles, boss bars, sounds, commands
 and Discord webhooks.
 
-Planned for the first releases:
+What it does:
 
 - drops carried by display entities, with a virtual container protected from stealer mods;
-- gradual reveal plans: steady, in waves, with per-player take limits;
+- gradual reveal plans: steady, in waves, personal shares, with per-player take limits and anomaly flags;
 - schedules by interval, time window or cron, with conditions on online players, TPS and more;
 - random zones with terrain checks and fixed location pools;
 - Discord webhook notifications with a live message that follows the drop;
-- flares that call a drop to the player;
+- flares that call a drop to the player, free or paid;
+- an API for addons: their own conditions, mechanics and carriers;
 - up to 100 active drops within a budget of 30 ms per tick.
 
 ## Integrations
@@ -75,6 +82,16 @@ Location providers skip claims from Lands, Towny, GriefPrevention and HuskClaims
 Set `avoid_claims: false` to allow claimed points. WorldGuard's `manna-spawn` flag still applies.
 The spawn condition `claimed()` is true if any connected claim plugin reports a claim at the landing point.
 
+## For addon authors
+
+```kotlin
+repositories { mavenCentral() }
+dependencies { compileOnly("io.github.mrroxandi.manna:manna-api:0.1.0") }
+```
+
+See the [addon guide](https://github.com/MrRoxandi/Manna/wiki/Addon-Development) and the
+[example](examples/addon-example/README.md).
+
 ## Modules
 
 | Module                     | Purpose                                                                    |
@@ -97,8 +114,10 @@ The spawn condition `claimed()` is true if any connected claim plugin reports a 
 
 ## Installation
 
-1. Put the plugin jar into `plugins/` of a Paper server.
-2. Start the server once. Manna copies its built-in content into `plugins/Manna/` and creates `data.db`.
+1. Download the jar from [Modrinth](https://modrinth.com/plugin/3GYFHgfG), [Hangar](https://hangar.papermc.io/MrRoxandi/Manna) or
+   [GitHub releases](https://github.com/MrRoxandi/Manna/releases) and put it into `plugins/` of a Paper server.
+2. Start the server once. Manna downloads its libraries on the first start (the server needs internet access for it), copies its
+   built-in content into `plugins/Manna/` and creates `data.db`.
 3. Edit the files in `plugins/Manna/` and run `/manna validate`, then `/manna reload`.
 
 ## Quick start
@@ -129,10 +148,11 @@ are commented and are the best reference: [`manna-plugin/src/main/resources/cont
 | `/manna list`, `/manna packs`, `/manna info <id>`, `/manna tp <id>` | `manna.admin.list` |
 | `/manna schedule list \| pause \| resume \| skip \| next <id>` | `manna.admin.schedule` |
 | `/manna points add \| remove \| list \| show <pool>` | `manna.admin.points` |
-| `/manna loot roll <table> [N]` | `manna.admin.loot` |
+| `/manna loot roll <table> [N]`, `/manna loot from-chest <table> [pool]` | `manna.admin.loot` |
+| `/manna flare give <player> <flare> [amount]` | `manna.admin.flare` |
 | `/manna validate`, `/manna reload` | `manna.admin.reload` |
 | `/manna restart-at <HH:mm \| 30m \| cancel>` | `manna.admin.restart` |
-| `/manna log <id>` | `manna.admin.log` |
+| `/manna log <id>`, `/manna log player <name> [days]` | `manna.admin.log` |
 | `/manna debug <id>`, `/manna debug perf` | `manna.admin.debug` |
 | `/manna next`, `/manna notify on \| off` | `manna.player` |
 
