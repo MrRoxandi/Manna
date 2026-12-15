@@ -1,0 +1,41 @@
+# Uploads one tagged version to Hangar only. Use it when the release workflow could not reach Hangar
+# (for example, the project did not exist yet): Actions > hangar > Run workflow, with the tag, such as v0.1.0.
+name: hangar
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to upload
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  hangar:
+    runs-on: ubuntu-latest
+    env:
+      HANGAR_API_TOKEN: ${{ secrets.HANGAR_API_TOKEN }}
+      HANGAR_PROJECT: ${{ vars.HANGAR_PROJECT }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Upload to Hangar
+        run: |
+          version="${{ inputs.tag }}"
+          version="${version#v}"
+          grep -qx "mannaVersion=$version" gradle.properties
+          notes() { awk -v v="## [$1]" 'index($0, v) == 1 {on=1; next} /^(## |\[)/ {on=0} on' CHANGELOG.md; }
+          notes "$version" > notes.md
+          test -s notes.md
+          RELEASE_NOTES="$(cat notes.md)" ./gradlew :manna-plugin:publishPluginPublicationToHangar --no-configuration-cache --stacktrace
