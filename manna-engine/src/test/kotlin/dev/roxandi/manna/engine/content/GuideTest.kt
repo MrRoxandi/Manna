@@ -1,5 +1,12 @@
 package dev.roxandi.manna.engine.content
 
+import dev.roxandi.manna.engine.actions.MannaActions
+import dev.roxandi.manna.engine.schedule.ScheduleScope
+import dev.roxandi.quill.actions.EventDef
+import dev.roxandi.quill.actions.MechanicDef
+import dev.roxandi.quill.actions.TargeterDef
+import dev.roxandi.quill.core.value.ValueType
+import dev.roxandi.quill.expr.ExprScope
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -14,6 +21,7 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 private val REFERENCE = Path.of("../guide/reference.md")
+private val ACTIONS = Path.of("../guide/actions.md")
 private val RECIPES = Path.of("../guide/recipes")
 private val BUNDLED = Path.of("../manna-plugin/src/main/resources/content")
 
@@ -21,10 +29,21 @@ private val BUNDLED = Path.of("../manna-plugin/src/main/resources/content")
 class GuideTest {
     @Test
     fun `the key reference matches the schemas`() {
-        val expected = reference(MannaContentCompiler(TEST_ENVIRONMENT).jsonSchemas())
-        if (System.getProperty("golden.update").toBoolean()) REFERENCE.writeText(expected)
+        matches(REFERENCE, reference(MannaContentCompiler(TEST_ENVIRONMENT).jsonSchemas()))
+    }
 
-        REFERENCE.readText().replace("\r\n", "\n") shouldBe expected
+    @Test
+    fun `the action reference matches the registry and the scopes`() {
+        matches(ACTIONS, actions())
+    }
+
+    private fun matches(
+        page: Path,
+        expected: String,
+    ) {
+        if (System.getProperty("golden.update").toBoolean()) page.writeText(expected)
+
+        page.readText().replace("\r\n", "\n") shouldBe expected
     }
 
     @OptIn(ExperimentalPathApi::class)
@@ -108,5 +127,96 @@ class GuideTest {
             node["type"] == "array" -> "list"
             else -> (node["description"] as? String)?.removeSuffix(".") ?: "${node["type"]}"
         }
+    }
+
+    private fun actions(): String =
+        buildString {
+            appendLine("# Actions and expressions").appendLine()
+            appendLine("Generated from the plugin. Do not edit by hand: run")
+            appendLine("`./gradlew :manna-engine:test -Pgolden.update=true`. Addons may add more words.")
+            val registry = MannaActions.registry()
+            table("Mechanics", "Mechanic", "Arguments")
+            entries(registry, "mechanics").forEach { (name, it) -> row(name, arguments((it as MechanicDef).args)) }
+            table("Targeters", "Targeter", "Arguments")
+            entries(registry, "targeters").forEach { (name, it) -> row("@$name", arguments((it as TargeterDef).args)) }
+            table("Events", "Event", "Arguments", "Variables")
+            entries(registry, "events").forEach { (name, it) ->
+                val event = it as EventDef
+                row(name, arguments(event.args), event.provides.keys.joinToString { key -> "`$key`" })
+            }
+            val scopes =
+                linkedMapOf(
+                    "schedule" to ScheduleScope.always(),
+                    "spawn" to ScheduleScope.spawn(),
+                    "drop" to ScheduleScope.drop(),
+                    "action line" to MannaActions.scope(),
+                )
+            words("Functions", "Function", scopes, "functions")
+            words("Variables", "Variable", scopes, "variables")
+        }
+
+    // One row per word of the scopes, with every context that declares it.
+    private fun StringBuilder.words(
+        title: String,
+        column: String,
+        scopes: Map<String, ExprScope>,
+        field: String,
+    ) {
+        val found = sortedMapOf<String, MutableList<String>>()
+        scopes.forEach { (context, scope) ->
+            entries(scope, field).forEach { (name, info) ->
+                found.getOrPut(signature(name, info)) { mutableListOf() } += context
+            }
+        }
+        table(title, column, "Available in")
+        found.forEach { (word, contexts) -> row(word, contexts.joinToString()) }
+    }
+
+    private fun signature(
+        name: String,
+        info: Any,
+    ): String {
+        val function = info.javaClass.declaredFields.any { it.name == "returns" }
+        return if (function) {
+            val args = (field(info, "args") as List<*>).joinToString { it.toString().lowercase() }
+            "$name($args): ${field(info, "returns").toString().lowercase()}"
+        } else {
+            val fields = (field(info, "fields") as Map<*, *>?).orEmpty().keys
+            if (fields.isEmpty()) name else "$name.{${fields.joinToString()}}"
+        }
+    }
+
+    // Quill keeps the registered words private; reading them here fails loudly if an upgrade renames a field.
+    private fun field(
+        owner: Any,
+        name: String,
+    ): Any? =
+        owner.javaClass
+            .getDeclaredField(name)
+            .apply { isAccessible = true }
+            .get(owner)
+
+    private fun entries(
+        owner: Any,
+        name: String,
+    ): List<Pair<String, Any>> = (field(owner, name) as Map<*, *>).map { (key, value) -> "$key" to value as Any }
+
+    private fun arguments(args: Map<String, ValueType<*>>): String =
+        args.entries.joinToString { (name, type) -> "`$name` (${type.name})" }
+
+    private fun StringBuilder.table(
+        title: String,
+        vararg columns: String,
+    ) {
+        appendLine().appendLine("## $title").appendLine()
+        appendLine(columns.joinToString(" | ", "| ", " |"))
+        appendLine(columns.joinToString(" | ", "| ", " |") { "---" })
+    }
+
+    private fun StringBuilder.row(
+        word: String,
+        vararg cells: String,
+    ) {
+        appendLine((listOf("`$word`") + cells).joinToString(" | ", "| ", " |"))
     }
 }

@@ -8,7 +8,8 @@ All notable changes to Manna are documented here. The format follows
 
 ### Added
 
-- Add a guide with a generated configuration key reference and four recipes, and `jitpack.yml` for `manna-api`.
+- Let `?` conditions of `on:` actions read the whole drop context, such as `online` or `biome`.
+- Add a guide with generated key, action and expression references, placeholders, migration notes, four recipes, and `jitpack.yml` for `manna-api`.
 - Add `MannaVocabulary` and `MannaExtension`: addons register condition functions, action mechanics and carriers that
   `carrier.type` may name. `CarrierType` now describes the fall of the crate; the unused `Carriers` registry is gone.
 - Add the `examples/addon-example` plugin with `moon_is_blue()`, `confetti` and a `balloon` carrier.
