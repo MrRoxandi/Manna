@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import kotlinx.kover.gradle.plugin.dsl.KoverVerificationRulesConfig
 import manna.build.CoverageConfig

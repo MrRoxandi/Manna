@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package dev.roxandi.manna.core.storage
 
 import com.zaxxer.hikari.HikariConfig

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package dev.roxandi.manna.discord
 
 /** Webhook addresses are secrets: they never reach a log in full (R-DSC-01). */

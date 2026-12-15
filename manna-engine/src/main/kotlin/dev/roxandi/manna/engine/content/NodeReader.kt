@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // A reader has one function per value type of the DSL, like the schema vocabulary of Quill.
 @file:Suppress("TooManyFunctions", "MagicNumber")
 

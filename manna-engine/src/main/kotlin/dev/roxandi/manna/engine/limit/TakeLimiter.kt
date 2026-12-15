@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package dev.roxandi.manna.engine.limit
 
 private const val MILLIS_PER_SECOND = 1_000.0

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The defaults of config.yml are numbers as the document writes them.
 @file:Suppress("MagicNumber")
 

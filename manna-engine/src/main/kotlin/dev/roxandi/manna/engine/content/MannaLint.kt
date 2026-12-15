@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The checks of the categories are one function each, like the sections of the DSL.
 @file:Suppress("TooManyFunctions")
 

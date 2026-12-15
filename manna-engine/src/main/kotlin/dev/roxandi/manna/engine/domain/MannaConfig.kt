@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The defaults of the document are written as the numbers it gives, which are not magic here.
 @file:Suppress("MagicNumber")
 

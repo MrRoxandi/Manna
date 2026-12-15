@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Roxandi
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package dev.roxandi.manna.engine.limit
 
 /** Why a take was refused (R-PROT-05); the name is what the `deny` event and the audit write. */
