@@ -1,5 +1,5 @@
 // Copyright (C) 2026 Roxandi
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // The keys of every category of the DSL are one function each, and the numbers are the defaults of the document.
 @file:Suppress("TooManyFunctions", "MagicNumber")
