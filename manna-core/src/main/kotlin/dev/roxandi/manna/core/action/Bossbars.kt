@@ -71,7 +71,7 @@ internal class Bossbars(
         val shown = shown[key] ?: return
         val raw = lang.text(text(shown.template.tree, "text") ?: "{drop.name}")
         shown.bar.name(MiniMessage.miniMessage().deserialize(shown.values.fill(raw)))
-        shown.bar.progress(progress(shown.drop.state))
+        shown.bar.progress(countdownProgress(shown.drop.state, clock.nowMillis))
         val audience = audience(shown)
         val names = audience.map { it.name }.toSet()
         shown.viewers.filter { it.name !in names }.forEach { gone ->
@@ -81,12 +81,6 @@ internal class Bossbars(
             players.forPlayer(viewer) { viewer.showBossBar(shown.bar) }
         }
         shown.viewers = audience
-    }
-
-    private fun progress(state: DropState): Float {
-        val deadline = state.deadline ?: return 1f
-        val duration = (deadline - state.since).coerceAtLeast(1)
-        return ((deadline - clock.nowMillis).toDouble() / duration).coerceIn(0.0, 1.0).toFloat()
     }
 
     // `world` (default), `all` without the muted players, or `radius:N` around the drop.
@@ -140,4 +134,13 @@ internal class Bossbars(
     ) {
         var viewers: List<Player> = emptyList()
     }
+}
+
+private fun countdownProgress(
+    state: DropState,
+    now: Long,
+): Float {
+    val deadline = state.deadline ?: return 1f
+    val duration = (deadline - state.since).coerceAtLeast(1)
+    return ((deadline - now).toDouble() / duration).coerceIn(0.0, 1.0).toFloat()
 }
