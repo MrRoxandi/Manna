@@ -198,7 +198,6 @@ internal class MannaCore(
             clock,
             logger,
             isActive = { manager.find(DropId(it)) != null },
-            label = { lang.label(it) },
             text = lang::find,
             items = itemResolver,
             models = visuals,

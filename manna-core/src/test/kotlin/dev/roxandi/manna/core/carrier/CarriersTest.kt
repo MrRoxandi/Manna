@@ -10,6 +10,7 @@ import dev.roxandi.manna.core.EXAMPLES_COMPILED
 import dev.roxandi.manna.core.RecordingLogger
 import dev.roxandi.manna.core.action.Lang
 import dev.roxandi.manna.core.runtime.ActiveDrop
+import dev.roxandi.manna.core.runtime.DropText
 import dev.roxandi.manna.core.runtime.SnapshotCatalog
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.engine.carrier.FallPath
@@ -249,6 +250,14 @@ class CarriersTest {
         val message = plain(server.entities.filterIsInstance<TextDisplay>().single())
         message shouldContain "Победи охрану"
         message.contains("01:00") shouldBe false
+    }
+
+    @Test
+    @Tag("R-CAR-06")
+    fun `custom holograms can still format the original phase and clock placeholders`() {
+        val drop = drop(phase = DropPhase.LANDED)
+        val rendered = DropText.render("{phase.label} {phase.left}", drop, clock.nowMillis)
+        PlainTextComponentSerializer.plainText().serialize(rendered) shouldBe "landed 01:00"
     }
 
     @Test
