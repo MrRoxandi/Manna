@@ -14,7 +14,7 @@ and the others (see [[Events and Actions|Events-and-Actions]]); the text of mess
 # notify/countdown_bar.yml
 config-version: 1
 type: bossbar
-text: "{drop.name} <gray>- {area}, in {phase.left}"
+text: manna.countdown_bar
 color: yellow
 style: notched_10
 audience: world
@@ -25,13 +25,19 @@ The countdown bar shows during `announced` and `falling` and disappears on `land
 ## Texts and languages
 
 Texts are keys of `lang/<language>.yml` or literal MiniMessage. A player gets the file for their client language if
-there is one, otherwise the `language` of `config.yml`. A missing key is `MN-NTF-001`.
+there is one, otherwise the `language` of `config.yml`. Shared holograms and boss bars use the server language.
+English (`en`) and Russian (`ru`) are bundled for new installations. A missing message key is `MN-NTF-001`.
 
 ```yaml
 manna:
-  announce: "<yellow>{drop.name} <gray>falls soon: <white>{area}<gray>. {phase.left} left."
+  announce: "{drop.name}<reset> <gray>arrives near <white>{area}<gray> in <white>{phase.left}<gray>."
+  countdown_bar: "{drop.name}<reset> <gray>· <white>{area} <gray>· <yellow>{phase.left}"
 phase:
-  landed: { label: "Locked", discord: "Cargo landed, the lock is still closed." }
+  landed:
+    label: "Locked"
+    hint: "<gold>Unlocks in {phase.left}"
+    ready: "<green>Right-click to open"
+    guarded: "<gold>Defeat the guards to unlock"
 ```
 
 The substitutions `{...}` are listed under [[Events and Actions|Events-and-Actions]].

@@ -1,0 +1,29 @@
+config-version: 1
+manna:
+  announce: "{drop.name}<reset> <gray>прибудет в район <white>{area}<gray> через <white>{phase.left}<gray>."
+  announce_precise: "{drop.name}<reset> <gray>прибудет в точку <white>{x} {z}<gray> ({world}) через <white>{phase.left}<gray>."
+  countdown: "{drop.name}<reset> <gray>прибудет через <white>30 секунд<gray>."
+  countdown_bar: "{drop.name}<reset> <gray>· <white>{area} <gray>· <yellow>{phase.left}"
+  landed_title: "{drop.name}"
+  landed_subtitle: "<gray>Груз приземлился неподалёку."
+  opened: "<yellow>{opener} <gray>открыл груз {drop.name}<reset><gray>. Добыча начинает появляться."
+  rare_item: "{drop.name}<reset> <gray>показал редкую добычу: <white>{item.name} ×{item.amount}<gray>."
+  flare_used: "<red>{player} <gray>вызвал груз сигнальной ракетой."
+  flare_denied: "<red>Сигнальная ракета не сработала: {reason}."
+  looted: "{drop.name}<reset> <gray>полностью разобрали."
+  expired: "{drop.name}<reset> <gray>исчез: время вышло."
+  departed: "{drop.name}<reset> <gray>больше недоступен."
+  cancelled_before_arrival: "{drop.name}<reset> <gray>отменён до прибытия."
+phase:
+  scheduled: { label: "Запланирован", hint: "<gray>Запланирован" }
+  announced: { label: "Объявлен", hint: "<yellow>Прибытие через {phase.left}" }
+  falling: { label: "Падает", hint: "<yellow>Снижается · {phase.left}" }
+  landed:
+    label: "Заперт"
+    hint: "<gold>Откроется через {phase.left}"
+    ready: "<green>ПКМ, чтобы открыть"
+    guarded: "<gold>Победи охрану, чтобы открыть"
+  opening: { label: "Открывается", hint: "<yellow>Открывается" }
+  revealing: { label: "Появляется добыча", hint: "<aqua>Появляется добыча" }
+  open: { label: "Открыт", hint: "<green>Открыт <gray>· <white>Закроется через {phase.left}" }
+  ended: { label: "Завершён", hint: "<gray>Завершён" }

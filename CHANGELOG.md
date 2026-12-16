@@ -15,6 +15,12 @@ All notable changes to Manna are documented here. The format follows
 
 - Every source file starts with the copyright and license identifier lines.
 - The generated guide moved from `guide/` to `wiki/`, and the recipes to `examples/recipes/`.
+- Stock crates now show short, localized status hints above the model, with EN/RU messages for arrival and removal.
+
+### Fixed
+
+- A stock drop no longer vanishes when only one player is online. Storm requires thunder to start, but stays until
+  its normal timeout or cleanup once started. Existing server YAML is not overwritten; see the wiki FAQ.
 
 ## [0.1.0] - 2026-12-15
 

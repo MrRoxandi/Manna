@@ -38,6 +38,21 @@ class MannaActionsContentTest {
     }
 
     @Test
+    @Tag("R-ACT-05")
+    @Tag("R-DESP-01")
+    fun `storm skips the duplicate countdown and keeps localized finish hooks`() {
+        val result = compileExamples()
+        result.diagnostics.shouldBeEmpty()
+        val handlers = result.handlers.getValue("storm")
+
+        MannaActions.countdowns(handlers).shouldBeEmpty()
+        MannaActions.handlersFor(handlers, "land", emptyMap()).single().actions.size shouldBe 5
+        MannaActions.handlersFor(handlers, "looted", emptyMap()).single().actions.size shouldBe 1
+        MannaActions.handlersFor(handlers, "despawn", emptyMap()).single().actions.size shouldBe 1
+        MannaActions.handlersFor(handlers, "end", emptyMap()).single().actions.size shouldBe 3
+    }
+
+    @Test
     @Tag("R-DROP-04")
     @Tag("R-TIME-01")
     @Tag("R-CAR-02")

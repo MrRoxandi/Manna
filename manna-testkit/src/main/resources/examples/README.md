@@ -16,4 +16,4 @@ The reference format. Tests load this folder as fixtures (`syncExamples` keeps t
 | `locations/wilds.yml`, `arena.yml` | a random area with checks; a point pool |
 | `notify/*.yml` | boss bar, live Discord embed with a role mention by condition, daily summary, staff notification |
 | `flares/signal_flare.yml` | a flare with an offset ring, cooldown and conditions |
-| `lang/en.yml` | message keys and phase labels |
+| `lang/en.yml`, `lang/ru.yml` | message keys, phase labels and hologram hints |

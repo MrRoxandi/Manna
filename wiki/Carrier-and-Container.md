@@ -16,7 +16,7 @@ carrier:
   parachute: { type: item_display, item: minecraft:white_banner, offset_y: 1.6, scale: 2.0 }
   trail: { particle: campfire_signal_smoke, every: 4t, count: 2, view_distance: 160 }
   beam: { block: minecraft:light_blue_stained_glass, height: 64, glow: true, while: [falling, landed] }
-  hologram: { text: "{drop.name}\n<gray>{phase.label} {phase.left}", offset_y: 1.6, while: [landed, open] }
+  hologram: { text: "{drop.name}<reset><newline>{phase.hint}", offset_y: 0.65, while: [landed, open] }
 ```
 
 | Key | Default | Meaning |
@@ -49,6 +49,9 @@ Without BetterModel, `model` reports `MN-BRG-001` and the `fallback` is used (`m
 Every drop uses at most six entities: the crate, the parachute, the beam, the hologram, an `Interaction` that receives
 clicks, and one spare for a bridge. They carry a persistent-data tag of Manna and are never saved with the chunk; a
 stray one that is left over after a crash is removed when its chunk loads. Damage and pushing are cancelled.
+
+The hologram shows its status in the server language. Use `{phase.hint}` for a status with the relevant timer or
+interaction hint, or keep `{phase.label}` and `{phase.left}` for a literal phase name and timer.
 
 ## Container
 

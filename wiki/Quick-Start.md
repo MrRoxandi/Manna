@@ -7,7 +7,7 @@ The built-in content has four drop types, `common`, `rare`, `legendary` and `sto
 ## Try a drop
 
 ```text
-/manna start common here
+/manna start common here --force
 /manna list
 /manna info <id>
 /manna stop all
@@ -16,12 +16,13 @@ The built-in content has four drop types, `common`, `rare`, `legendary` and `sto
 `/manna start <type> here` drops a crate where you stand. Use `at <x> <y> <z> [world]` for a point and `near <player>`
 for a spot around a player. Add `--now` to skip the announcement and `--force` to skip the conditions of the type.
 
-> **Trying it alone?** The built-in types remove a drop when fewer than two players are online, with the rule
-> `when: "online < 2"` in `drops/templates/sky_crate.yml`. Delete that rule and run `/manna reload` to test on an
-> empty server.
+For the lightning example, run `/manna start storm here --force` when testing without thunder. It is announced for
+30 seconds and appears with a harmless lightning strike. Without `--force`, thunder is required to start it;
+clear weather does not despawn a crate that already landed. If an older installation still removes it, see [[FAQ]].
 
-A drop needs a player to open it: look at the crate and hold the click for 8 seconds (`legendary`) or click it
-once (`common`). Items appear in the window one after another, and a click takes an item.
+Read the label over the crate: it tells you whether the crate is locked, ready, being opened, revealing loot,
+or open. Right-click a ready crate. The `common` example opens at once; the others show an opening bar while you
+stay close and keep looking at the crate. Loot appears one item at a time.
 
 ## Turn on the schedule
 

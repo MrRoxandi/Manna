@@ -13,6 +13,7 @@ import dev.roxandi.manna.engine.domain.RevealMode
 import dev.roxandi.manna.engine.domain.RevealOrder
 import dev.roxandi.quill.core.Severity
 import dev.roxandi.quill.core.value.QDuration
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -49,7 +50,7 @@ class MannaContentTest {
         legendary.carrier.type shouldBe CarrierKind.SKY_FALL
         legendary.carrier.parachute shouldNotBe null
         legendary.carrier.beam!!.whilePhases shouldContain "revealing"
-        legendary.despawn.map { it.reason } shouldContain "server_empty"
+        legendary.despawn.mapNotNull { it.whenCondition }.shouldBeEmpty()
 
         val tense = snapshot.reveals.getValue("tense")
         tense.mode shouldBe RevealMode.STEPWISE
@@ -77,9 +78,11 @@ class MannaContentTest {
         snapshot.notify.getValue("drop_live").type shouldBe NotifyType.DISCORD_EMBED
         snapshot.locations.getValue("wilds").radius shouldBe 3000
         snapshot.locations.getValue("wilds").requireSky shouldBe true
-        snapshot.drops
-            .getValue("storm")
-            .carrier.type shouldBe CarrierKind.APPEAR
+        val storm = snapshot.drops.getValue("storm")
+        storm.carrier.type shouldBe CarrierKind.APPEAR
+        storm.conditions shouldBe listOf("weather == 'thunder'")
+        storm.despawn.mapNotNull { it.whenCondition }.shouldBeEmpty()
+        storm.carrier.hologram?.text shouldBe "{drop.name}<reset><newline>{phase.hint}"
     }
 
     @Test

@@ -42,13 +42,14 @@ internal class Carriers(
     private val clock: Clock,
     private val logger: Logger,
     private val isActive: (String) -> Boolean,
-    /** The `{phase.label}` of a phase; the language files come with the in-game notifications (P1-08). */
+    /** The short server-language name of a phase. */
     private val label: (DropPhase) -> String = { it.key },
     private val items: ItemResolver = ItemResolver(),
     private val models: () -> VisualProvider? = { null },
     private val region: (Location, () -> Unit) -> Unit = { _, work -> work() },
     /** The carriers of addons by id; a missing one falls like `sky_fall`. */
     private val custom: (String) -> CarrierType? = { null },
+    private val text: (String) -> String? = { null },
 ) : IntentApplier,
     Listener {
     private val views = HashMap<DropId, Tracked>()
@@ -67,11 +68,22 @@ internal class Carriers(
                 Intent.SpawnCarrier -> spawn(drop)
                 Intent.Land -> land(drop)
                 Intent.Cleanup -> remove(drop.id)
-                is Intent.FireEvent -> if (intent.event == "looted") views[drop.id]?.edit { animate("empty") }
+                is Intent.FireEvent -> onEvent(drop, intent.event)
                 else -> Unit
             }
         }
         views[drop.id]?.let { if (it.phase != drop.state.phase) refresh(it, drop) }
+    }
+
+    private fun onEvent(
+        drop: ActiveDrop,
+        event: String,
+    ) {
+        val tracked = views[drop.id] ?: return
+        when (event) {
+            "looted" -> tracked.edit { animate("empty") }
+            "unlock" -> hologram(tracked)
+        }
     }
 
     /** Puts back the carriers of the drops restored after a restart; a landed one appears on the ground (R-PERS-02). */
@@ -199,8 +211,8 @@ internal class Carriers(
         val drop = tracked.drop
         val config = drop.type.carrier.hologram
         val shown = config != null && drop.state.phase.key in config.whilePhases
-        val text = if (shown) DropText.render(config.text, drop, clock.nowMillis, label) else null
-        tracked.edit { hologram(text) }
+        val rendered = if (shown) DropText.render(config.text, drop, clock.nowMillis, label, text) else null
+        tracked.edit { hologram(rendered) }
     }
 
     private fun Tracked.edit(work: CarrierView.() -> Unit) = region(ground) { view.work() }
