@@ -70,8 +70,14 @@ internal class Openings(
         drop: ActiveDrop,
         intents: List<Intent>,
     ) {
+        if (drop.state.phase != DropPhase.OPENING) {
+            hideAll(drop.id)
+            return
+        }
         intents.filterIsInstance<Intent.ShowHoldProgress>().forEach { bar(drop.id, it.player, it.percent) }
-        if (drop.state.phase != DropPhase.OPENING) hideAll(drop.id)
+        intents.filterIsInstance<Intent.FireEvent>().filter { it.event == "open_break" }.forEach { event ->
+            (event.vars["player"] as? String)?.let { hide(drop.id to it) }
+        }
     }
 
     /** One tick of every hold; the eye and the position of a player are read on their own thread. */
@@ -214,14 +220,14 @@ internal class Openings(
     }
 
     private fun hideAll(id: DropId) {
-        bars.keys.filter { it.first == id }.forEach { key ->
-            bars.remove(key)?.let { bar ->
-                server.getPlayerExact(key.second)?.let { player ->
-                    host.forPlayer(player) { player.hideBossBar(bar) }
-                }
-            }
-        }
+        bars.keys.filter { it.first == id }.forEach(::hide)
         broken.keys.removeIf { it.first == id }
+    }
+
+    private fun hide(key: Pair<DropId, String>) {
+        val bar = bars.remove(key) ?: return
+        val player = server.getPlayerExact(key.second) ?: return
+        host.forPlayer(player) { player.hideBossBar(bar) }
     }
 
     internal companion object {

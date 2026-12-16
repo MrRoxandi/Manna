@@ -188,6 +188,9 @@ internal class MannaCore(
             }
         }
 
+    private val lang =
+        Lang(snapshot.trees[MannaCategories.LANG].orEmpty(), snapshot.config.language) { logger.warning(it) }
+
     val carriers =
         Carriers(
             plugin.server,
@@ -195,6 +198,7 @@ internal class MannaCore(
             clock,
             logger,
             isActive = { manager.find(DropId(it)) != null },
+            text = lang::find,
             items = itemResolver,
             models = visuals,
             region = { at, action -> if (!scheduler.isPaper) scheduler.runAt(at, action) else action() },
@@ -422,10 +426,7 @@ internal class MannaCore(
                 { logger.warning("MN-BRG-001: $it() needs a bridge whose plugin is not enabled") }
         }
 
-    private val lang =
-        Lang(snapshot.trees[MannaCategories.LANG].orEmpty(), snapshot.config.language) { logger.warning(it) }
-
-    internal val bossbars = Bossbars(snapshot.notify, lang, players)
+    internal val bossbars = Bossbars(snapshot.notify, lang, players, clock)
 
     internal val discord =
         DiscordNotifier(

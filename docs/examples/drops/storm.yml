@@ -12,9 +12,7 @@ carrier:
   trail: none
 phases:
   announced: { duration: 30s }
-despawn+:
-  - when: "weather != 'thunder'"
-    reason: storm_over
 on:
+  countdown{at=30s}: ~         # the announcement is already at 30 seconds
   land+:
     - lightning{damage=false}

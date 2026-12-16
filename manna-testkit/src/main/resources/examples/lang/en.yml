@@ -1,20 +1,30 @@
 config-version: 1
 manna:
-  announce: "<yellow>{drop.name} <gray>falls soon: <white>{area}<gray>. {phase.left} left."
-  announce_precise: "<yellow>{drop.name} <gray>falls soon at <white>{x} {z}<gray> ({world})."
-  countdown: "<yellow>{drop.name} <gray>falls in 30 seconds."
+  announce: "{drop.name}<reset> <gray>arrives near <white>{area}<gray> in <white>{phase.left}<gray>."
+  announce_precise: "{drop.name}<reset> <gray>arrives at <white>{x} {z}<gray> ({world}) in <white>{phase.left}<gray>."
+  countdown: "{drop.name}<reset> <gray>arrives in <white>30 seconds<gray>."
+  countdown_bar: "{drop.name}<reset> <gray>· <white>{area} <gray>· <yellow>{phase.left}"
   landed_title: "{drop.name}"
-  landed_subtitle: "<gray>landed nearby"
-  opened: "<yellow>{opener} <gray>opened {drop.name}."
-  rare_item: "<gold>{drop.name} revealed: <white>{item.name} ×{item.amount}"
+  landed_subtitle: "<gray>Cargo is on the ground nearby."
+  opened: "<yellow>{opener} <gray>opened {drop.name}<reset><gray>. Loot is starting to appear."
+  rare_item: "{drop.name}<reset> <gray>revealed <white>{item.name} ×{item.amount}<gray>."
   flare_used: "<red>{player} <gray>called a cargo with a signal flare."
   flare_denied: "<red>The flare did not work: {reason}."
+  looted: "{drop.name}<reset> <gray>has been fully looted."
+  expired: "{drop.name}<reset> <gray>has expired."
+  departed: "{drop.name}<reset> <gray>is no longer available."
+  cancelled_before_arrival: "{drop.name}<reset> <gray>was called off before arrival."
 phase:
-  scheduled: { label: "Scheduled", discord: "Cargo scheduled." }
-  announced: { label: "Announced", discord: "Cargo falls soon." }
-  falling: { label: "Falling", discord: "Cargo is falling!" }
-  landed: { label: "Locked", discord: "Cargo landed, the lock is still closed." }
-  opening: { label: "Opening", discord: "Cargo is being opened." }
-  revealing: { label: "Revealing", discord: "Cargo is open, loot is appearing." }
-  open: { label: "Open", discord: "All loot revealed." }
-  ended: { label: "Finished", discord: "Drop finished: {reason}." }
+  scheduled: { label: "Scheduled", discord: "Cargo scheduled.", hint: "<gray>Scheduled" }
+  announced: { label: "Announced", discord: "Cargo falls soon.", hint: "<yellow>Arrives in {phase.left}" }
+  falling: { label: "Falling", discord: "Cargo is falling!", hint: "<yellow>Descending · {phase.left}" }
+  landed:
+    label: "Locked"
+    hint: "<gold>Unlocks in {phase.left}"
+    ready: "<green>Right-click to open"
+    guarded: "<gold>Defeat the guards to unlock"
+    discord: "Cargo is on the ground."
+  opening: { label: "Opening", discord: "Cargo is being opened.", hint: "<yellow>Being opened" }
+  revealing: { label: "Revealing", discord: "Cargo is open, loot is appearing.", hint: "<aqua>Loot is appearing" }
+  open: { label: "Open", discord: "All loot revealed.", hint: "<green>Open <gray>· <white>Closes in {phase.left}" }
+  ended: { label: "Finished", discord: "Drop finished: {reason}.", hint: "<gray>Finished" }

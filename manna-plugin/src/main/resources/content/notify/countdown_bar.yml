@@ -1,6 +1,6 @@
 config-version: 1
 type: bossbar
-text: "{drop.name} <gray>— {area}, in {phase.left}"
+text: manna.countdown_bar
 color: yellow
 style: notched_10
 audience: world

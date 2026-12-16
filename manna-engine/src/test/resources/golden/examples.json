@@ -54,7 +54,7 @@
   "notify/countdown_bar.yml": {
     "config-version": 1,
     "type": "bossbar",
-    "text": "{drop.name} <gray>— {area}, in {phase.left}",
+    "text": "manna.countdown_bar",
     "color": "yellow",
     "style": "notched_10",
     "audience": "world"
@@ -562,8 +562,8 @@
         ]
       },
       "hologram": {
-        "text": "{drop.name}\n<gray>{phase.label} {phase.left}",
-        "offset_y": 1.6,
+        "text": "{drop.name}<reset><newline>{phase.hint}",
+        "offset_y": 0.65,
         "while": [
           "landed",
           "opening",
@@ -629,11 +629,6 @@
       {
         "max_age": "1h",
         "idle_radius": 32
-      },
-      {
-        "when": "online < 2",
-        "reason": "server_empty",
-        "idle_radius": 32
       }
     ],
     "leftover": "discard",
@@ -665,7 +660,15 @@
         "sound{s=ui.toast.challenge_complete, volume=1.5}"
       ],
       "end": [
+        "broadcast{msg=manna.expired} ?reason == 'expired'",
+        "broadcast{msg=manna.cancelled_before_arrival} ?reason == 'conditions_lost'",
         "discord{embed=drop_live, edit=true}"
+      ],
+      "looted": [
+        "message{msg=manna.looted}"
+      ],
+      "despawn": [
+        "broadcast{msg=manna.departed}"
       ]
     },
     "name": "<white>Common cargo",
@@ -727,8 +730,8 @@
         ]
       },
       "hologram": {
-        "text": "{drop.name}\n<gray>{phase.label} {phase.left}",
-        "offset_y": 1.6,
+        "text": "{drop.name}<reset><newline>{phase.hint}",
+        "offset_y": 0.65,
         "while": [
           "landed",
           "opening",
@@ -795,11 +798,6 @@
       {
         "max_age": "1h",
         "idle_radius": 32
-      },
-      {
-        "when": "online < 2",
-        "reason": "server_empty",
-        "idle_radius": 32
       }
     ],
     "leftover": "carry_over",
@@ -832,7 +830,15 @@
         "sound{s=ui.toast.challenge_complete, volume=1.5}"
       ],
       "end": [
+        "broadcast{msg=manna.expired} ?reason == 'expired'",
+        "broadcast{msg=manna.cancelled_before_arrival} ?reason == 'conditions_lost'",
         "discord{embed=drop_live, edit=true}"
+      ],
+      "looted": [
+        "message{msg=manna.looted}"
+      ],
+      "despawn": [
+        "broadcast{msg=manna.departed}"
       ]
     },
     "name": "<gold>Legendary cargo",
@@ -899,8 +905,8 @@
         ]
       },
       "hologram": {
-        "text": "{drop.name}\n<gray>{phase.label} {phase.left}",
-        "offset_y": 1.6,
+        "text": "{drop.name}<reset><newline>{phase.hint}",
+        "offset_y": 0.65,
         "while": [
           "landed",
           "opening",
@@ -966,11 +972,6 @@
       {
         "max_age": "1h",
         "idle_radius": 32
-      },
-      {
-        "when": "online < 2",
-        "reason": "server_empty",
-        "idle_radius": 32
       }
     ],
     "leftover": "discard",
@@ -1002,7 +1003,15 @@
         "sound{s=ui.toast.challenge_complete, volume=1.5}"
       ],
       "end": [
+        "broadcast{msg=manna.expired} ?reason == 'expired'",
+        "broadcast{msg=manna.cancelled_before_arrival} ?reason == 'conditions_lost'",
         "discord{embed=drop_live, edit=true}"
+      ],
+      "looted": [
+        "message{msg=manna.looted}"
+      ],
+      "despawn": [
+        "broadcast{msg=manna.departed}"
       ]
     },
     "name": "<aqua>Rare cargo",
@@ -1055,8 +1064,8 @@
         ]
       },
       "hologram": {
-        "text": "{drop.name}\n<gray>{phase.label} {phase.left}",
-        "offset_y": 1.6,
+        "text": "{drop.name}<reset><newline>{phase.hint}",
+        "offset_y": 0.65,
         "while": [
           "landed",
           "opening",
@@ -1122,16 +1131,6 @@
       {
         "max_age": "1h",
         "idle_radius": 32
-      },
-      {
-        "when": "online < 2",
-        "reason": "server_empty",
-        "idle_radius": 32
-      },
-      {
-        "when": "weather != 'thunder'",
-        "reason": "storm_over",
-        "idle_radius": 32
       }
     ],
     "leftover": "discard",
@@ -1141,9 +1140,6 @@
         "broadcast{msg=manna.announce} ?!announce.precise",
         "bossbar{template=countdown_bar}",
         "discord{embed=drop_live}"
-      ],
-      "countdown{at=30s}": [
-        "broadcast{msg=manna.countdown}"
       ],
       "fall_start": [
         "discord{embed=drop_live, edit=true}"
@@ -1164,7 +1160,15 @@
         "sound{s=ui.toast.challenge_complete, volume=1.5}"
       ],
       "end": [
+        "broadcast{msg=manna.expired} ?reason == 'expired'",
+        "broadcast{msg=manna.cancelled_before_arrival} ?reason == 'conditions_lost'",
         "discord{embed=drop_live, edit=true}"
+      ],
+      "looted": [
+        "message{msg=manna.looted}"
+      ],
+      "despawn": [
+        "broadcast{msg=manna.departed}"
       ]
     },
     "name": "<dark_purple>Storm cargo",
@@ -1289,48 +1293,118 @@
   "lang/en.yml": {
     "config-version": 1,
     "manna": {
-      "announce": "<yellow>{drop.name} <gray>falls soon: <white>{area}<gray>. {phase.left} left.",
-      "announce_precise": "<yellow>{drop.name} <gray>falls soon at <white>{x} {z}<gray> ({world}).",
-      "countdown": "<yellow>{drop.name} <gray>falls in 30 seconds.",
+      "announce": "{drop.name}<reset> <gray>arrives near <white>{area}<gray> in <white>{phase.left}<gray>.",
+      "announce_precise": "{drop.name}<reset> <gray>arrives at <white>{x} {z}<gray> ({world}) in <white>{phase.left}<gray>.",
+      "countdown": "{drop.name}<reset> <gray>arrives in <white>30 seconds<gray>.",
+      "countdown_bar": "{drop.name}<reset> <gray>· <white>{area} <gray>· <yellow>{phase.left}",
       "landed_title": "{drop.name}",
-      "landed_subtitle": "<gray>landed nearby",
-      "opened": "<yellow>{opener} <gray>opened {drop.name}.",
-      "rare_item": "<gold>{drop.name} revealed: <white>{item.name} ×{item.amount}",
+      "landed_subtitle": "<gray>Cargo is on the ground nearby.",
+      "opened": "<yellow>{opener} <gray>opened {drop.name}<reset><gray>. Loot is starting to appear.",
+      "rare_item": "{drop.name}<reset> <gray>revealed <white>{item.name} ×{item.amount}<gray>.",
       "flare_used": "<red>{player} <gray>called a cargo with a signal flare.",
-      "flare_denied": "<red>The flare did not work: {reason}."
+      "flare_denied": "<red>The flare did not work: {reason}.",
+      "looted": "{drop.name}<reset> <gray>has been fully looted.",
+      "expired": "{drop.name}<reset> <gray>has expired.",
+      "departed": "{drop.name}<reset> <gray>is no longer available.",
+      "cancelled_before_arrival": "{drop.name}<reset> <gray>was called off before arrival."
     },
     "phase": {
       "scheduled": {
         "label": "Scheduled",
-        "discord": "Cargo scheduled."
+        "discord": "Cargo scheduled.",
+        "hint": "<gray>Scheduled"
       },
       "announced": {
         "label": "Announced",
-        "discord": "Cargo falls soon."
+        "discord": "Cargo falls soon.",
+        "hint": "<yellow>Arrives in {phase.left}"
       },
       "falling": {
         "label": "Falling",
-        "discord": "Cargo is falling!"
+        "discord": "Cargo is falling!",
+        "hint": "<yellow>Descending · {phase.left}"
       },
       "landed": {
         "label": "Locked",
-        "discord": "Cargo landed, the lock is still closed."
+        "hint": "<gold>Unlocks in {phase.left}",
+        "ready": "<green>Right-click to open",
+        "guarded": "<gold>Defeat the guards to unlock",
+        "discord": "Cargo is on the ground."
       },
       "opening": {
         "label": "Opening",
-        "discord": "Cargo is being opened."
+        "discord": "Cargo is being opened.",
+        "hint": "<yellow>Being opened"
       },
       "revealing": {
         "label": "Revealing",
-        "discord": "Cargo is open, loot is appearing."
+        "discord": "Cargo is open, loot is appearing.",
+        "hint": "<aqua>Loot is appearing"
       },
       "open": {
         "label": "Open",
-        "discord": "All loot revealed."
+        "discord": "All loot revealed.",
+        "hint": "<green>Open <gray>· <white>Closes in {phase.left}"
       },
       "ended": {
         "label": "Finished",
-        "discord": "Drop finished: {reason}."
+        "discord": "Drop finished: {reason}.",
+        "hint": "<gray>Finished"
+      }
+    }
+  },
+  "lang/ru.yml": {
+    "config-version": 1,
+    "manna": {
+      "announce": "{drop.name}<reset> <gray>прибудет в район <white>{area}<gray> через <white>{phase.left}<gray>.",
+      "announce_precise": "{drop.name}<reset> <gray>прибудет в точку <white>{x} {z}<gray> ({world}) через <white>{phase.left}<gray>.",
+      "countdown": "{drop.name}<reset> <gray>прибудет через <white>30 секунд<gray>.",
+      "countdown_bar": "{drop.name}<reset> <gray>· <white>{area} <gray>· <yellow>{phase.left}",
+      "landed_title": "{drop.name}",
+      "landed_subtitle": "<gray>Груз приземлился неподалёку.",
+      "opened": "<yellow>{opener} <gray>открыл груз {drop.name}<reset><gray>. Добыча начинает появляться.",
+      "rare_item": "{drop.name}<reset> <gray>показал редкую добычу: <white>{item.name} ×{item.amount}<gray>.",
+      "flare_used": "<red>{player} <gray>вызвал груз сигнальной ракетой.",
+      "flare_denied": "<red>Сигнальная ракета не сработала: {reason}.",
+      "looted": "{drop.name}<reset> <gray>полностью разобрали.",
+      "expired": "{drop.name}<reset> <gray>исчез: время вышло.",
+      "departed": "{drop.name}<reset> <gray>больше недоступен.",
+      "cancelled_before_arrival": "{drop.name}<reset> <gray>отменён до прибытия."
+    },
+    "phase": {
+      "scheduled": {
+        "label": "Запланирован",
+        "hint": "<gray>Запланирован"
+      },
+      "announced": {
+        "label": "Объявлен",
+        "hint": "<yellow>Прибытие через {phase.left}"
+      },
+      "falling": {
+        "label": "Падает",
+        "hint": "<yellow>Снижается · {phase.left}"
+      },
+      "landed": {
+        "label": "Заперт",
+        "hint": "<gold>Откроется через {phase.left}",
+        "ready": "<green>ПКМ, чтобы открыть",
+        "guarded": "<gold>Победи охрану, чтобы открыть"
+      },
+      "opening": {
+        "label": "Открывается",
+        "hint": "<yellow>Открывается"
+      },
+      "revealing": {
+        "label": "Появляется добыча",
+        "hint": "<aqua>Появляется добыча"
+      },
+      "open": {
+        "label": "Открыт",
+        "hint": "<green>Открыт <gray>· <white>Закроется через {phase.left}"
+      },
+      "ended": {
+        "label": "Завершён",
+        "hint": "<gray>Завершён"
       }
     }
   }

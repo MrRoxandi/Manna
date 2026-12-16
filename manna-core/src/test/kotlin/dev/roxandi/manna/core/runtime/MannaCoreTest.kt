@@ -32,6 +32,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Location
 import org.bukkit.entity.Item
 import org.bukkit.event.world.ChunkUnloadEvent
@@ -46,6 +47,7 @@ import org.mockbukkit.mockbukkit.plugin.PluginMock
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class MannaCoreTest {
     @TempDir
@@ -247,13 +249,11 @@ class MannaCoreTest {
     @Tag("R-COND-02")
     @Tag("R-DESP-01")
     @Tag("S-11")
-    fun `a storm drop spawns only in a thunderstorm and leaves when it is over`() {
+    fun `a storm drop starts in thunder and stays after the weather clears with one player`() {
         val world = server.addSimpleWorld("world")
         val core = core(EXAMPLES_COMPILED.snapshot!!)
         core.start(emptyList(), emptyMap())
-        // The template ends a drop with fewer than two players online (`server_empty`).
         server.addPlayer("Steve")
-        server.addPlayer("Alex")
 
         core.spawn(request("storm"))
         core.manager.size shouldBe 0
@@ -265,9 +265,54 @@ class MannaCoreTest {
         core.checks.check(drop.id)
         drop.state.isEnded shouldBe false
 
+        clock.advance(30.seconds)
+        core.manager.wake(drop.id)
+        drop.state.phase shouldBe DropPhase.LANDED
+
         world.isThundering = false
         core.checks.check(drop.id)
-        drop.state.endReason?.key shouldBe "despawn:storm_over"
+        drop.state.isEnded shouldBe false
+
+        clock.advance(20.seconds)
+        core.manager.wake(drop.id)
+        drop.state.unlocked shouldBe true
+    }
+
+    @Test
+    @Tag("R-COND-02")
+    @Tag("R-DESP-01")
+    fun `an immediate forced storm drop stays available in clear weather`() {
+        server.addSimpleWorld("world")
+        val core = core(EXAMPLES_COMPILED.snapshot!!)
+        core.start(emptyList(), emptyMap())
+        server.addPlayer("Steve")
+
+        core.start(request("storm"), at = point, force = true, now = true)
+        val drop = core.manager.drops.single()
+        core.checks.check(drop.id)
+        drop.state.phase shouldBe DropPhase.LANDED
+    }
+
+    @Test
+    @Tag("R-NTF-01")
+    @Tag("R-DROP-10")
+    fun `an unclaimed stock crate tells players that it expired`() {
+        server.addSimpleWorld("world")
+        val core = core(EXAMPLES_COMPILED.snapshot!!)
+        core.start(emptyList(), emptyMap())
+        val player = server.addPlayer("Steve")
+        core.start(request("storm"), at = point, force = true, now = true)
+        val drop = core.manager.drops.single()
+
+        clock.advance(10.minutes)
+        core.manager.wake(drop.id)
+
+        drop.state.endReason?.key shouldBe "expired"
+        val messages =
+            generateSequence { player.nextComponentMessage() }
+                .map(PlainTextComponentSerializer.plainText()::serialize)
+                .toList()
+        messages shouldContain "Storm cargo has expired."
     }
 
     @Test

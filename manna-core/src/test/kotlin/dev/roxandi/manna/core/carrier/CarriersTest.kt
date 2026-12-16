@@ -8,10 +8,13 @@ import dev.roxandi.manna.api.provider.CarrierType
 import dev.roxandi.manna.api.provider.VisualProvider
 import dev.roxandi.manna.core.EXAMPLES_COMPILED
 import dev.roxandi.manna.core.RecordingLogger
+import dev.roxandi.manna.core.action.Lang
 import dev.roxandi.manna.core.runtime.ActiveDrop
+import dev.roxandi.manna.core.runtime.DropText
 import dev.roxandi.manna.core.runtime.SnapshotCatalog
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.engine.carrier.FallPath
+import dev.roxandi.manna.engine.content.MannaCategories
 import dev.roxandi.manna.engine.domain.CarrierKind
 import dev.roxandi.manna.engine.domain.DropType
 import dev.roxandi.manna.engine.domain.VisualKind
@@ -198,7 +201,10 @@ class CarriersTest {
 
     @Test
     @Tag("R-CAR-06")
-    fun `the hologram follows the phase`() {
+    fun `the hologram distinguishes locked ready opening revealing and open`() {
+        val lang = Lang(EXAMPLES_COMPILED.snapshot!!.trees[MannaCategories.LANG].orEmpty(), "en") { error(it) }
+        carriers =
+            Carriers(server, fake, clock, RecordingLogger(), isActive = { it in active }, text = lang::find)
         val drop = drop()
         drop.enter(DropPhase.FALLING, Intent.SpawnCarrier)
         server.entities.filterIsInstance<TextDisplay>().shouldBeEmpty()
@@ -207,16 +213,51 @@ class CarriersTest {
         val hologram = server.entities.filterIsInstance<TextDisplay>().single()
         hologram.billboard shouldBe org.bukkit.entity.Display.Billboard.CENTER
         hologram.isSeeThrough shouldBe false
-        plain(hologram) shouldContain "Legendary cargo"
-        plain(hologram) shouldContain "landed 01:00"
+        hologram.isShadowed shouldBe true
+        plain(hologram).lines().first() shouldBe "Legendary cargo"
+        plain(hologram) shouldContain "01:00"
 
-        drop.enter(DropPhase.OPENING)
-        plain(hologram) shouldContain "opening"
-
-        // Once a second the time left is drawn again.
+        // A countdown redraw does not replace the display.
         clock.advance(30.seconds)
         carriers.visuals(20)
         plain(hologram) shouldContain "00:30"
+        server.entities.filterIsInstance<TextDisplay>().single() shouldBe hologram
+
+        plain(hologram) shouldContain "Unlocks in 00:30"
+        drop.state = drop.state.copy(unlocked = true)
+        carriers.apply(drop, listOf(Intent.FireEvent("unlock")))
+        plain(hologram) shouldContain "Right-click to open"
+        drop.enter(DropPhase.OPENING)
+        plain(hologram) shouldContain "Being opened"
+        drop.enter(DropPhase.REVEALING)
+        plain(hologram) shouldContain "Loot is appearing"
+        drop.enter(DropPhase.OPEN)
+        plain(hologram) shouldContain "Closes in 00:30"
+    }
+
+    @Test
+    @Tag("R-CAR-06")
+    fun `a guarded crate displays the server language and no lock countdown`() {
+        val lang = Lang(EXAMPLES_COMPILED.snapshot!!.trees[MannaCategories.LANG].orEmpty(), "ru") { error(it) }
+        carriers =
+            Carriers(server, fake, clock, RecordingLogger(), isActive = { it in active }, text = lang::find)
+        val type = type()
+        val guarded = type.phases.copy(landed = type.phases.landed.copy(lockUntilGuardsDead = true))
+        val drop = drop(type = type.copy(phases = guarded))
+        drop.enter(DropPhase.FALLING, Intent.SpawnCarrier)
+        drop.enter(DropPhase.LANDED, Intent.Land)
+
+        val message = plain(server.entities.filterIsInstance<TextDisplay>().single())
+        message shouldContain "Победи охрану"
+        message.contains("01:00") shouldBe false
+    }
+
+    @Test
+    @Tag("R-CAR-06")
+    fun `custom holograms can still format the original phase and clock placeholders`() {
+        val drop = drop(phase = DropPhase.LANDED)
+        val rendered = DropText.render("{phase.label} {phase.left}", drop, clock.nowMillis)
+        PlainTextComponentSerializer.plainText().serialize(rendered) shouldBe "landed 01:00"
     }
 
     @Test

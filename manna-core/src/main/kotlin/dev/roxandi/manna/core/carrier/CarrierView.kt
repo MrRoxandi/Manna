@@ -125,6 +125,7 @@ internal class CarrierView(
                 it.text(text)
                 it.billboard = Display.Billboard.CENTER
                 it.isSeeThrough = false
+                it.isShadowed = true
             }
     }
 
