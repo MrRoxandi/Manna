@@ -24,7 +24,10 @@ internal object DropText {
         label: (DropPhase) -> String = { it.key },
         text: (String) -> String? = { null },
     ): Component {
-        val left = drop.state.deadline?.let { clockText((it - now).coerceAtLeast(0)) }.orEmpty()
+        val left =
+            drop.state.deadline
+                ?.let { clockText((it - now).coerceAtLeast(0)) }
+                .orEmpty()
         val values =
             mapOf(
                 "drop.id" to drop.id.value,
