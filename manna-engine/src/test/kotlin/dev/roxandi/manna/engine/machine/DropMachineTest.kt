@@ -136,6 +136,10 @@ class DropMachineTest {
         run.step(DropInput.ContainerOpened("Steve", 1))
         run.state.phase shouldBe DropPhase.OPEN
 
+        run.intents
+            .filterIsInstance<Intent.PhaseChanged>()
+            .map { it.phase } shouldContainExactly listOf(DropPhase.LANDED, DropPhase.REVEALING, DropPhase.OPEN)
+
         val names = run.fired.map { it.event }
         names shouldNotContain "announce"
         names shouldNotContain "countdown"

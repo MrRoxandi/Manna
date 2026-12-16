@@ -56,6 +56,7 @@ public final class dev/roxandi/manna/api/EndReason$Companion {
 	public final fun getEXPIRED-tAPQiQE ()Ljava/lang/String;
 	public final fun getLOOTED-tAPQiQE ()Ljava/lang/String;
 	public final fun getSERVER_STOP-tAPQiQE ()Ljava/lang/String;
+	public final fun of-oEl4wFY (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public abstract interface class dev/roxandi/manna/api/MannaService {
@@ -128,24 +129,183 @@ public abstract interface class dev/roxandi/manna/api/addon/MannaVocabulary {
 	public abstract fun remove (Ldev/roxandi/manna/api/addon/MannaExtension;)V
 }
 
+public final class dev/roxandi/manna/api/event/DropEventSnapshot {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDD)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()D
+	public final fun component6 ()D
+	public final fun component7 ()D
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDD)Ldev/roxandi/manna/api/event/DropEventSnapshot;
+	public static synthetic fun copy$default (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDILjava/lang/Object;)Ldev/roxandi/manna/api/event/DropEventSnapshot;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getTier ()Ljava/lang/String;
+	public final fun getTypeId ()Ljava/lang/String;
+	public final fun getWorld ()Ljava/lang/String;
+	public final fun getX ()D
+	public final fun getY ()D
+	public final fun getZ ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/event/DropLootSnapshot {
+	public fun <init> (IILjava/lang/String;ILjava/lang/String;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (IILjava/lang/String;ILjava/lang/String;)Ldev/roxandi/manna/api/event/DropLootSnapshot;
+	public static synthetic fun copy$default (Ldev/roxandi/manna/api/event/DropLootSnapshot;IILjava/lang/String;ILjava/lang/String;ILjava/lang/Object;)Ldev/roxandi/manna/api/event/DropLootSnapshot;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAmount ()I
+	public final fun getIndex ()I
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getRarity ()Ljava/lang/String;
+	public final fun getSlot ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class dev/roxandi/manna/api/event/MannaCancellableDropEvent : dev/roxandi/manna/api/event/MannaDropEvent, org/bukkit/event/Cancellable {
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;)V
+	public final fun isCancelled ()Z
+	public final fun setCancelled (Z)V
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropAnomalyEvent : dev/roxandi/manna/api/event/MannaDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropAnomalyEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getDetails ()Ljava/lang/String;
+	public final fun getFlag ()Ljava/lang/String;
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getPlayerName ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropAnomalyEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropCountdownEvent : dev/roxandi/manna/api/event/MannaDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropCountdownEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;JJ)V
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getRemainingMillis ()J
+	public final fun getThresholdMillis ()J
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropCountdownEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropCreateEvent : dev/roxandi/manna/api/event/MannaCancellableDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropCreateEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ljava/lang/String;)V
+	public final fun getCaller ()Ljava/lang/String;
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropCreateEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropCreatedEvent : dev/roxandi/manna/api/event/MannaDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropCreatedEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ljava/lang/String;)V
+	public final fun getCaller ()Ljava/lang/String;
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropCreatedEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
 public final class dev/roxandi/manna/api/event/MannaDropEndEvent : org/bukkit/event/Event {
 	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropEndEvent$Companion;
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public final fun getDropKey ()Ljava/lang/String;
 	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
 	public final fun getReason-tAPQiQE ()Ljava/lang/String;
+	public final fun getReasonKey ()Ljava/lang/String;
 	public final fun getTypeId-3CSmqMs ()Ljava/lang/String;
+	public final fun getTypeKey ()Ljava/lang/String;
 }
 
 public final class dev/roxandi/manna/api/event/MannaDropEndEvent$Companion {
 	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 }
 
+public abstract class dev/roxandi/manna/api/event/MannaDropEvent : org/bukkit/event/Event {
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;)V
+	public final fun getDrop ()Ldev/roxandi/manna/api/event/DropEventSnapshot;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropNearbyDeathEvent : dev/roxandi/manna/api/event/MannaDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropNearbyDeathEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ljava/lang/String;Ljava/lang/String;)V
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getKillerName ()Ljava/lang/String;
+	public final fun getPlayerName ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropNearbyDeathEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropOpenAttemptEvent : dev/roxandi/manna/api/event/MannaCancellableDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropOpenAttemptEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ljava/util/UUID;Ljava/lang/String;)V
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getPlayerId ()Ljava/util/UUID;
+	public final fun getPlayerName ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropOpenAttemptEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropOpeningEvent : dev/roxandi/manna/api/event/MannaDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropOpeningEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ldev/roxandi/manna/api/event/MannaDropOpeningEvent$Phase;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;)V
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getPercent ()Ljava/lang/Integer;
+	public final fun getPhase ()Ldev/roxandi/manna/api/event/MannaDropOpeningEvent$Phase;
+	public final fun getPlayerName ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropOpeningEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropOpeningEvent$Phase : java/lang/Enum {
+	public static final field INTERRUPTED Ldev/roxandi/manna/api/event/MannaDropOpeningEvent$Phase;
+	public static final field OPENED Ldev/roxandi/manna/api/event/MannaDropOpeningEvent$Phase;
+	public static final field PROGRESS Ldev/roxandi/manna/api/event/MannaDropOpeningEvent$Phase;
+	public static final field STARTED Ldev/roxandi/manna/api/event/MannaDropOpeningEvent$Phase;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/roxandi/manna/api/event/MannaDropOpeningEvent$Phase;
+	public static fun values ()[Ldev/roxandi/manna/api/event/MannaDropOpeningEvent$Phase;
+}
+
 public final class dev/roxandi/manna/api/event/MannaDropPhaseEvent : org/bukkit/event/Event {
 	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropPhaseEvent$Companion;
 	public synthetic fun <init> (Ljava/lang/String;Ldev/roxandi/manna/api/Phase;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public final fun getDropKey ()Ljava/lang/String;
 	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
 	public final fun getPhase ()Ldev/roxandi/manna/api/Phase;
@@ -155,14 +315,30 @@ public final class dev/roxandi/manna/api/event/MannaDropPhaseEvent$Companion {
 	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 }
 
+public final class dev/roxandi/manna/api/event/MannaDropProximityEvent : dev/roxandi/manna/api/event/MannaDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropProximityEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ljava/lang/String;IZ)V
+	public final fun getEntering ()Z
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getPlayerName ()Ljava/lang/String;
+	public final fun getRadius ()I
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropProximityEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
 public final class dev/roxandi/manna/api/event/MannaDropScheduleEvent : org/bukkit/event/Event, org/bukkit/event/Cancellable {
 	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropScheduleEvent$Companion;
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCaller ()Ljava/lang/String;
 	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public final fun getDropKey ()Ljava/lang/String;
 	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
 	public final fun getTypeId-3CSmqMs ()Ljava/lang/String;
+	public final fun getTypeKey ()Ljava/lang/String;
 	public fun isCancelled ()Z
 	public fun setCancelled (Z)V
 }
@@ -175,10 +351,12 @@ public final class dev/roxandi/manna/api/event/MannaDropSpawnEvent : org/bukkit/
 	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropSpawnEvent$Companion;
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lorg/bukkit/Location;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public final fun getDropKey ()Ljava/lang/String;
 	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
 	public final fun getLocation ()Lorg/bukkit/Location;
 	public final fun getTypeId-3CSmqMs ()Ljava/lang/String;
+	public final fun getTypeKey ()Ljava/lang/String;
 	public fun isCancelled ()Z
 	public fun setCancelled (Z)V
 }
@@ -187,11 +365,48 @@ public final class dev/roxandi/manna/api/event/MannaDropSpawnEvent$Companion {
 	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 }
 
+public final class dev/roxandi/manna/api/event/MannaDropUnlockedEvent : dev/roxandi/manna/api/event/MannaDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaDropUnlockedEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;)V
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaDropUnlockedEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaFlareUsedEvent : dev/roxandi/manna/api/event/MannaDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaFlareUsedEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ljava/lang/String;)V
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getPlayerName ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/event/MannaFlareUsedEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaLootDeniedEvent : dev/roxandi/manna/api/event/MannaDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaLootDeniedEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ljava/lang/String;Ljava/lang/String;)V
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getPlayerName ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/event/MannaLootDeniedEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
 public final class dev/roxandi/manna/api/event/MannaLootRevealEvent : org/bukkit/event/Event {
 	public static final field Companion Ldev/roxandi/manna/api/event/MannaLootRevealEvent$Companion;
 	public synthetic fun <init> (Ljava/lang/String;ILjava/lang/String;ILdev/roxandi/manna/api/Rarity;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAmount ()I
 	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public final fun getDropKey ()Ljava/lang/String;
 	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
 	public final fun getItemName ()Ljava/lang/String;
@@ -207,10 +422,12 @@ public final class dev/roxandi/manna/api/event/MannaLootRollEvent : org/bukkit/e
 	public static final field Companion Ldev/roxandi/manna/api/event/MannaLootRollEvent$Companion;
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public final fun getDropKey ()Ljava/lang/String;
 	public final fun getEntryCount ()I
 	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
 	public final fun getTypeId-3CSmqMs ()Ljava/lang/String;
+	public final fun getTypeKey ()Ljava/lang/String;
 }
 
 public final class dev/roxandi/manna/api/event/MannaLootRollEvent$Companion {
@@ -222,6 +439,7 @@ public final class dev/roxandi/manna/api/event/MannaLootTakeEvent : org/bukkit/e
 	public synthetic fun <init> (Ljava/lang/String;Lorg/bukkit/entity/Player;ILjava/lang/String;ILdev/roxandi/manna/api/Rarity;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAmount ()I
 	public final fun getDropId-9zygxx8 ()Ljava/lang/String;
+	public final fun getDropKey ()Ljava/lang/String;
 	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
 	public final fun getItemName ()Ljava/lang/String;
@@ -233,6 +451,20 @@ public final class dev/roxandi/manna/api/event/MannaLootTakeEvent : org/bukkit/e
 }
 
 public final class dev/roxandi/manna/api/event/MannaLootTakeEvent$Companion {
+	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+}
+
+public final class dev/roxandi/manna/api/event/MannaLootTakenEvent : dev/roxandi/manna/api/event/MannaDropEvent {
+	public static final field Companion Ldev/roxandi/manna/api/event/MannaLootTakenEvent$Companion;
+	public fun <init> (Ldev/roxandi/manna/api/event/DropEventSnapshot;Ljava/util/UUID;Ljava/lang/String;Ldev/roxandi/manna/api/event/DropLootSnapshot;)V
+	public static final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
+	public fun getHandlers ()Lorg/bukkit/event/HandlerList;
+	public final fun getLoot ()Ldev/roxandi/manna/api/event/DropLootSnapshot;
+	public final fun getPlayerId ()Ljava/util/UUID;
+	public final fun getPlayerName ()Ljava/lang/String;
+}
+
+public final class dev/roxandi/manna/api/event/MannaLootTakenEvent$Companion {
 	public final fun getHandlerList ()Lorg/bukkit/event/HandlerList;
 }
 

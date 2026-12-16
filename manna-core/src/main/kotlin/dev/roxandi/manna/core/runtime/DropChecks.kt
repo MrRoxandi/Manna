@@ -4,6 +4,7 @@
 package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.event.MannaDropNearbyDeathEvent
 import dev.roxandi.manna.engine.despawn.DespawnCheck
 import dev.roxandi.manna.engine.despawn.DespawnEvaluator
 import dev.roxandi.manna.engine.despawn.DespawnWatch
@@ -12,6 +13,7 @@ import dev.roxandi.quill.core.Clock
 import org.bukkit.Server
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
+import org.bukkit.event.entity.PlayerDeathEvent
 import org.bukkit.event.world.ChunkUnloadEvent
 import kotlin.math.floor
 
@@ -26,6 +28,7 @@ internal class DropChecks(
     private val clock: Clock,
     private val sample: () -> List<PlayerFact>?,
     private val global: (() -> Unit) -> Unit,
+    private val events: PaperDropEvents? = null,
     private val condition: (String, ActiveDrop) -> Boolean = { _, _ -> false },
 ) : Listener {
     private val watches = HashMap<DropId, DespawnWatch>()
@@ -52,6 +55,7 @@ internal class DropChecks(
             )
         val result = DespawnEvaluator.evaluate(drop.type.despawn, check, watches[id]) { condition(it, drop) }
         watches[id] = result.watch
+        if (result.reason == null && manager.find(id) === drop) events?.proximity(drop, distances)
         result.reason?.let {
             watches -= id
             manager.stop(id, it)
@@ -72,6 +76,27 @@ internal class DropChecks(
                     (floor(it.point.x).toInt() shr CHUNK_SHIFT) == x &&
                         (floor(it.point.z).toInt() shr CHUNK_SHIFT) == z
                 }.forEach { manager.input(it.id, DropInput.ChunkUnloaded(clock.nowMillis)) }
+        }
+    }
+
+    @EventHandler
+    fun onNearbyDeath(event: PlayerDeathEvent) {
+        val dispatcher = events ?: return
+        if (MannaDropNearbyDeathEvent.getHandlerList().registeredListeners.isEmpty()) return
+        val location = event.entity.location
+        val world = location.world.name
+        val player = event.entity.name
+        val killer = event.entity.killer?.name
+        val x = location.x
+        val y = location.y
+        val z = location.z
+        global {
+            manager.drops
+                .filter { drop ->
+                    val point = drop.point
+                    point.world == world &&
+                        distance(point.x - x, point.y - y, point.z - z) <= PaperDropEvents.NEAR_RADIUS
+                }.forEach { dispatcher.nearbyDeath(it, player, killer) }
         }
     }
 

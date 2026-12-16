@@ -11,9 +11,11 @@ import dev.roxandi.manna.api.Rarity
 import io.kotest.matchers.shouldBe
 import org.bukkit.Location
 import org.bukkit.event.Cancellable
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.mockbukkit.mockbukkit.MockBukkit
+import java.util.UUID
 
 class DropEventTest {
     private val drop = DropId("k3")
@@ -111,6 +113,42 @@ class DropEventTest {
         event.reason shouldBe EndReason.despawn("idle")
         Cancellable::class.java.isInstance(event) shouldBe false
         event.getHandlers() shouldBe MannaDropEndEvent.getHandlerList()
+    }
+
+    @Test
+    @Tag("R-DROP-01")
+    fun `snapshot events have independent Bukkit handler lists and only attempts are cancellable`() {
+        val snapshot = DropEventSnapshot("k3", "common", "common", "world", 10.0, 70.0, -20.0)
+        val uuid = UUID.fromString("12345678-1234-1234-1234-123456789abc")
+        val item = DropLootSnapshot(4, 12, "Diamond", 3, "rare")
+        val events =
+            listOf(
+                MannaDropCreateEvent(snapshot, "command:Steve"),
+                MannaDropCreatedEvent(snapshot, "command:Steve"),
+                MannaDropOpenAttemptEvent(snapshot, uuid, "Steve"),
+                MannaDropOpeningEvent(snapshot, MannaDropOpeningEvent.Phase.PROGRESS, "Steve", 50, null),
+                MannaLootTakenEvent(snapshot, uuid, "Steve", item),
+                MannaLootDeniedEvent(snapshot, "Steve", "rate"),
+                MannaDropProximityEvent(snapshot, "Steve", 32, true),
+                MannaDropNearbyDeathEvent(snapshot, "Steve", null),
+                MannaFlareUsedEvent(snapshot, "Steve"),
+                MannaDropUnlockedEvent(snapshot),
+                MannaDropCountdownEvent(snapshot, 30_000, 29_950),
+                MannaDropAnomalyEvent(snapshot, "Steve", "fast", "repeated fast attempts"),
+            )
+        events.forEach { event ->
+            event.drop shouldBe snapshot
+            event.isAsynchronous shouldBe false
+            event.javaClass.getMethod("getHandlerList").invoke(null) shouldBe event.handlers
+        }
+        events.map { it.handlers }.distinct().size shouldBe events.size
+        val attempts = events.filterIsInstance<Cancellable>()
+        attempts.size shouldBe 2
+        attempts.forEach {
+            it.isCancelled shouldBe false
+            it.isCancelled = true
+            it.isCancelled shouldBe true
+        }
     }
 
     @Test

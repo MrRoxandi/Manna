@@ -19,6 +19,12 @@ public class MannaLootRollEvent(
     public val typeId: DropTypeId,
     public val entryCount: Int,
 ) : Event() {
+    /** Drop identity as a plain string for Java listeners. */
+    public val dropKey: String get() = dropId.value
+
+    /** Drop type identity as a plain string for Java listeners. */
+    public val typeKey: String get() = typeId.value
+
     override fun getHandlers(): HandlerList = HANDLERS
 
     /** Bukkit plumbing: the shared handler list of this event. */

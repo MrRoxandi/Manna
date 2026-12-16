@@ -199,6 +199,7 @@ internal class DropManager(
     private val hooks: DropHooks = object : DropHooks {},
     /** The single writer check: every entry point that changes a drop must be on the coordinator thread. */
     private val owner: () -> Boolean = { true },
+    private val events: PaperDropEvents? = null,
 ) {
     private val carried = HashMap<String, MutableList<Carried>>()
 
@@ -242,7 +243,13 @@ internal class DropManager(
                 caller = caller,
                 state = DropMachine.initial(id.value, now),
             )
-        return if (pay()) activate(drop, now) else CreateResult.Refused("payment failed")
+        val blocked =
+            if (events?.createAllowed(drop) == false) "cancelled by an addon" else refusal(type, now)
+        return when {
+            blocked != null -> CreateResult.Refused(blocked)
+            !pay() -> CreateResult.Refused("payment failed")
+            else -> activate(drop, now)
+        }
     }
 
     private fun activate(
@@ -253,7 +260,8 @@ internal class DropManager(
         active[id] = drop
         checks?.add(id)
         hooks.stats(DailyStats(day(now), drop.type.id, spawned = 1))
-        step(drop, DropInput.Wake(now))
+        events?.created(drop)
+        if (active[id] === drop) step(drop, DropInput.Wake(now))
         return CreateResult.Created(drop)
     }
 
@@ -408,8 +416,18 @@ internal class DropManager(
         input: DropInput,
     ): StepResult {
         requireOwner()
-        val before = drop.state.phase
-        val result = rollIfLanding(drop, input)
+        val previous = drop.state
+        val before = previous.phase
+        val hadLoot = drop.loot != null
+        val planned = DropMachine.step(previous, input, drop.context)
+        val veto = Intent.SpawnCarrier in planned.intents && events?.carrierAllowed(drop) == false
+        if (drop.state !== previous) return StepResult(drop.state, emptyList(), null, emptyList())
+        val result =
+            if (veto) {
+                DropMachine.step(previous, DropInput.Command(stop = true, reason = null, at = input.at), drop.context)
+            } else {
+                rollIfLanding(drop, input, planned)
+            }
         drop.state = result.state
         applier.apply(drop, result.intents)
         trace?.invoke(drop, input, result)
@@ -425,6 +443,8 @@ internal class DropManager(
                 result.state.phase != before || result.intents.any { it is Intent.Persist && it.dirty }
             if (urgent) store.saveNow(drop.stored(now)) else store.save(drop.stored(now))
         }
+        if (!hadLoot && drop.loot != null) events?.rolled(drop)
+        events?.accepted(drop, result.intents)
         return result
     }
 
@@ -433,8 +453,8 @@ internal class DropManager(
     private fun rollIfLanding(
         drop: ActiveDrop,
         input: DropInput,
+        result: StepResult,
     ): StepResult {
-        val result = DropMachine.step(drop.state, input, drop.context)
         val lands = drop.state.phase < DropPhase.LANDED && result.state.phase in DropPhase.LANDED..DropPhase.OPEN
         if (drop.loot != null || !lands) return result
         val rolled = preparer.roll(drop.type, drop.seed, drop.point) { hooks.condition(drop, it) }

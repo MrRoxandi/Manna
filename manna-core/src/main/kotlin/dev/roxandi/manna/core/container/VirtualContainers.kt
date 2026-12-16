@@ -9,6 +9,7 @@ import dev.roxandi.manna.core.protection.Protections
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.DropText
 import dev.roxandi.manna.core.runtime.IntentApplier
+import dev.roxandi.manna.core.runtime.PaperDropEvents
 import dev.roxandi.manna.core.storage.AuditRow
 import dev.roxandi.manna.core.storage.DropPoint
 import dev.roxandi.manna.core.storage.Taken
@@ -141,6 +142,7 @@ internal class VirtualContainers(
     private val protections: Protections = Protections(),
     private val items: ItemResolver = ItemResolver(),
     private val rewards: RewardRunner,
+    private val events: PaperDropEvents? = null,
 ) : IntentApplier,
     Listener {
     private val views = ConcurrentHashMap<DropId, ConcurrentHashMap<UUID, DropHolder>>()
@@ -425,6 +427,8 @@ internal class VirtualContainers(
         if (refused != null) {
             host.audit(AuditRow(drop.id.value, name, "deny", "slot $slot: $refused", now))
             anomalies.denied(drop.id, name, now)
+        } else if (!allowedByAddon(drop, player, name, slot, index)) {
+            return
         }
         val result =
             host.input(
@@ -434,6 +438,36 @@ internal class VirtualContainers(
         if (result.intents.any { it is Intent.AllowTake && it.player == name && it.slot == slot }) {
             limiter.record(name, now)
             anomalies.take(drop.id, name, now - shown, now)
+        }
+    }
+
+    private fun allowedByAddon(
+        drop: ActiveDrop,
+        player: UUID,
+        name: String,
+        slot: Int,
+        index: Int,
+    ): Boolean {
+        val dispatcher = events ?: return true
+        val viewer = server.getPlayerExact(name)?.takeIf { it.uniqueId == player }
+        val item = drop.loot?.items?.getOrNull(index)
+        return when {
+            viewer == null || item == null -> {
+                false
+            }
+
+            !dispatcher.takeAllowed(drop, viewer, slot, item) -> {
+                refuse(name)
+                false
+            }
+
+            else -> {
+                host.drop(drop.id) === drop && !drop.state.isEnded &&
+                    drop.state.revealedSlots[slot]
+                        ?.step
+                        ?.itemIndex == index &&
+                    index !in drop.takenBy && drop.reservedBy(index) == null
+            }
         }
     }
 
@@ -507,6 +541,7 @@ internal class VirtualContainers(
         item: LootItem,
         stack: ItemStack,
     ) {
+        val recipient = viewer.uniqueId
         host.forPlayer(
             viewer,
             retired = { host.onCoordinator { confirm(drop, index, token, name, delivered = false) } },
@@ -514,7 +549,7 @@ internal class VirtualContainers(
             views[drop.id]?.get(viewer.uniqueId)?.contents?.setItem(slot, null)
             if (item.reward != null) {
                 rewards.run(drop, viewer, item.reward)
-                host.onCoordinator { confirm(drop, index, token, name, delivered = true) }
+                host.onCoordinator { confirm(drop, index, token, name, delivered = true, player = recipient) }
                 return@forPlayer
             }
             val delivered =
@@ -524,7 +559,7 @@ internal class VirtualContainers(
                         host.audit(AuditRow(drop.id.value, name, "delivery_error", message, clock.nowMillis))
                     }
                 }
-            host.onCoordinator { confirm(drop, index, token, name, delivered) }
+            host.onCoordinator { confirm(drop, index, token, name, delivered, recipient) }
         }
     }
 
@@ -535,6 +570,7 @@ internal class VirtualContainers(
         token: String,
         name: String,
         delivered: Boolean,
+        player: UUID? = null,
     ) {
         if (!drop.confirm(index, token)) return
         if (!delivered) {
@@ -559,6 +595,10 @@ internal class VirtualContainers(
         )
         host.taken(drop.id)
         refresh(drop)
+        if (item != null && player != null) {
+            val step = drop.context.revealSteps.firstOrNull { it.itemIndex == index }
+            if (step != null) events?.taken(drop, player, name, step.slot, item)
+        }
     }
 
     private fun dropAtFeet(

@@ -11,6 +11,9 @@ All notable changes to Manna are documented here. The format follows
 - The wiki: installation, every content file, schedules, integrations, recipes and the add-on API. The pages live in `wiki/` and are published to the GitHub wiki.
 - Publishing of the plugin to Modrinth and Hangar from the release workflow, with a beta channel for `-beta.N` tags.
 
+- Paper events for addons, including cancellable creation, carrier spawning, opening and loot attempts, and
+  notifications for committed lifecycle steps and confirmed loot delivery.
+
 ### Changed
 
 - Every source file starts with the copyright and license identifier lines.

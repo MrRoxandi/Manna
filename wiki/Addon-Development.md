@@ -86,7 +86,43 @@ A complete working example with a test is in
 `registerSeasonProvider`, `registerPlaceholderQuery`, `announceRestart`, and the registries of containers, location,
 item, loot and mob providers.
 
-## Events
+## Paper events
 
-Manna fires Bukkit events you can listen to: `MannaDropScheduleEvent`, `MannaDropSpawnEvent`, `MannaDropPhaseEvent`,
-`MannaLootRollEvent`, `MannaLootRevealEvent`, `MannaLootTakeEvent` and `MannaDropEndEvent`.
+Register Bukkit listeners as usual. These events observe Manna's runtime and are independent of the YAML
+`on:` actions. Listeners that are only interested in the result should use the post-event rather than inferring
+success from an uncancelled attempt.
+
+| Event | When it fires | Cancellation |
+| --- | --- | --- |
+| `MannaDropScheduleEvent` | A schedule is about to create its drop. | Skip this firing, not the schedule's next firing. |
+| `MannaDropCreateEvent` | Any eligible creation, after Manna's checks and before activation or flare payment. | No drop is created, and no flare is charged or consumed. |
+| `MannaDropCreatedEvent` | The runtime activates a new drop. | — |
+| `MannaDropSpawnEvent` | A drop is about to show its carrier, possibly after its announcement. | The existing drop ends with `cancelled` without spawning its carrier. Flare payment or consumption may already have occurred. |
+| `MannaDropPhaseEvent` | The state machine enters a phase. A skipped phase is not reported. | — |
+| `MannaDropCountdownEvent` | A configured countdown mark fires. Includes the threshold and remaining milliseconds. | — |
+| `MannaDropUnlockedEvent` | An existing lock is lifted. An already unlocked crate does not emit it. | — |
+| `MannaDropOpenAttemptEvent` | A player tries to start opening an eligible crate. | Do not start opening. |
+| `MannaDropOpeningEvent` | An opening starts, reaches a progress milestone, is interrupted, or completes. | — |
+| `MannaLootRollEvent` | Landing produces the drop's loot plan. | — |
+| `MannaLootRevealEvent` | One entry becomes available in the reveal plan. | — |
+| `MannaLootTakeEvent` | An eligible player attempts to take one entry. | Keep that entry in the drop; no loot is transferred. |
+| `MannaLootTakenEvent` | Delivery of a loot entry has been confirmed. Contains the recipient UUID and the loot snapshot. | — |
+| `MannaLootDeniedEvent` | Manna rejects a take through the drop machine. | — |
+| `MannaDropProximityEvent` | Sampled positions show a player entering or leaving the 32-block radius. Observed only while a listener is registered; cleanup does not synthesize leaves. | — |
+| `MannaDropNearbyDeathEvent` | A player dies within 32 blocks of a drop. Observed only while a listener is registered. | — |
+| `MannaDropAnomalyEvent` | Manna detects a player activity anomaly. Includes the flag and details. | — |
+| `MannaFlareUsedEvent` | A flare is successfully consumed for a created drop. | — |
+| `MannaDropEndEvent` | The drop logically ends with its final reason. | — |
+
+These events run synchronously on Manna's coordinator: the main server thread on Paper and the global region
+on Folia. Keep listeners short, and do not block the coordinator or wait for another scheduler. On Folia, schedule
+player or world changes on the owning entity or region scheduler; holding a `Player` or `Location` from an event
+does not give the listener ownership of that entity or chunk. Use the event's identity and snapshot fields when
+you only need to read them. Java listeners can use `getDropKey()`, `getTypeKey()`, and `getReasonKey()` on the
+existing event classes that expose those values as Kotlin inline types.
+
+Restoring a drop after a restart or reload does not replay its past creation, carrier, roll, or reveal events.
+A pending delivery can still confirm after the logical end, especially on Folia. Handle
+`MannaLootTakenEvent` independently rather than depending on its order relative to `MannaDropEndEvent`.
+The take event reports a single entry, not a fully emptied crate; Manna does not expose a persistent per-player
+crate count or leaderboard through these events.

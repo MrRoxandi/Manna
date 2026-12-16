@@ -7,6 +7,7 @@ import dev.roxandi.manna.api.DropId
 import dev.roxandi.manna.core.carrier.Carriers
 import dev.roxandi.manna.core.runtime.ActiveDrop
 import dev.roxandi.manna.core.runtime.IntentApplier
+import dev.roxandi.manna.core.runtime.PaperDropEvents
 import dev.roxandi.manna.engine.domain.OpeningMode
 import dev.roxandi.manna.engine.machine.DropInput
 import dev.roxandi.manna.engine.machine.DropPhase
@@ -59,6 +60,7 @@ internal class Openings(
     private val server: Server,
     private val host: OpeningHost,
     private val clock: Clock,
+    private val events: PaperDropEvents? = null,
 ) : IntentApplier,
     Listener {
     private val bars = HashMap<Pair<DropId, String>, BossBar>()
@@ -115,8 +117,7 @@ internal class Openings(
         val id = (event.rightClicked as? Interaction)?.let(Carriers::dropOf)?.let(::DropId) ?: return
         event.isCancelled = true
         if (event.hand != EquipmentSlot.HAND) return
-        val name = event.player.name
-        host.onCoordinator { host.input(id, DropInput.ContainerOpened(name, clock.nowMillis)) }
+        click(id, event.player)
     }
 
     /** A click of [player] on the crate of the drop [id], by its entity or by its furniture. */
@@ -124,7 +125,18 @@ internal class Openings(
         id: DropId,
         player: Player,
     ) {
-        host.onCoordinator { host.input(id, DropInput.ContainerOpened(player.name, clock.nowMillis)) }
+        val name = player.name
+        val uuid = player.uniqueId
+        host.onCoordinator {
+            val drop = host.drop(id) ?: return@onCoordinator
+            val state = drop.state
+            if (state.phase == DropPhase.LANDED && state.unlocked && events?.openAllowed(drop, uuid, name) == false) {
+                return@onCoordinator
+            }
+            if (host.drop(id) === drop && drop.state === state) {
+                host.input(id, DropInput.ContainerOpened(name, clock.nowMillis))
+            }
+        }
     }
 
     // R-OPEN-03: any damage to a holder breaks the hold, cancelled or not.

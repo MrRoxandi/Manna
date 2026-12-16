@@ -341,6 +341,11 @@ public sealed interface Intent {
         public val percent: Int,
     ) : Intent
 
+    /** A committed transition may pass through multiple phases in a single step. */
+    public data class PhaseChanged(
+        public val phase: DropPhase,
+    ) : Intent
+
     /** Runs the `on:` handlers of [event]; [args] select the handlers written with the same arguments. */
     public data class FireEvent(
         public val event: String,
