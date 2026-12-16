@@ -181,6 +181,7 @@ class OpeningsTest {
         val drop = drop()
         click(alex)
         ticks(10)
+        alex.activeBossBars().single().progress() shouldBe 0.5f
         server.pluginManager.callEvent(
             EntityDamageEvent(
                 alex,
@@ -192,6 +193,9 @@ class OpeningsTest {
 
         drop.state.holds["Alex"] shouldBe 0L
         events.filter { it.startsWith("open_break") } shouldBe listOf("open_breakdamage")
+        alex.activeBossBars().shouldBeEmpty()
+        ticks(1)
+        alex.activeBossBars().single().progress() shouldBe 0.05f
     }
 
     @Test
@@ -204,9 +208,12 @@ class OpeningsTest {
         ticks(5)
         drop.state.holds["Alex"] shouldBe 500L
         events.count { it.startsWith("open_break") } shouldBe 1
+        alex.activeBossBars().shouldBeEmpty()
 
         stand(alex, 2.0)
-        ticks(10)
+        ticks(1)
+        alex.activeBossBars().single().progress() shouldBe 0.55f
+        ticks(9)
         (drop.state.phase >= DropPhase.REVEALING) shouldBe true
     }
 
