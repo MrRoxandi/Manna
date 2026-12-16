@@ -116,7 +116,7 @@ class DropActionsTest {
         world = server.addSimpleWorld("world")
         near = server.addPlayer("Steve").also { it.teleport(Location(world, 5.0, 64.0, 0.0)) }
         far = server.addPlayer("Alex").also { it.teleport(Location(world, 500.0, 64.0, 0.0)) }
-        bars = Bossbars(snapshot.notify, lang, TestPlayerDispatch(server))
+        bars = Bossbars(snapshot.notify, lang, TestPlayerDispatch(server), clock)
         compasses =
             Compasses(
                 object : CompassHost {
@@ -312,7 +312,7 @@ class DropActionsTest {
         )
         fire("opened", mapOf("opener" to "Alex"))
 
-        near.said() shouldBe listOf("Alex opened Common cargo.", "common-1 Alex")
+        near.said() shouldBe listOf("Alex opened Common cargo. Loot is starting to appear.", "common-1 Alex")
         far.said() shouldBe listOf("common-1 Alex")
     }
 
@@ -409,7 +409,7 @@ class DropActionsTest {
 
     @Test
     @Tag("R-NTF-03")
-    fun `a bossbar template shows to its audience until it is removed`() {
+    fun `a bossbar counts down in both its text and fill until it is removed`() {
         on(
             """
             announce:
@@ -421,11 +421,24 @@ class DropActionsTest {
         val drop = drop()
         fire("announce", drop = drop)
         near.activeBossBars() shouldHaveSize 1
-        PlainTextComponentSerializer.plainText().serialize(near.activeBossBars().single().name()) shouldContain "01:05"
+        val bar = near.activeBossBars().single()
+        val plain = PlainTextComponentSerializer.plainText()
+        plain.serialize(bar.name()) shouldContain "01:05"
+        bar.progress() shouldBe 1f
 
         clock.advance(kotlin.time.Duration.parse("10s"))
         bars.tick()
-        PlainTextComponentSerializer.plainText().serialize(near.activeBossBars().single().name()) shouldContain "00:55"
+        plain.serialize(bar.name()) shouldContain "00:55"
+        bar.progress() shouldBe 55f / 65f
+
+        clock.advance(kotlin.time.Duration.parse("60s"))
+        bars.tick()
+        plain.serialize(bar.name()) shouldContain "00:00"
+        bar.progress() shouldBe 0f
+
+        drop.state = drop.state.copy(deadline = null)
+        bars.tick()
+        bar.progress() shouldBe 1f
 
         fire("land", drop = drop)
         near.activeBossBars().shouldBeEmpty()
@@ -560,7 +573,7 @@ class DropActionsTest {
                 "world" to template("{style: notched_20}"),
                 "plain" to template("{style: progress, color: nothing}"),
             )
-        val bars = Bossbars(templates, lang, TestPlayerDispatch(server))
+        val bars = Bossbars(templates, lang, TestPlayerDispatch(server), clock)
         val drop = drop()
         val values =
             ActionValues(

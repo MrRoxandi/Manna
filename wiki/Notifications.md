@@ -5,10 +5,12 @@ and the others (see [[Events and Actions|Events-and-Actions]]); the text of mess
 
 | `type` | Keys |
 | --- | --- |
-| `bossbar` | `text`, `color`, `style` (`progress`, `notched_10`, ...), `progress` (a formula from 0 to 1, by default the share of the phase left), `audience` (`all`, `world`, `radius:N`) |
+| `bossbar` | `text`, `color`, `style` (`progress`, `notched_10`, ...), `audience` (`all`, `world`, `radius:N`) |
 | `title` | `title`, `subtitle`, `fade_in`, `stay`, `fade_out`, `audience` |
 | `discord_embed` | see [[Discord]] |
 | `discord_summary` | see [[Discord]] |
+
+A boss bar fills according to the time remaining in the current phase. Without a deadline, it stays full.
 
 ```yaml
 # notify/countdown_bar.yml

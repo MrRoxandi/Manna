@@ -426,7 +426,7 @@ internal class MannaCore(
                 { logger.warning("MN-BRG-001: $it() needs a bridge whose plugin is not enabled") }
         }
 
-    internal val bossbars = Bossbars(snapshot.notify, lang, players)
+    internal val bossbars = Bossbars(snapshot.notify, lang, players, clock)
 
     internal val discord =
         DiscordNotifier(
