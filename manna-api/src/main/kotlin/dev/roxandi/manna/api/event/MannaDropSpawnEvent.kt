@@ -14,8 +14,9 @@ import org.bukkit.event.HandlerList
  * Fired when the carrier of a drop is put into the world at [location], before anything is shown
  * (R-CAR-02, R-CAR-03).
  *
- * Cancelling ends the drop with [dev.roxandi.manna.api.EndReason.CANCELLED]; no carrier exists yet, so
- * there is nothing to clean up.
+ * Cancelling ends the drop with [dev.roxandi.manna.api.EndReason.CANCELLED]. No carrier is spawned; normal
+ * terminal cleanup still runs. This event does not refund a flare paid when the drop was created.
+ * [location] is a snapshot: changing it does not move the carrier.
  */
 public class MannaDropSpawnEvent(
     public val dropId: DropId,
@@ -30,6 +31,12 @@ public class MannaDropSpawnEvent(
     override fun setCancelled(cancel: Boolean) {
         cancelled = cancel
     }
+
+    /** Drop identity as a plain string for Java listeners. */
+    public val dropKey: String get() = dropId.value
+
+    /** Drop type identity as a plain string for Java listeners. */
+    public val typeKey: String get() = typeId.value
 
     override fun getHandlers(): HandlerList = HANDLERS
 

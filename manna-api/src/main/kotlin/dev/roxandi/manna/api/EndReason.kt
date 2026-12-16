@@ -39,5 +39,11 @@ public value class EndReason private constructor(
          * @param rule the rule `reason`, or the rule type when it has none.
          */
         public fun despawn(rule: String): EndReason = EndReason("despawn:$rule")
+
+        /** Parses a built-in or custom reason as stored and emitted by the drop runtime. */
+        public fun of(key: String): EndReason {
+            require(key.isNotBlank()) { "An end reason must not be blank" }
+            return EndReason(key)
+        }
     }
 }

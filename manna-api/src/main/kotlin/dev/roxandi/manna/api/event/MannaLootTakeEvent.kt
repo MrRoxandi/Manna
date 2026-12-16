@@ -13,8 +13,9 @@ import org.bukkit.event.HandlerList
 /**
  * Fired when [player] takes a loot entry from [slot] (R-PROT-02).
  *
- * Cancelling denies the take and keeps the stack in its slot; the take itself is atomic and never
- * waits for a listener (R-PROT-06).
+ * Cancelling denies the take before reservation and keeps the entry available (R-PROT-06).
+ * Listeners run synchronously on the Manna coordinator. On Folia, schedule entity/inventory access on
+ * [player]'s scheduler; do not block waiting for it.
  */
 public class MannaLootTakeEvent(
     public val dropId: DropId,
@@ -32,6 +33,9 @@ public class MannaLootTakeEvent(
     override fun setCancelled(cancel: Boolean) {
         cancelled = cancel
     }
+
+    /** Drop identity as a plain string for Java listeners. */
+    public val dropKey: String get() = dropId.value
 
     override fun getHandlers(): HandlerList = HANDLERS
 

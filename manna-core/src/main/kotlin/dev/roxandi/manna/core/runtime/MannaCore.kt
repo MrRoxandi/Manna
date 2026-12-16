@@ -205,6 +205,7 @@ internal class MannaCore(
             custom = { id -> extensions().firstNotNullOfOrNull { it.carriers[id] } },
         )
 
+    private val paperEvents = PaperDropEvents(plugin.server)
     private val schematics = Schematics(plugin.server, scheduler, store, logger, schematicProvider)
 
     val containers =
@@ -232,6 +233,7 @@ internal class MannaCore(
                         details: String,
                     ) {
                         manager.find(drop)?.let {
+                            paperEvents.anomaly(it, player, flag, details)
                             val vars = mapOf("player" to player, "flag" to flag, "details" to details)
                             actions.fire(it, Intent.FireEvent("anomaly", vars, emptyMap()))
                             config.anomalyNotify?.let { id -> actions.notify(it, id, vars) }
@@ -274,6 +276,7 @@ internal class MannaCore(
                 },
             clock = clock,
             rewards = rewards ?: RewardRunner { drop, taker, lines -> actions.reward(drop, taker, lines) },
+            events = paperEvents,
             protections = protections,
             items = itemResolver,
             anomalySettings =
@@ -341,6 +344,7 @@ internal class MannaCore(
             preparer = loot,
             checks = runtime.checks,
             owner = { scheduler.isCoordinatorThread() },
+            events = paperEvents,
             hooks =
                 object : DropHooks {
                     override fun ground(
@@ -379,6 +383,7 @@ internal class MannaCore(
             clock,
             sample = { facts.sample },
             global = ::onMain,
+            events = paperEvents,
         ) { text, drop -> conditions.test(ConditionKind.DROP, text, dropContext(drop)) }
 
     internal val openings =
@@ -404,6 +409,7 @@ internal class MannaCore(
                 }
             },
             clock,
+            paperEvents,
         )
 
     private val facts = FactsCollector(plugin.server, clock, serverRandom(), load, restartAt)
@@ -472,6 +478,7 @@ internal class MannaCore(
                     drop: ActiveDrop,
                     player: String,
                 ) {
+                    onMain { paperEvents.flareUsed(drop, player) }
                     val set = this@MannaCore.handlers["flare:${flare.id}"] ?: return
                     actions.fire(drop, Intent.FireEvent("flare_used", mapOf("player" to player), emptyMap()), set)
                 }

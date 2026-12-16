@@ -771,6 +771,7 @@ public object DropMachine {
             to: DropPhase,
             at: Long,
         ) {
+            intents += Intent.PhaseChanged(to)
             journal += JournalEntry(at, "phase", "${from.key} -> ${to.key}")
         }
     }

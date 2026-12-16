@@ -18,6 +18,9 @@ public class MannaDropPhaseEvent(
     public val dropId: DropId,
     public val phase: Phase,
 ) : Event() {
+    /** Drop identity as a plain string for Java listeners. */
+    public val dropKey: String get() = dropId.value
+
     override fun getHandlers(): HandlerList = HANDLERS
 
     /** Bukkit plumbing: the shared handler list of this event. */
