@@ -427,8 +427,9 @@ internal class VirtualContainers(
         if (refused != null) {
             host.audit(AuditRow(drop.id.value, name, "deny", "slot $slot: $refused", now))
             anomalies.denied(drop.id, name, now)
+        } else if (!allowedByAddon(drop, player, name, slot, index)) {
+            return
         }
-        if (refused == null && !allowedByAddon(drop, player, name, slot, index)) return
         val result =
             host.input(
                 drop.id,
@@ -448,17 +449,26 @@ internal class VirtualContainers(
         index: Int,
     ): Boolean {
         val dispatcher = events ?: return true
-        val viewer = server.getPlayerExact(name)?.takeIf { it.uniqueId == player } ?: return false
-        val item = drop.loot?.items?.getOrNull(index) ?: return false
-        if (!dispatcher.takeAllowed(drop, viewer, slot, item)) {
-            refuse(name)
-            return false
+        val viewer = server.getPlayerExact(name)?.takeIf { it.uniqueId == player }
+        val item = drop.loot?.items?.getOrNull(index)
+        return when {
+            viewer == null || item == null -> {
+                false
+            }
+
+            !dispatcher.takeAllowed(drop, viewer, slot, item) -> {
+                refuse(name)
+                false
+            }
+
+            else -> {
+                host.drop(drop.id) === drop && !drop.state.isEnded &&
+                    drop.state.revealedSlots[slot]
+                        ?.step
+                        ?.itemIndex == index &&
+                    index !in drop.takenBy && drop.reservedBy(index) == null
+            }
         }
-        return host.drop(drop.id) === drop && !drop.state.isEnded &&
-            drop.state.revealedSlots[slot]
-                ?.step
-                ?.itemIndex == index &&
-            index !in drop.takenBy && drop.reservedBy(index) == null
     }
 
     // The machine allowed the take and already removed the slot; the plan still knows which entry it held.
@@ -586,11 +596,8 @@ internal class VirtualContainers(
         host.taken(drop.id)
         refresh(drop)
         if (item != null && player != null) {
-            val slot =
-                drop.context.revealSteps
-                    .firstOrNull { it.itemIndex == index }
-                    ?.slot ?: return
-            events?.taken(drop, player, name, slot, item)
+            val step = drop.context.revealSteps.firstOrNull { it.itemIndex == index }
+            if (step != null) events?.taken(drop, player, name, step.slot, item)
         }
     }
 

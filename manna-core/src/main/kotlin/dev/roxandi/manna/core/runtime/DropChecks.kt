@@ -4,6 +4,7 @@
 package dev.roxandi.manna.core.runtime
 
 import dev.roxandi.manna.api.DropId
+import dev.roxandi.manna.api.event.MannaDropNearbyDeathEvent
 import dev.roxandi.manna.engine.despawn.DespawnCheck
 import dev.roxandi.manna.engine.despawn.DespawnEvaluator
 import dev.roxandi.manna.engine.despawn.DespawnWatch
@@ -81,6 +82,7 @@ internal class DropChecks(
     @EventHandler
     fun onNearbyDeath(event: PlayerDeathEvent) {
         val dispatcher = events ?: return
+        if (MannaDropNearbyDeathEvent.getHandlerList().registeredListeners.isEmpty()) return
         val location = event.entity.location
         val world = location.world.name
         val player = event.entity.name

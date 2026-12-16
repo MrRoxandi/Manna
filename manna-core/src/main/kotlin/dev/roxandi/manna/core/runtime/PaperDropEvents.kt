@@ -124,9 +124,7 @@ internal class PaperDropEvents(
                     fire(MannaDropEndEvent(drop.id, DropTypeId(drop.type.id), EndReason.of(intent.reason.key)))
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
         }
     }
@@ -187,9 +185,7 @@ internal class PaperDropEvents(
             }
 
             "countdown" -> {
-                val threshold = (intent.args["at"] as? QDuration)?.millis ?: return
-                val left = (intent.vars["left"] as? Long) ?: return
-                fire(MannaDropCountdownEvent(drop.snapshot(), threshold, left))
+                countdown(drop, intent)
             }
         }
         val vars = intent.vars
@@ -220,6 +216,15 @@ internal class PaperDropEvents(
                 fire(MannaLootDeniedEvent(drop.snapshot(), player, (vars["reason"] as? String).orEmpty()))
             }
         }
+    }
+
+    private fun countdown(
+        drop: ActiveDrop,
+        intent: Intent.FireEvent,
+    ) {
+        val threshold = (intent.args["at"] as? QDuration)?.millis ?: return
+        val left = (intent.vars["left"] as? Long) ?: return
+        fire(MannaDropCountdownEvent(drop.snapshot(), threshold, left))
     }
 
     private fun opening(

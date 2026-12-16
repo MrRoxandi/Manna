@@ -243,9 +243,13 @@ internal class DropManager(
                 caller = caller,
                 state = DropMachine.initial(id.value, now),
             )
-        if (events?.createAllowed(drop) == false) return CreateResult.Refused("cancelled by an addon")
-        refusal(type, now)?.let { return CreateResult.Refused(it) }
-        return if (pay()) activate(drop, now) else CreateResult.Refused("payment failed")
+        val blocked =
+            if (events?.createAllowed(drop) == false) "cancelled by an addon" else refusal(type, now)
+        return when {
+            blocked != null -> CreateResult.Refused(blocked)
+            !pay() -> CreateResult.Refused("payment failed")
+            else -> activate(drop, now)
+        }
     }
 
     private fun activate(
